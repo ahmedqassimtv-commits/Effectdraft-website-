@@ -100,7 +100,7 @@ Connect this repository to the existing Worker **`effectdraft-site`**:
 | Build command | `npm run build` |
 | Deploy command | `npx wrangler deploy` |
 
-> ⚠️ Do not enable auto-deploy until the binary assets (`src3/assets/fonts/`, `src3/assets/shots/`, `src3/assets/brand/*.png`) are present in the repository — a build without them would replace the live site with missing fonts and images.
+Binary assets (568 font files, images, screenshots — 686 files at full size) are stored in `assets-archive/` as a base64 zip with a SHA-256 manifest, because the publishing connector only accepts text. `npm run build` restores and verifies them automatically before building. To work with the real files locally, run `python3 scripts/restore-assets.py` once.
 
 Secrets (API keys, OAuth secrets, signing keys) are **never** stored in this repository. They live in Cloudflare Worker secrets.
 
