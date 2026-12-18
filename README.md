@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://effectdraft.com"><img src="docs/readme-banner.svg" alt="EffectDraft — Every effect starts as a draft" width="100%"></a>
+  <a href="https://effectdraft.com"><img src="docs/readme-banner.svg" alt="EffectDraft" width="100%"></a>
 </p>
 
 <h1 align="center">EffectDraft</h1>
