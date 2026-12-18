@@ -37,7 +37,18 @@ const ff = f => `font-family:'${f.n}',${f.cls === 'Serif' || f.cls === 'Naskh' ?
 const sampleFor = (f, own) => own || (AR && f.lang.includes('Arabic') ? SAMPLE.Arabic : f.lang[0] === 'Arabic' ? SAMPLE.Arabic : f.lang[0] === 'Japanese' ? SAMPLE.Japanese : SAMPLE.Latin);
 const dirFor = (f, own) => /[\u0600-\u06FF]/.test(sampleFor(f, own)) ? 'rtl' : 'ltr';
 const seen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { load(byName(e.target.dataset.f)); seen.unobserve(e.target); } }), { rootMargin: '300px' });
-const watch = () => view.querySelectorAll('[data-f]').forEach(el => seen.observe(el));
+// Text selection takes the 19 app colours in turn, so every family selects in its own colour.
+const SEL = ['#F0A34A', '#D65BFF', '#39C9D6', '#2FB983', '#2A9DF4', '#F3743F', '#E86DB1', '#978DA7', '#9DB4FF', '#9EEB50', '#D2BC8E', '#C98B6B', '#A5A34C', '#FAB7F3', '#F2CF24', '#62E8C0', '#F8D5CF', '#FF5A4E', '#E4F25A'];
+const paintSel = el => {
+  const n = el.dataset.f || el.dataset.family, i = F.findIndex(f => f.n === n);
+  if (i < 0) return;
+  const bg = SEL[i % SEL.length], [r, g, b] = [1, 3, 5].map(k => parseInt(bg.slice(k, k + 2), 16) / 255);
+  const lum = .2126 * r + .7152 * g + .0722 * b;
+  el.style.setProperty('--sel', bg);
+  el.style.setProperty('--sel-ink', lum > .52 ? '#0b0b0d' : '#fff');
+};
+const paintRange = el => { const min = +el.min || 0, max = +el.max || 100; el.style.setProperty('--fill', ((+el.value - min) / (max - min) * 100) + '%'); };
+const watch = () => { view.querySelectorAll('[data-f],[data-family]').forEach(el => { paintSel(el); if (el.dataset.f) seen.observe(el); }); view.querySelectorAll('.range input').forEach(paintRange); };
 
 const card = (f, own, size) => `<article class="fcard" data-f="${esc(f.n)}" data-open="${slug(f.n)}" tabindex="0" aria-label="${esc(f.n)}">
 <div class="top"><div><b>${esc(f.n)}</b><small>${esc(f.by)} · ${styles(f.w.length)}${f.vf ? ' · ' + T('Variable', 'متغير') : ''}</small></div>
@@ -213,6 +224,7 @@ view.addEventListener('click', e => {
 view.addEventListener('keydown', e => { const c = e.target.closest?.('[data-open]'); if (c && e.target === c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); location.hash = 'family-' + c.dataset.open; } });
 view.addEventListener('input', e => {
   const t = e.target;
+  if (t.type === 'range') paintRange(t);
   if (t.id === 'q') { S.q = t.value; drawCards(); }
   if (t.id === 'text') { S.text = t.value; drawCards(); }
   if (t.id === 'size') { S.size = +t.value; $('#sizeV').textContent = N(S.size) + ' px'; view.querySelectorAll('.fcard .spec').forEach(c => c.style.setProperty('--fs', S.size + 'px')); }
