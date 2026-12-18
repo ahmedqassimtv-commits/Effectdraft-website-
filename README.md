@@ -2,13 +2,39 @@
   <a href="https://effectdraft.com"><img src="docs/readme-banner.svg" alt="EffectDraft — Every effect starts as a draft" width="100%"></a>
 </p>
 
+<h1 align="center">EffectDraft</h1>
+
 <p align="center">
-  <a href="https://effectdraft.com"><img src="https://img.shields.io/badge/Website-effectdraft.com-09090B?style=for-the-badge" alt="Website"></a>
-  <a href="https://effectdraft.com/ar/"><img src="https://img.shields.io/badge/%D8%A7%D9%84%D8%B9%D8%B1%D8%A8%D9%8A%D8%A9-effectdraft.com%2Far-09090B?style=for-the-badge" alt="العربية"></a>
-  <a href="https://account.effectdraft.com"><img src="https://img.shields.io/badge/Account-account.effectdraft.com-09090B?style=for-the-badge" alt="Account"></a>
-  <a href="https://get.effectdraft.com"><img src="https://img.shields.io/badge/Downloads-get.effectdraft.com-09090B?style=for-the-badge" alt="Downloads"></a>
-  <a href="https://fonts.effectdraft.com"><img src="https://img.shields.io/badge/Fonts-fonts.effectdraft.com-09090B?style=for-the-badge" alt="Fonts"></a>
+  <strong>Creative software suite — 19 applications, one account, Draft AI inside the apps.</strong><br />
+  Video, motion, photo, design, documents, 3D and audio — from first draft to final delivery.
 </p>
+
+<p align="center">
+  <a href="https://effectdraft.com"><img src=".github/badges/live.svg" alt="الموقع الحي — EffectDraft" height="32" /></a>
+</p>
+
+<p align="center">
+  <img src=".github/badges/cloudflare.svg" alt="Cloudflare Workers" height="20" />
+  <img src=".github/badges/d1.svg" alt="Database D1" height="20" />
+  <img src=".github/badges/r2.svg" alt="Downloads R2" height="20" />
+  <img src=".github/badges/resend.svg" alt="Email Resend" height="20" />
+  <br />
+  <img src=".github/badges/turnstile.svg" alt="Protection Turnstile" height="20" />
+  <img src=".github/badges/apps.svg" alt="Apps 19" height="20" />
+  <img src=".github/badges/plans.svg" alt="Plans $3 / $7" height="20" />
+  <img src=".github/badges/private.svg" alt="Repo Private" height="20" />
+</p>
+
+<p align="center">
+  <a href="https://effectdraft.com">Website</a> ·
+  <a href="https://effectdraft.com/ar/">العربية</a> ·
+  <a href="https://account.effectdraft.com">Account</a> ·
+  <a href="https://get.effectdraft.com">Downloads</a> ·
+  <a href="https://fonts.effectdraft.com">Fonts</a> ·
+  <a href="https://checkout.effectdraft.com">Checkout</a>
+</p>
+
+---
 
 ![EffectDraft](https://effectdraft.com/assets/brand/og-image.png)
 

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="104" height="20" viewBox="0 0 104 20" role="img" aria-label="Repo: Private">
+  <title>Repo: Private</title>
+  <defs>
+    <linearGradient id="label-bg" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#26262C"/><stop offset="100%" stop-color="#09090B"/>
+    </linearGradient>
+    <linearGradient id="val-bg" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#444D56"/><stop offset="100%" stop-color="#444D56"/>
+    </linearGradient>
+    <clipPath id="r"><rect width="104" height="20" rx="10"/></clipPath>
+  </defs>
+  <g clip-path="url(#r)">
+    <rect width="46" height="20" fill="url(#label-bg)"/>
+    <rect x="46" width="58" height="20" fill="url(#val-bg)"/>
+  </g>
+  <g font-family="Verdana,Geneva,'DejaVu Sans',sans-serif" font-size="11">
+    <text x="23" y="15" text-anchor="middle" fill="#010101" fill-opacity=".3" aria-hidden="true">Repo</text>
+    <text x="23" y="14" text-anchor="middle" fill="#FFFFFF">Repo</text>
+    <text x="75" y="15" text-anchor="middle" fill="#010101" fill-opacity=".3" aria-hidden="true">Private</text>
+    <text x="75" y="14" text-anchor="middle" fill="#FFFFFF">Private</text>
+  </g>
+</svg>

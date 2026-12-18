@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="74" height="20" viewBox="0 0 74 20" role="img" aria-label="Apps: 19">
+  <title>Apps: 19</title>
+  <defs>
+    <linearGradient id="label-bg" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#26262C"/><stop offset="100%" stop-color="#09090B"/>
+    </linearGradient>
+    <linearGradient id="val-bg" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#F0A34A"/><stop offset="100%" stop-color="#F0A34A"/>
+    </linearGradient>
+    <clipPath id="r"><rect width="74" height="20" rx="10"/></clipPath>
+  </defs>
+  <g clip-path="url(#r)">
+    <rect width="46" height="20" fill="url(#label-bg)"/>
+    <rect x="46" width="28" height="20" fill="url(#val-bg)"/>
+  </g>
+  <g font-family="Verdana,Geneva,'DejaVu Sans',sans-serif" font-size="11">
+    <text x="23" y="15" text-anchor="middle" fill="#010101" fill-opacity=".3" aria-hidden="true">Apps</text>
+    <text x="23" y="14" text-anchor="middle" fill="#FFFFFF">Apps</text>
+    <text x="60" y="15" text-anchor="middle" fill="#010101" fill-opacity=".3" aria-hidden="true">19</text>
+    <text x="60" y="14" text-anchor="middle" fill="#FFFFFF">19</text>
+  </g>
+</svg>

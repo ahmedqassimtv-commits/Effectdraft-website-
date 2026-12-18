@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="32" viewBox="0 0 300 32" role="img" aria-label="الموقع الحي — EffectDraft">
+  <title>الموقع الحي — EffectDraft</title>
+  <defs>
+    <linearGradient id="left-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1C1C21"/><stop offset="100%" stop-color="#09090B"/>
+    </linearGradient>
+    <linearGradient id="right-bg" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2A9DF4"/><stop offset="45%" stop-color="#D65BFF"/>
+      <stop offset="75%" stop-color="#FF6EC7"/><stop offset="100%" stop-color="#F0A34A"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.18"/>
+    </linearGradient>
+    <clipPath id="pill"><rect width="300" height="32" rx="16"/></clipPath>
+  </defs>
+  <g clip-path="url(#pill)">
+    <rect x="0" y="0" width="172" height="32" fill="url(#left-bg)"/>
+    <rect x="172" y="0" width="128" height="32" fill="url(#right-bg)"/>
+    <line x1="172" y1="0" x2="172" y2="32" stroke="#FFFFFF" stroke-opacity="0.22"/>
+  </g>
+  <rect x="0.5" y="0.5" width="299" height="31" rx="15.5" fill="none" stroke="url(#rim)"/>
+  <g transform="translate(14,7) scale(0.075)"><path d="M0 0H240V240H0Z M240 56L96 92H240Z M240 148L96 184H240Z" fill="#FFFFFF" fill-rule="evenodd"/></g>
+  <g font-family="Verdana,Geneva,'DejaVu Sans',sans-serif" font-size="11.5" font-weight="bold" text-anchor="middle">
+    <text x="102" y="21" fill="#000000" fill-opacity="0.35" aria-hidden="true">EffectDraft</text>
+    <text x="102" y="20" fill="#FFFFFF">EffectDraft</text>
+  </g>
+  <g font-family="Tahoma,'Segoe UI',system-ui,'Noto Sans Arabic','DejaVu Sans',Arial,sans-serif" font-size="12.5" font-weight="bold" text-anchor="middle" direction="rtl">
+    <text x="222" y="21.5" fill="#000000" fill-opacity="0.28" aria-hidden="true">الموقع الحي</text>
+    <text x="222" y="20.5" fill="#FFFFFF">الموقع الحي</text>
+  </g>
+  <g transform="translate(270,9)" fill="none" stroke="#FFFFFF" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="7" cy="7" r="6"/>
+    <path d="M1.2 7h11.6M7 1c1.9 1.8 1.9 10.2 0 12M7 1C5.1 2.8 5.1 11.2 7 13"/>
+  </g>
+</svg>
