@@ -1,0 +1,101 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "effectdraft-site",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+    "run_worker_first": [
+      "/",
+      "/ar/",
+      "/api/*",
+      "/auth/*",
+      "/admin",
+      "/admin/*",
+      "/activate",
+      "/ar",
+      "/downloads",
+      "/downloads/*",
+      "/signin",
+      "/signin/*",
+      "/signup",
+      "/signup/*",
+      "/ar/downloads",
+      "/ar/downloads/*",
+      "/ar/signin",
+      "/ar/signin/*",
+      "/ar/signup",
+      "/ar/signup/*",
+      "/mac",
+      "/win",
+      "/account/downloads",
+      "/account/downloads/*",
+      "/ar/account/downloads",
+      "/ar/account/downloads/*",
+      "/plans",
+      "/plans/*",
+      "/ar/plans",
+      "/ar/plans/*",
+      "/checkout",
+      "/checkout/*",
+      "/ar/checkout",
+      "/ar/checkout/*"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "effectdraft-db",
+      "database_id": "d643efb6-a53e-41c6-9d2f-a5a731d4d0ab",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "DOWNLOADS",
+      "bucket_name": "effectdraft-downloads"
+    }
+  ],
+  "routes": [
+    {
+      "pattern": "effectdraft.com",
+      "custom_domain": true
+    },
+    {
+      "pattern": "www.effectdraft.com",
+      "custom_domain": true
+    },
+    {
+      "pattern": "fonts.effectdraft.com",
+      "custom_domain": true
+    },
+    {
+      "pattern": "account.effectdraft.com",
+      "custom_domain": true
+    },
+    {
+      "pattern": "downloads.effectdraft.com",
+      "custom_domain": true
+    },
+    {
+      "pattern": "get.effectdraft.com",
+      "custom_domain": true
+    },
+    {
+      "pattern": "checkout.effectdraft.com",
+      "custom_domain": true
+    }
+  ],
+  "observability": {
+    "enabled": true
+  },
+  "triggers": {
+    "crons": [
+      "0 9 * * *"
+    ]
+  }
+}

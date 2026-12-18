@@ -1,0 +1,6 @@
+أهلًا بك يا {{name}}.
+
+حسابك في EffectDraft جاهز.
+افتح حسابك: https://effectdraft.com/ar/account/
+
+— EffectDraft · support@effectdraft.com

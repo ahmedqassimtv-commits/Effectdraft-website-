@@ -1,0 +1,6 @@
+Welcome, {{name}}.
+
+Your EffectDraft account is ready.
+Open your account: https://effectdraft.com/account/
+
+— EffectDraft · support@effectdraft.com

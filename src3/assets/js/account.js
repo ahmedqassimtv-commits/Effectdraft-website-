@@ -1,0 +1,214 @@
+// effectdraft.com — the account page. It reads GET /api/me and sends each change to its own address under /api/.
+(() => {
+'use strict';
+const { $, $$, AR } = window.ED;
+const T = (en, ar) => AR ? ar : en;
+const main = $('.acct'); if (!main) return;
+// one stable greeting: fill from cache first, then reveal avatar + greeting together in one smooth entrance
+let revealedAt = 0;
+const reveal = () => { if (revealedAt) return; revealedAt = performance.now();
+  requestAnimationFrame(() => requestAnimationFrame(() => main.classList.add('ready'))); };
+// never swap the greeting/avatar while the entrance is still running — that reads as a cut
+const settle = () => revealedAt ? new Promise(r => setTimeout(r, Math.max(0, 1750 - (performance.now() - revealedAt)))) : Promise.resolve();
+const post = (url, data) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(data || {}) });
+const soon = () => { reveal(); if ($('.ac-soon')) return; main.querySelector('.ac-grid').insertAdjacentHTML('afterbegin', `<p class="ac-soon" role="status">${T('Accounts open soon.', 'الحسابات تفتح قريبًا.')}</p>`); };
+let isOwner = false;
+const fill = (u, authoritative = false) => {
+  const name = u.name || u.email || '';
+  isOwner = !!u.owner;
+  // Owner is management-only, not a normal account: no account/downloads page.
+  if (isOwner && authoritative) { location.replace('https://effectdraft.com/admin/'); return; }
+  if (isOwner) return; // cached owner state is never trusted; wait for /api/me
+  // Owner: no trial/subscription/billing UI at all — every feature is open.
+  $$('[data-me="sub-expires"],[data-me="sub-remaining"],[data-me="sub-state"]').forEach(el => { const r = el.closest('.ac-row'); if (r) r.hidden = isOwner; });
+  $$('[data-billing="portal"]').forEach(b => b.hidden = isOwner);
+  $$('a[href*="/plans"]').forEach(a => { if (isOwner) a.hidden = true; });
+  const planCard = $('[data-me="plan"]')?.closest('.ac-card');
+  if (planCard && isOwner) planCard.querySelector('h2').textContent = T('Owner', 'المالك');
+  $$('[data-me]').forEach(el => {
+    const k = el.dataset.me;
+    if (k === 'initial') el.textContent = (name.trim()[0] || 'E').toUpperCase();
+    else if (k === 'name') el.textContent = name ? T('Hello, ', 'أهلًا، ') + name.split(' ')[0] : el.textContent;
+    else if (k === 'google') el.textContent = u.google ? T('Connected', 'مربوط') : T('Not connected', 'غير مربوط');
+    else if (k === 'sessions') el.textContent = u.sessions > 1 ? T(`${u.sessions} devices`, `${u.sessions} أجهزة`) : T('This device', 'هذا الجهاز');
+    else if (k === 'plan') el.textContent = isOwner ? T('Owner — management only', 'المالك — إدارة فقط') : (u.plan || T('On the waitlist', 'في قائمة الانتظار'));
+    else if (k === 'sub-expires') el.textContent = u.subscription?.expiresAt ? new Date(u.subscription.expiresAt).toLocaleDateString(document.documentElement.lang==='ar'?'ar-EG':'en-GB') + (u.subscription.autoRenew ? T(' (auto-renews)',' (تجديد تلقائي)') : '') : T('At launch','عند الإطلاق');
+    else if (k === 'sub-programs') el.textContent = u.subscription?.programsActive ? T('Active','شغالة') : T('Stopped — an active subscription is required','واقفة — لازم اشتراك نشط');
+    else if (k === 'sub-remaining') { const sb = u.subscription;
+      el.textContent = sb?.programsActive ? (sb.isTrial ? T(`${sb.daysRemaining} of 7 trial days left`, `باقي ${sb.daysRemaining} يوم من 7 أيام تجربة`) : T(`${sb.daysRemaining} days left`, `باقي ${sb.daysRemaining} يوم`)) : T('No active subscription', 'لا يوجد اشتراك نشط'); }
+    else if (k === 'sub-state') { const sb = u.subscription;
+      el.textContent = sb?.status === 'cancelled' ? T('Cancelled immediately — remaining days are gone, the trial is gone, and there is no resume. Subscribe paid to reopen downloads.', 'اتلغى فورًا — الأيام المتبقية راحت والتجربة راحت ومفيش استئناف. اشترك مدفوع عشان التنزيلات تفتح تاني.')
+        : sb?.isTrial ? T(`Free trial — ${sb.daysRemaining} days left. Your payment method is confirmed with Paddle; the Standard $3 monthly price charges automatically when the trial ends unless you cancel.`, `تجربة مجانية — باقي ${sb.daysRemaining} يوم. وسيلة الدفع مؤكدة عند Paddle؛ وسعر Standard الشهري 3$ هيتخصم تلقائيًا لما التجربة تخلص إلا لو لغيت.`)
+        : sb?.inGrace ? T(`Payment failed — grace period, ${sb.daysRemaining} days left. Update payment to keep the apps on.`, `الدفع فشل — فترة سماح، باقي ${sb.daysRemaining} يوم. حدّث الدفع عشان البرامج تفضل شغالة.`)
+        : sb?.programsActive ? T('Renews automatically each month. Cancel any time.', 'بيتجدد تلقائيًا كل شهر. ألغِ في أي وقت.')
+        : sb?.trialNeedsVerification ? T('Verify your account first to start the 7-day Standard free trial.', 'وثّق حسابك الأول عشان تبدأ تجربة Standard المجانية 7 أيام.')
+        : sb?.trialEligible ? T('7-day free trial of Standard available — a Visa/payment method via Paddle is required to confirm it; no charge during the trial.', 'تجربة مجانية 7 أيام لخطة Standard متاحة — لازم Visa/وسيلة دفع عبر Paddle لتأكيدها؛ ومفيش خصم أثناء التجربة.')
+        : T('Free trial already used.', 'التجربة المجانية اتستخدمت قبل كده.'); }
+    else if (k === 'downloads') { const sb = u.subscription;
+      el.textContent = isOwner ? T('Owner account — management only.', 'حساب المالك — إدارة فقط.')
+        : u.downloadsOpen ? T(`Your subscription is active — ${sb?.daysRemaining ?? ''} days left. Downloads and app activation are open.`, `اشتراكك نشط — باقي ${sb?.daysRemaining ?? ''} يوم. التنزيلات وتفعيل البرامج مفتوحين.`) : T('Downloads and app activation need an active subscription.', 'التنزيلات وتفعيل البرامج محتاجين اشتراك نشط.'); }
+    else if (k === 'email') el.textContent = u.email || '';
+  });
+  $$('[data-me-bar]').forEach(b => { const sb = u.subscription;
+    b.style.width = sb?.programsActive ? Math.min(100, Math.round(100 * (sb.daysRemaining || 0) / (sb.periodDays || sb.daysRemaining || 1))) + '%' : '0'; });
+  $$('[data-me-img]').forEach(img => { const on = !!u.avatar; img.hidden = !on;
+    if (on && img.src !== u.avatar) { img.style.opacity = '0'; img.src = u.avatar; img.decode?.().catch(() => {}).finally(() => requestAnimationFrame(() => img.style.opacity = '')); }
+    const sib = img.parentElement.querySelector('[data-me=initial]'); if (sib) sib.hidden = on; });
+  $$('[data-dl]').forEach(a => { const open = !!u.downloadsOpen;
+    a.classList.toggle('is-disabled', !open); a.setAttribute('aria-disabled', String(!open));
+    if (!open) { a.dataset.href = a.dataset.href || a.getAttribute('href'); a.removeAttribute('href'); }
+    else if (a.dataset.href) a.setAttribute('href', a.dataset.href); });
+  $$('[data-billing-action]').forEach(b => { const sb = u.subscription, a = b.dataset.billingAction;
+    b.hidden = isOwner || (a === 'trial' ? !(sb?.trialEligible || sb?.trialNeedsVerification)
+      : a === 'subscribe' ? !!sb?.programsActive
+      : a === 'cancel' ? !sb?.programsActive
+      : true); }); // no resume: cancellation is final; owner never sees billing actions
+  $$('[data-owner]').forEach(el => el.hidden = !u.owner);
+  const rm = $('[data-acct=avatar-remove]'); if (rm) rm.hidden = !u.avatar;
+  $$('[data-me-val]').forEach(i => i.value = u[i.dataset.meVal] || '');
+  $$('[data-me-check]').forEach(i => i.checked = !!u[i.dataset.meCheck]);
+};
+try { const cached = JSON.parse(localStorage.getItem('ed-me') || 'null');
+  if (cached && (cached.name || cached.avatar)) { fill(cached); reveal(); } } catch {}
+fetch('/api/me', { credentials: 'same-origin' }).then(r => {
+  if (r.status === 401) { location.href = main.dataset.signin + '?next=' + encodeURIComponent(location.pathname); return null; }
+  if (!r.ok) { soon(); return null; }
+  return r.json();
+}).then(async j => { if (j && j.user) {
+  if (j.user.avatar) { const im = new Image(); im.src = j.user.avatar; await im.decode?.().catch(() => {}); }
+  await settle(); fill(j.user, true); reveal();
+  try { localStorage.setItem('ed-me', JSON.stringify({ name: j.user.name, email: j.user.email, avatar: j.user.avatar || null, owner: !!j.user.owner, waitlist: !!j.user.waitlist, news: !!j.user.news }));
+        if (j.user.waitlist) localStorage.setItem('ed-waitlist', j.user.email);
+        if (j.user.name) localStorage.setItem('ed-name', j.user.name); } catch {} } }).catch(() => { soon(); reveal(); });
+
+
+// Download buttons: check the installer exists first; until launch, show a popup, never raw JSON.
+const soonDlg = $('#soonDlg');
+const showSoon = needSub => { if (!soonDlg) return;
+  const m = $('#soonMsg'), h = $('#soonTitle');
+  if (needSub && !isOwner) { if (h) h.textContent = T('Subscription needed', 'محتاج اشتراك');
+    if (m) m.textContent = T('Downloads and app activation need an active subscription.', 'التنزيلات وتفعيل البرامج محتاجين اشتراك نشط.'); }
+  else if (isOwner) { if (h) h.textContent = T('Coming soon', 'قريبًا');
+    if (m) m.textContent = T('Owner account — management only.', 'التنزيل يفتح مع الإطلاق. حساب المالك — إدارة فقط، والمثبّتات في الطريق.'); }
+  if (!soonDlg.open) soonDlg.showModal(); };
+$('#soonOk')?.addEventListener('click', () => soonDlg?.close());
+soonDlg?.addEventListener('click', e => { if (e.target === soonDlg) soonDlg.close(); });
+$$('[data-dl]').forEach(a => a.addEventListener('click', async e => {
+  const href = a.getAttribute('href'); if (!href) return;
+  e.preventDefault();
+  try { const r = await fetch(href, { method: 'HEAD', credentials: 'same-origin' });
+    if (r.ok) { location.href = href; return; }
+    showSoon(r.status === 403);
+  } catch { showSoon(false); }
+}));
+{ const q = new URLSearchParams(location.search);
+  if (q.has('soon') || q.has('need')) { showSoon(q.has('need'));
+    history.replaceState(null, '', location.pathname); } }
+
+const say = (f, txt, bad) => { const m = f.querySelector('.msg'); if (m) { m.textContent = txt; m.classList.toggle('bad', !!bad); } };
+$('form[data-acct=profile]')?.addEventListener('submit', async e => {
+  e.preventDefault(); const f = e.target, name = f.elements.name.value.trim();
+  if (name.length < 2) { say(f, T('Please enter your name.', 'من فضلك اكتب اسمك.'), true); return; }
+  try { const r = await post('/api/account/profile', { name }); if (!r.ok) throw r; say(f, T('Saved.', 'تم الحفظ.')); fill({ name, email: f.elements.email.value }); }
+  catch { say(f, T('Could not save. Please try again.', 'تعذّر الحفظ. حاول مرة أخرى.'), true); }
+});
+// the news toggle is the waitlist for this account email; keep the sitewide
+// "you are on the waitlist" state in sync with it
+$('[data-acct=news]')?.addEventListener('change', async e => {
+  const on = e.target.checked;
+  try { const r = await post('/api/account/news', { news: on }); if (!r.ok) throw r;
+    const d = await r.json().catch(() => ({}));
+    try { const c = JSON.parse(localStorage.getItem('ed-me') || 'null');
+      if (c) { c.waitlist = on; c.news = on; localStorage.setItem('ed-me', JSON.stringify(c)); }
+      if (on && (d.email || c?.email)) localStorage.setItem('ed-waitlist', d.email || c.email);
+      else if (!on && localStorage.getItem('ed-waitlist') === (d.email || c?.email)) localStorage.removeItem('ed-waitlist');
+      window.ED?.applyWaitlistState?.({ email: d.email || c?.email || '', waitlist: on }); } catch {}
+  } catch { e.target.checked = !on; }
+});
+$('[data-acct=signout]')?.addEventListener('click', () => post('/api/auth/signout').finally(() => { try { localStorage.removeItem('ed-me'); localStorage.removeItem('ed-waitlist'); } catch {} location.href = 'https://effectdraft.com/' + (AR ? 'ar/' : ''); }));
+$('[data-acct=signout-all]')?.addEventListener('click', () => post('/api/auth/signout-all').finally(() => { try { localStorage.removeItem('ed-me'); localStorage.removeItem('ed-waitlist'); } catch {} location.href = main.dataset.signin; }));
+$('[data-acct=export]')?.addEventListener('click', () => { location.href = '/api/account/export'; });
+const dlg = $('#delDlg'), ok = $('#delOk');
+$('[data-acct=delete]')?.addEventListener('click', () => { dlg.querySelector('input').value = ''; ok.disabled = true; dlg.showModal(); });
+dlg?.querySelector('input').addEventListener('input', e => { ok.disabled = e.target.value.trim() !== 'DELETE'; });
+dlg?.addEventListener('close', async () => {
+  if (dlg.returnValue !== 'ok') return;
+  const r = await post('/api/account/delete', { confirm: 'DELETE' }).catch(() => null);
+  if (r && r.ok) { try { localStorage.removeItem('ed-me'); localStorage.removeItem('ed-waitlist'); } catch {} location.href = 'https://effectdraft.com/' + (AR ? 'ar/' : ''); } else soon();
+});
+const avIn = $('[data-acct=avatar]');
+const avMsg = (txt, bad) => { const f = $('form[data-acct=profile]'); if (f) say(f, txt, bad); };
+const showAvatar = src => {
+  $$('[data-me-img]').forEach(img => { img.hidden = !src;
+    if (src) { img.style.opacity = '0'; img.src = src; requestAnimationFrame(() => requestAnimationFrame(() => img.style.opacity = '')); }
+    const sib = img.parentElement.querySelector('[data-me=initial]'); if (sib) sib.hidden = !!src; });
+  const rm = $('[data-acct=avatar-remove]'); if (rm) rm.hidden = !src;
+  const mb = $('.me-btn'); if (mb && src) mb.innerHTML = `<img class="me-img" src="${src}" alt="">`;
+};
+avIn?.addEventListener('change', () => {
+  const f = avIn.files[0]; avIn.value = ''; if (!f) return;
+  const fail = () => avMsg(T('Could not use that picture. Try a JPG or PNG.', 'تعذّر استخدام هذه الصورة. جرّب JPG أو PNG.'), true);
+  // FileReader gives a data: URL, which the CSP allows; a blob: URL is blocked by img-src and never loads.
+  const rd = new FileReader();
+  rd.onerror = fail;
+  rd.onload = () => {
+    const img = new Image();
+    img.onerror = fail;
+    img.onload = async () => {
+      try {
+        const c = document.createElement('canvas'), S = 256, m = Math.min(img.width, img.height);
+        if (!m) return fail();
+        c.width = c.height = S;
+        c.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, S, S);
+        const data = c.toDataURL('image/jpeg', 0.85);
+        const r = await post('/api/account/avatar', { image: data });
+        if (!r.ok) return fail();
+        showAvatar(data);
+        avMsg(T('Picture saved.', 'تم حفظ الصورة.'));
+      } catch { fail(); }
+    };
+    img.src = rd.result;
+  };
+  rd.readAsDataURL(f);
+});
+$('[data-acct=avatar-remove]')?.addEventListener('click', () =>
+  post('/api/account/avatar', { image: null }).then(r => r.ok && location.reload()).catch(() => {}));
+// Trial (Paddle Visa checkout) / cancel (site-themed popup, immediate, no return)
+const cancelPopup = (msg, done) => {
+  const dlg = document.createElement('dialog'); dlg.className = 'ac-dlg'; dlg.setAttribute('aria-labelledby', 'cancelTitle');
+  const h = document.createElement('h3'); h.id = 'cancelTitle';
+  h.textContent = T('Cancel immediately?', 'تلغي فورًا؟');
+  const lines = [
+    T('This takes effect right now, not at the end of the period.', 'الإلغاء هيتنفذ دلوقتي فورًا، مش في نهاية الفترة.'),
+    T('Your remaining subscription/trial days are gone. Downloads and app activation stop at once and activated devices are signed out.', 'الأيام المتبقية من الاشتراك/التجربة هتروح. التنزيلات وتفعيل البرامج هيقفوا فورًا والأجهزة المفعّلة هتتسجل خروجها.'),
+    T('There is no resume and no return — a cancelled trial cannot be used again. To use EffectDraft again, subscribe again from the plans page.', 'مفيش استئناف ومفيش رجوع — التجربة الملغية مش هينفع تستخدمها تاني. ولاستخدام EffectDraft تاني اشترك من جديد من صفحة الخطط.'),
+  ].map(t => { const p = document.createElement('p'); p.textContent = t; return p; });
+  const row = document.createElement('div'); row.className = 'row';
+  const keep = document.createElement('button'); keep.type = 'button'; keep.className = 'btn ghost sm';
+  keep.textContent = T('Keep it', 'خلّيه شغال');
+  const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'btn sm';
+  ok.textContent = T('Cancel now — final', 'إلغاء الآن — نهائي');
+  row.append(keep, ok); dlg.append(h, ...lines, row); document.body.appendChild(dlg);
+  keep.addEventListener('click', () => dlg.close());
+  dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener('close', () => { dlg.remove(); done(); });
+  ok.addEventListener('click', async () => {
+    ok.disabled = true; keep.disabled = true;
+    try {
+      const r = await post('/api/billing/cancel', { confirm: true });
+      if (!r.ok) throw r;
+      location.reload();
+    } catch { dlg.close(); if (msg) msg.textContent = T('Something went wrong. Please try again.', 'حصل خطأ، حاول تاني.'); }
+  });
+  dlg.showModal();
+};
+$$('[data-billing-action]').forEach(b => b.addEventListener('click', async () => {
+  const a = b.dataset.billingAction, msg = $('[data-billing-msg]');
+  if (a === 'trial') { // verified account + explicit confirmation, then Paddle Visa checkout (common.js)
+    b.disabled = true;
+    await window.ED.startTrial('standard', msg, () => location.reload());
+    b.disabled = false; return;
+  }
+  if (a === 'cancel') { b.disabled = true; cancelPopup(msg, () => { b.disabled = false; }); }
+}));
+})();

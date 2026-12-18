@@ -1,0 +1,11 @@
+تسجيل دخول جديد
+
+أهلًا {{name}}، تم تسجيل الدخول إلى حسابك في EffectDraft الآن.
+الوقت: {{time}}
+الجهاز: {{device}} · {{browser}}
+المكان: {{location}}
+IP: {{ip}}
+
+إذا لم تكن أنت، أمّن حسابك: {{secure_link}}
+
+— EffectDraft · support@effectdraft.com

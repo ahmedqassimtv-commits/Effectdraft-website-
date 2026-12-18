@@ -1,0 +1,6 @@
+Confirm your email
+
+Hi {{name}}, your EffectDraft code is: {{code}}
+It works for 15 minutes. If you did not try to create an account, ignore this email.
+
+— EffectDraft · support@effectdraft.com

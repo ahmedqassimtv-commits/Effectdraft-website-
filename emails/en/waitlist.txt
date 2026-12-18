@@ -1,0 +1,8 @@
+You are on the list.
+
+Thank you for joining the EffectDraft waitlist. Wait for the first release — we will email you as soon as the first downloads open.
+Explore the apps: https://effectdraft.com/apps/
+
+Unsubscribe: {{unsubscribe_link}}
+
+— EffectDraft · support@effectdraft.com

@@ -1,0 +1,1736 @@
+// effectdraft.com — API on the same domain: accounts, waitlist, downloads.
+// Static site is served from Workers Static Assets (dist/). Secrets via wrangler secret:
+//   RESEND_API_KEY (optional; without it email tokens are created but not sent)
+//   TURNSTILE_SECRET (optional; enforced only when set and a token is supplied/required by config)
+import { EMAILS } from './email-templates.js';
+const COOKIE = 'ed_session';
+const OLD_COOKIE = '__Host-ed_session';
+const SESSION_DAYS = 30;
+const enc = new TextEncoder();
+
+// Worker-generated pages (admin/activate) get the same hardening as the
+// static site's _headers; CSP allows only their own inline script/style.
+const SEC_HEADERS = {
+  'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=(), browsing-topics=(), display-capture=(), serial=(), bluetooth=()',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  'X-Permitted-Cross-Domain-Policies': 'none',
+  'Origin-Agent-Cluster': '?1',
+};
+const PAGE_CSP = "default-src 'self'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests";
+const json = (obj, status = 200, extra = {}) => {
+  const h = new Headers({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...SEC_HEADERS,
+    'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" });
+  for (const [k, v] of Object.entries(extra)) (Array.isArray(v) ? v : [v]).forEach(x => h.append(k, x));
+  return new Response(JSON.stringify(obj), { status, headers: h });
+};
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const sha256 = async s => b64(await crypto.subtle.digest('SHA-256', enc.encode(s)));
+const randToken = () => b64(crypto.getRandomValues(new Uint8Array(32)).buffer);
+const nowISO = () => new Date().toISOString();
+async function verifyTurnstile(env, token, ip) {
+  if (!env.TURNSTILE_SECRET) return true;
+  if (!token) return false;
+  const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({secret:env.TURNSTILE_SECRET, response:token, remoteip:ip}) });
+  const j = await r.json().catch(()=>({})); return !!j.success;
+}
+const validEmail = e => typeof e === 'string' && e.length <= 254 && /^\S+@\S+\.\S+$/.test(e);
+
+// OWASP recommends 600k PBKDF2-HMAC-SHA256 iterations; Workers caps a single
+// deriveBits call at 100k, so chain 100k-rounds (output feeds the next round).
+// Stored format keeps the total, and old 100k hashes verify identically.
+const PBKDF2_ITERATIONS = 600000;
+async function pbkdf2(password, salt, iterations) {
+  let input = enc.encode(password), remaining = iterations;
+  while (remaining > 0) {
+    const round = Math.min(100000, remaining);
+    const key = await crypto.subtle.importKey('raw', input, 'PBKDF2', false, ['deriveBits']);
+    input = new Uint8Array(await crypto.subtle.deriveBits(
+      { name: 'PBKDF2', salt, iterations: round, hash: 'SHA-256' }, key, 256));
+    remaining -= round;
+  }
+  return input;
+}
+async function hashPassword(password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const bits = await pbkdf2(password, salt, PBKDF2_ITERATIONS);
+  return `pbkdf2$${PBKDF2_ITERATIONS}$${b64(salt.buffer)}$${b64(bits.buffer)}`;
+}
+async function checkPassword(password, stored) {
+  const [, iter, salt, hash] = String(stored || '').split('$');
+  if (!iter || !salt || !hash) return false;
+  const bits = await pbkdf2(password, unb64(salt), +iter);
+  const a = b64(bits.buffer);
+  if (a.length !== hash.length) return false;
+  let diff = 0; for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ hash.charCodeAt(i);
+  return diff === 0;
+}
+
+// Transparently upgrade pre-600k hashes on successful sign-in/activation.
+async function maybeRehash(env, userId, password, stored) {
+  const iter = +String(stored || '').split('$')[1];
+  if (iter && iter < PBKDF2_ITERATIONS)
+    await env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?')
+      .bind(await hashPassword(password), userId).run().catch(() => {});
+}
+async function rateLimit(env, key, max, windowSec, lockSec = 900) {
+  const now = Math.floor(Date.now() / 1000);
+  const row = await env.DB.prepare('SELECT count, window_start, locked_until FROM rate_limits WHERE key = ?').bind(key).first();
+  if (row && row.locked_until > now) return false;
+  if (!row || now - row.window_start >= windowSec) {
+    await env.DB.prepare('INSERT INTO rate_limits (key, count, window_start, locked_until) VALUES (?, 1, ?, 0) ON CONFLICT(key) DO UPDATE SET count = 1, window_start = excluded.window_start, locked_until = 0')
+      .bind(key, now).run();
+    return true;
+  }
+  const count = row.count + 1;
+  const locked = count > max ? now + lockSec : 0;
+  await env.DB.prepare('UPDATE rate_limits SET count = ?, locked_until = ? WHERE key = ?').bind(count, locked, key).run();
+  return count <= max;
+}
+
+async function sendEmail(env, to, lang, kind, vars = {}) {
+  if (!env.RESEND_API_KEY) return false;
+  const tpl = (EMAILS[lang === 'ar' ? 'ar' : 'en'] || {})[kind];
+  if (!tpl) return false;
+  const esc = v => String(v ?? '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+  const code = String(vars.code || '');
+  const all = { name: vars.name || (lang === 'ar' ? 'صديقنا' : 'there'), year: new Date().getFullYear(),
+    link: vars.link || 'https://effectdraft.com', secure_link: vars.secure_link || 'https://effectdraft.com/account/',
+    unsubscribe_link: vars.unsubscribe_link || 'https://effectdraft.com', code,
+    time: vars.time || '', device: vars.device || '', browser: vars.browser || '', ip: vars.ip || '', location: vars.location || '' };
+  for (let i = 0; i < 6; i++) all['code_' + (i + 1)] = code[i] || '';
+  const fill = (t, html) => t.replace(/\{\{(\w+)\}\}/g, (_, k) => html && !/link$/.test(k) ? esc(all[k]) : String(all[k] ?? ''));
+  // Only the waitlist/news email is bulk mail: it carries RFC 8058 one-click
+  // unsubscribe headers Gmail/Yahoo require for bulk senders. Transactional
+  // mail (codes, sign-in alerts, billing) deliberately has none, so mailbox
+  // providers treat it as personal/important instead of promotions/updates.
+  const headers = kind === 'waitlist' && vars.unsubscribe_link
+    ? { 'List-Unsubscribe': `<${vars.unsubscribe_link}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' }
+    : undefined;
+  const r = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: 'EffectDraft <email@effectdraft.com>', reply_to: 'support@effectdraft.com', to: [to],
+      subject: fill(tpl.subject, false), html: fill(tpl.html, true), text: fill(tpl.text, false), headers,
+      tags: [{ name: 'category', value: kind }] }),
+  });
+  return r.ok;
+}
+
+async function welcomeOnce(env, u) {
+  const row = await env.DB.prepare('SELECT welcomed_at FROM users WHERE id = ?').bind(u.id).first().catch(() => null);
+  if (row && !row.welcomed_at) {
+    const sent = await sendEmail(env, u.email, u.lang, 'welcome', { name: u.name });
+    if (sent) await env.DB.prepare('UPDATE users SET welcomed_at = ? WHERE id = ?').bind(nowISO(), u.id).run().catch(() => {});
+    return sent;
+  }
+  return false;
+}
+async function makeToken(env, userId, kind, hours) {
+  const token = randToken();
+  await env.DB.prepare('INSERT INTO email_tokens (token_hash, user_id, kind, expires_at, created_at) VALUES (?, ?, ?, ?, ?)')
+    .bind(await sha256(token), userId, kind, new Date(Date.now() + hours * 3600e3).toISOString(), nowISO()).run();
+  return token;
+}
+async function useToken(env, token, kind) {
+  if (!token) return null;
+  const hash = await sha256(token);
+  const row = await env.DB.prepare('SELECT user_id, expires_at, used_at FROM email_tokens WHERE token_hash = ? AND kind = ?').bind(hash, kind).first();
+  if (!row || row.used_at || row.expires_at < nowISO()) return null;
+  await env.DB.prepare('UPDATE email_tokens SET used_at = ? WHERE token_hash = ?').bind(nowISO(), hash).run();
+  return row.user_id;
+}
+
+function sessionCookie(token, maxAge = SESSION_DAYS * 86400) {
+  return `${COOKIE}=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Domain=.effectdraft.com; Max-Age=${maxAge}`;
+}
+const flagCookie = (on = true) => `ed_in=${on ? 1 : ''}; Secure; SameSite=Lax; Path=/; Domain=.effectdraft.com; Max-Age=${on ? SESSION_DAYS * 86400 : 0}`;
+const loginCookies = async (env, id, req = null, kind = 'signin', method = 'email') => {
+  if (req) await recordAuthEvent(env, req, id, kind, method);
+  return [sessionCookie(await createSession(env, id)), flagCookie(true)];
+};
+const logoutCookies = () => [sessionCookie('', 0), `${OLD_COOKIE}=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0`, flagCookie(false)];
+const sessionToken = req => { const jar = {};
+  for (const part of (req.headers.get('Cookie') || '').split(';')) { const i = part.indexOf('='); if (i > 0) jar[part.slice(0, i).trim()] ??= part.slice(i + 1).trim(); }
+  return jar[COOKIE] || jar[OLD_COOKIE] || null; };
+async function createSession(env, userId) {
+  const token = randToken();
+  await env.DB.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
+    .bind(await sha256(token), userId, nowISO(), new Date(Date.now() + SESSION_DAYS * 86400e3).toISOString()).run();
+  return token;
+}
+// ---- Auth security log (admin-only): device / browser / IP per signup & login ----
+function parseClient(req) {
+  const ua = req.headers.get('User-Agent') || '';
+  const chModel = (req.headers.get('Sec-CH-UA-Model') || '').replace(/^"|"$/g, '').trim();
+  const chPlatform = (req.headers.get('Sec-CH-UA-Platform') || '').replace(/^"|"$/g, '').trim();
+  const chMobile = req.headers.get('Sec-CH-UA-Mobile');
+  let os = chPlatform || '';
+  if (!os) {
+    if (/Android/i.test(ua)) os = 'Android' + ((ua.match(/Android ([\d.]+)/i) || [])[1] ? ' ' + ua.match(/Android ([\d.]+)/i)[1] : '');
+    else if (/iPhone|iPad|iPod/i.test(ua)) os = 'iOS' + ((ua.match(/OS ([\d_]+)/i) || [])[1] ? ' ' + ua.match(/OS ([\d_]+)/i)[1].replace(/_/g, '.') : '');
+    else if (/Windows NT/i.test(ua)) os = 'Windows';
+    else if (/Macintosh|Mac OS X/i.test(ua)) os = 'macOS';
+    else if (/CrOS/i.test(ua)) os = 'ChromeOS';
+    else if (/Linux/i.test(ua)) os = 'Linux';
+  }
+  let device = chModel, deviceType = 'Desktop';
+  if (/iPad|Tablet|PlayBook|Silk/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua))) deviceType = 'Tablet';
+  else if (/Mobile|Android|iPhone|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua) || chMobile === '?1') deviceType = 'Mobile';
+  if (!device) {
+    if (/iPhone/i.test(ua)) device = 'iPhone';
+    else if (/iPad/i.test(ua)) device = 'iPad';
+    else if (/Android/i.test(ua)) {
+      const m = ua.match(/Android[^;)]*;\s*([^;)]+?)(?:\s+Build\/[^;)]*)?[;)]/i);
+      device = m ? m[1].trim().slice(0, 60) : 'Android';
+    } else device = { Windows: 'Windows PC', macOS: 'Mac', ChromeOS: 'Chromebook', Linux: 'Linux PC' }[os] || 'Desktop';
+  }
+  let browser = '';
+  for (const [re, name] of [[/(?:EdgA|EdgiOS|Edg)\/([\d.]+)/, 'Edge'], [/OPR\/([\d.]+)/, 'Opera'],
+      [/SamsungBrowser\/([\d.]+)/, 'Samsung Internet'], [/YaBrowser\/([\d.]+)/, 'Yandex'],
+      [/(?:CriOS|Chrome)\/([\d.]+)/, 'Chrome'], [/(?:FxiOS|Firefox)\/([\d.]+)/, 'Firefox'],
+      [/Version\/([\d.]+)[^)]*Safari/, 'Safari']]) {
+    const m = ua.match(re); if (m) { browser = name + ' ' + m[1].split('.')[0]; break; }
+  }
+  if (!browser && /Safari/i.test(ua)) browser = 'Safari';
+  return { deviceType, device, os, browser };
+}
+async function recordAuthEvent(env, req, userId, kind, method = 'email') {
+  try {
+    const c = parseClient(req);
+    await env.DB.prepare(`INSERT INTO auth_events
+      (user_id, kind, method, ip, device_type, device, os, browser, country, city, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(userId, kind, method, req.headers.get('CF-Connecting-IP') || null,
+        c.deviceType, c.device || null, c.os || null, c.browser || null,
+        req.cf?.country || null, req.cf?.city || null, nowISO()).run();
+    // Privacy: security log kept 90 days (see privacy policy).
+    await env.DB.prepare('DELETE FROM auth_events WHERE created_at < ?')
+      .bind(new Date(Date.now() - 90 * 864e5).toISOString()).run().catch(() => {});
+  } catch (e) { console.error('auth_event', e.message); }
+}
+async function currentUser(req, env) {
+  const tok = sessionToken(req);
+  if (!tok) return null;
+  const row = await env.DB.prepare(
+    'SELECT u.id, u.name, u.email, u.lang, u.verified_at, u.created_at, u.avatar, u.plan, u.plan_status, u.plan_expires_at, u.plan_period_days, u.auto_renew, u.trial_started_at, u.trial_ends_at, u.cancel_scheduled_at, u.banned_at, u.ban_reason FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?')
+    .bind(await sha256(tok), nowISO()).first();
+  return row && !row.banned_at ? row : null; // banned account: session is dead everywhere
+}
+const TRIAL_DAYS = 7, PAYMENT_GRACE_DAYS = 7;
+const ADMIN_EMAIL = 'effectdraft@gmail.com';
+// The owner account (Google-linked effectdraft@gmail.com) is not a customer:
+// no trial, no subscription, no billing — every feature is unlocked.
+async function isOwnerUser(env, u) {
+  if (!u || (u.email || '').toLowerCase() !== ADMIN_EMAIL) return false;
+  const g = await env.DB.prepare("SELECT 1 AS x FROM oauth_accounts WHERE user_id=? AND provider='google'").bind(u.id).first().catch(() => null);
+  return !!g;
+}
+function ownerSubscription(u) {
+  const ar = u.lang === 'ar';
+  return { plan: 'owner', status: 'owner', label: ar ? 'المالك — إدارة فقط' : 'Owner — management only',
+    expiresAt: null, accessEndsAt: null, autoRenew: false, programsActive: true, isTrial: false,
+    trialDays: TRIAL_DAYS, trialPlan: 'standard', trialEligible: false, trialNeedsVerification: false, trialStartedAt: null, trialEndsAt: null,
+    inGrace: false, graceDays: PAYMENT_GRACE_DAYS, graceEndsAt: null, cancelScheduled: false, cancelScheduledAt: null,
+    periodDays: 0, daysRemaining: 0, daysUsed: 0, owner: true, allFeatures: true,
+    renewUrl: 'https://effectdraft.com' + (ar ? '/ar' : '') + '/plans/' };
+}
+const banMessage = (lang, reason) => lang === 'ar'
+  ? 'حسابك محظور من استخدام EffectDraft.' + (reason ? ' السبب: ' + reason : '') + ' لو شايف إن ده غلط، كلّمنا على support@effectdraft.com.'
+  : 'Your account is banned from EffectDraft.' + (reason ? ' Reason: ' + reason : '') + ' If you think this is a mistake, contact support@effectdraft.com.';
+function bannedSubscription(u) {
+  const ar = u.lang === 'ar';
+  return { plan: u.plan || null, status: 'banned', label: ar ? 'محظور' : 'Banned',
+    expiresAt: u.plan_expires_at || null, accessEndsAt: null, autoRenew: false, programsActive: false,
+    isTrial: false, trialDays: TRIAL_DAYS, trialPlan: 'standard', trialEligible: false, trialNeedsVerification: false,
+    trialStartedAt: u.trial_started_at || null, trialEndsAt: u.trial_ends_at || null,
+    inGrace: false, graceDays: PAYMENT_GRACE_DAYS, graceEndsAt: null, cancelScheduled: false, cancelScheduledAt: null,
+    periodDays: 0, daysRemaining: 0, daysUsed: 0, banned: true, bannedAt: u.banned_at, banReason: u.ban_reason || null,
+    message: banMessage(u.lang, u.ban_reason),
+    renewUrl: 'https://effectdraft.com' + (ar ? '/ar' : '') + '/plans/' };
+}
+async function subscriptionFor(env, u) {
+  if (u.banned_at) return bannedSubscription(u);
+  return await isOwnerUser(env, u) ? ownerSubscription(u) : subscription(u);
+}
+function subscription(u) {
+  const ar = u.lang === 'ar', exp = u.plan_expires_at || null, now = Date.now();
+  let status = u.plan_status || (u.plan ? 'active' : 'waitlist');
+  const graceEndsAt = status === 'past_due' && exp ? new Date(Date.parse(exp) + PAYMENT_GRACE_DAYS * 864e5).toISOString() : null;
+  const inGrace = !!graceEndsAt && Date.parse(graceEndsAt) > now;
+  if (exp && Date.parse(exp) <= now && (status === 'active' || status === 'trialing')) status = 'expired';
+  if (status === 'past_due' && !inGrace) status = 'expired';
+  if (!u.plan && (status === 'active' || status === 'trialing')) status = 'waitlist';
+  if (status === 'trialing' && u.plan !== 'standard') status = 'expired'; // trial is Standard-only, never Pro
+  const isTrial = status === 'trialing';
+  const active = !!u.plan && (status === 'active' || isTrial || inGrace);
+  const cancelScheduled = !!u.cancel_scheduled_at && active;
+  const label = cancelScheduled ? (ar?'الإلغاء مجدول':'Cancellation scheduled')
+    : isTrial ? (ar?'تجربة مجانية':'Free trial')
+    : inGrace ? (ar?'فترة سماح — حدّث الدفع':'Grace period — update payment')
+    : { waitlist: ar?'في قائمة الانتظار':'On the waitlist', active: ar?'نشط':'Active',
+    expired: ar?'منتهي — جدّد لتشغيل البرامج':'Expired — renew to run the apps',
+    cancelled: ar?'ملغي':'Cancelled', paused: ar?'موقوف مؤقتًا':'Paused', past_due: ar?'الدفع متأخر':'Payment past due' }[status] || status;
+  const accessEndsAt = inGrace ? graceEndsAt : exp;
+  const rawDaysRemaining = active && accessEndsAt ? Math.max(0, Math.ceil((Date.parse(accessEndsAt) - now) / 864e5)) : 0;
+  // No fixed 30-day period: the trial is exactly 7 days; paid/admin access
+  // uses the actual days granted (admin-adjustable) or the real Paddle period.
+  const storedPeriodDays = parseInt(u.plan_period_days, 10);
+  const periodDays = isTrial ? TRIAL_DAYS : (storedPeriodDays > 0 ? storedPeriodDays : rawDaysRemaining);
+  const daysRemaining = inGrace ? Math.min(PAYMENT_GRACE_DAYS, rawDaysRemaining)
+    : isTrial ? Math.min(TRIAL_DAYS, rawDaysRemaining) : rawDaysRemaining;
+  return { plan: u.plan || null, status, label, expiresAt: exp, accessEndsAt, autoRenew: !!u.auto_renew,
+    programsActive: active, isTrial, trialDays: TRIAL_DAYS, trialPlan: 'standard',
+    // Trial shows for new and old accounts that never used it and never had a
+    // subscription. Once a trial/subscription is cancelled or expires, it
+    // disappears for good (owner reset-trial is the only way back).
+    trialEligible: !!u.verified_at && !u.trial_started_at && !u.plan && status === 'waitlist' && !active,
+    trialNeedsVerification: !u.verified_at && !u.trial_started_at && !u.plan && status === 'waitlist' && !active,
+    trialStartedAt: u.trial_started_at || null, trialEndsAt: u.trial_ends_at || null,
+    inGrace, graceDays: PAYMENT_GRACE_DAYS, graceEndsAt, cancelScheduled,
+    cancelScheduledAt: u.cancel_scheduled_at || null,
+    periodDays, daysRemaining, daysUsed: active ? Math.max(0, periodDays - daysRemaining) : 0,
+    renewUrl: 'https://effectdraft.com' + (ar?'/ar':'') + '/plans/' };
+}
+const publicUser = u => u && ({ name: u.name, email: u.email, lang: u.lang, verified: !!u.verified_at, avatar: u.avatar || null, plan: 'waitlist', createdAt: u.created_at });
+
+
+// ---- OAuth: Google / Apple / Microsoft (secrets via wrangler secret) ----
+const OAUTH = {
+  google: { id: e => e.GOOGLE_CLIENT_ID, secret: e => e.GOOGLE_CLIENT_SECRET,
+    auth: 'https://accounts.google.com/o/oauth2/v2/auth', token: 'https://oauth2.googleapis.com/token',
+    scope: 'openid email profile' },
+  microsoft: { id: e => e.MICROSOFT_CLIENT_ID, secret: e => e.MICROSOFT_CLIENT_SECRET,
+    auth: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize', token: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
+    scope: 'openid email profile' },
+  apple: { id: e => e.APPLE_CLIENT_ID, secret: e => e.APPLE_CLIENT_SECRET,
+    auth: 'https://appleid.apple.com/auth/authorize', token: 'https://appleid.apple.com/auth/token',
+    scope: 'name email' },
+};
+const oauthReady = (env, p) => !!(OAUTH[p] && OAUTH[p].id(env) && OAUTH[p].secret(env));
+function jwtPayload(tok) {
+  const part = tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+  return JSON.parse(atob(part + '='.repeat((4 - part.length % 4) % 4)));
+}
+async function appleClientSecret(env) {
+  // APPLE_CLIENT_SECRET may be a ready JWT, or APPLE_PRIVATE_KEY (p8) + APPLE_TEAM_ID + APPLE_KEY_ID
+  if (env.APPLE_CLIENT_SECRET) return env.APPLE_CLIENT_SECRET;
+  if (!env.APPLE_PRIVATE_KEY || !env.APPLE_TEAM_ID || !env.APPLE_KEY_ID) return null;
+  const pem = env.APPLE_PRIVATE_KEY.replace(/-----[^-]+-----/g, '').replace(/\s/g, '');
+  const der = Uint8Array.from(atob(pem), c => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey('pkcs8', der, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64(enc.encode(JSON.stringify({ alg: 'ES256', kid: env.APPLE_KEY_ID })));
+  const body = b64(enc.encode(JSON.stringify({ iss: env.APPLE_TEAM_ID, iat: now, exp: now + 3600, aud: 'https://appleid.apple.com', sub: env.APPLE_CLIENT_ID })));
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(head + '.' + body));
+  return head + '.' + body + '.' + b64(sig);
+}
+async function oauthUser(env, provider, profile, lang) {
+  const email = (profile.email || '').toLowerCase();
+  if (!validEmail(email)) return null;
+  let row = await env.DB.prepare('SELECT user_id FROM oauth_accounts WHERE provider = ? AND provider_user_id = ?')
+    .bind(provider, profile.sub).first();
+  let userId = row && row.user_id; let existing = null;
+  if (!userId) {
+    existing = await env.DB.prepare('SELECT id FROM users WHERE email = ?').bind(email).first();
+    userId = existing ? existing.id : crypto.randomUUID();
+    if (!existing)
+      await env.DB.prepare('INSERT INTO users (id, name, email, password_hash, lang, verified_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .bind(userId, profile.name || email.split('@')[0], email, 'oauth$' + randToken(), lang, nowISO(), nowISO()).run();
+    else await env.DB.prepare('UPDATE users SET verified_at = COALESCE(verified_at, ?) WHERE id = ?').bind(nowISO(), userId).run();
+    await env.DB.prepare('INSERT OR IGNORE INTO oauth_accounts (provider, provider_user_id, user_id, created_at) VALUES (?, ?, ?, ?)')
+      .bind(provider, profile.sub, userId, nowISO()).run();
+  }
+  return { userId, isNew: !row && !existing };
+}
+
+async function isAdmin(req, env) { return isOwnerUser(env, await currentUser(req, env)); }
+const adminPage = () => new Response(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>EffectDraft Admin</title><link rel="icon" href="/assets/brand/favicon.svg"><style>
+@font-face{font-family:Geist;src:url(/assets/fonts/geist-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:Geist;src:url(/assets/fonts/geist-latin-600-normal.woff2) format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url(/assets/fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2) format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url(/assets/fonts/ibm-plex-sans-arabic-arabic-600-normal.woff2) format('woff2');font-weight:600;font-display:swap}
+:root{color-scheme:dark;--bg:#09090b;--bg2:#0f0f12;--card:#151518;--card2:#1c1c20;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--ink:#f4f4f5;--sub:#a1a1aa;--dim:#71717a;--sky:#74AAFF;--ease:cubic-bezier(.2,.75,.15,1);--head:Geist,'IBM Plex Sans Arabic',system-ui,sans-serif;--body:'IBM Plex Sans Arabic',Geist,system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:radial-gradient(120% 70% at 50% -10%,#17171c,var(--bg) 62%);color:var(--ink);font:16px/1.6 var(--body);overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}h1,h2{font-family:var(--head);font-weight:600;letter-spacing:-.02em;margin:0;line-height:1.15}
+.wrap{width:min(1240px,100% - 40px);margin-inline:auto}
+.nav{position:fixed;inset:0 0 auto;z-index:50;background:rgba(9,9,11,.78);backdrop-filter:saturate(1.5) blur(18px);-webkit-backdrop-filter:saturate(1.5) blur(18px);box-shadow:0 1px 0 var(--line);animation:navin .9s var(--ease) backwards}
+.nav .wrap{height:72px;display:flex;align-items:center;gap:20px}
+@keyframes navin{from{opacity:0;transform:translateY(-16px);filter:blur(4px)}}
+.logo.split{display:inline-grid;overflow:visible}.logo.split>span{grid-area:1/1;display:block;transition:transform .55s cubic-bezier(.22,1,.36,1),filter .55s}
+.logo.split img{display:block;height:20px;width:auto}.logo.split .lg-a{clip-path:polygon(-2% -40%,102% -40%,102% 44%,-2% 60%)}.logo.split .lg-b{clip-path:polygon(-2% 60%,102% 44%,102% 140%,-2% 140%)}
+@media(hover:hover){.logo.split:hover .lg-a{transform:translate(-1.5px,-2px)}.logo.split:hover .lg-b{transform:translate(1.5px,2px)}}
+#admin-out{flex:0 0 auto;border-radius:999px;min-height:38px;padding:0 18px;white-space:nowrap}.admin-badge{margin-inline-start:auto;flex:0 0 auto;padding:5px 13px;border-radius:999px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px var(--line);font:600 12.5px var(--head);letter-spacing:.08em;color:var(--sub)}
+main{padding:132px 0 80px}
+.kicker{display:inline-flex;align-items:center;gap:10px;color:var(--sub);font-weight:500;animation:rise .9s var(--ease) backwards}
+.kicker::before{content:"";width:22px;height:1.5px;background:var(--ink);transform-origin:right;animation:rule .9s var(--ease) .1s backwards}
+@keyframes rule{from{transform:scaleX(0)}}
+h1{font-size:clamp(40px,6vw,68px);margin-top:14px;clip-path:ellipse(130% 170% at 50% 100%);animation:oval 1.3s cubic-bezier(.65,0,.35,1) .08s backwards}
+@keyframes oval{from{opacity:0;transform:translateY(16%);clip-path:ellipse(20% 0% at 50% 100%)}}
+.text-shine{background:linear-gradient(100deg,var(--ink) 42%,#fff 50%,var(--ink) 58%) 0 0/260% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 5.5s ease-in-out infinite}
+@keyframes shine{0%{background-position:160% 0}55%,100%{background-position:-60% 0}}
+.lead{color:var(--sub);font-size:17px;margin-top:14px;animation:rise .9s var(--ease) .38s backwards}
+@keyframes rise{from{opacity:0;transform:translateY(24px);filter:blur(6px)}}
+#app{margin-top:42px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px}
+.card,.box{position:relative;overflow:hidden;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);border-radius:22px;padding:24px;animation:cardin .9s var(--ease) var(--d,0ms) backwards;transition:transform .35s var(--ease),box-shadow .35s}
+.card:hover,.box:hover{transform:translateY(-3px);box-shadow:inset 0 0 0 1px var(--line2),0 24px 50px -30px rgba(0,0,0,.8)}
+@keyframes cardin{from{opacity:0;transform:translateY(30px) scale(.97)}}
+.card::after,.box::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 40%,rgba(255,255,255,.14) 50%,transparent 60%);background-size:260% 100%;background-position:160% 0;pointer-events:none;mix-blend-mode:soft-light}
+.card:hover::after,.box:hover::after{animation:shine 1.4s ease-in-out}
+.num{font:600 40px/1.1 var(--head);letter-spacing:-.03em}
+.card span{color:var(--sub);font-size:14.5px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0;animation:cardin .9s var(--ease) .35s backwards}
+input,select{background:var(--card);color:var(--ink);border:0;box-shadow:inset 0 0 0 1px var(--line2);border-radius:14px;padding:11px 16px;font:inherit;font-size:15px;outline:0;transition:box-shadow .25s,background .25s}
+input:focus,select:focus{background:#18181b;box-shadow:inset 0 0 0 1.5px var(--ink),0 0 0 4px rgba(255,255,255,.06)}
+#q{flex:1 1 280px;min-height:50px;border-radius:999px;padding-inline:20px}
+button,.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:999px;border:0;background:var(--ink);color:#0b0b0d;font:600 14.5px var(--body);cursor:pointer;white-space:nowrap;transition:transform .25s var(--ease),box-shadow .3s,opacity .2s}
+button:hover,.btn:hover{transform:translateY(-1px);box-shadow:0 10px 30px -12px rgba(255,255,255,.45)}
+button:disabled{opacity:.45;cursor:default;transform:none;box-shadow:none}
+button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line2)}
+button.ghost:hover{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.4)}
+.box{margin-top:18px}.box h2{font-size:22px;margin-bottom:8px}
+.tablewrap{overflow-x:auto;margin-inline:-6px;padding-inline:6px}
+table{width:100%;border-collapse:collapse;font-size:14.5px;min-width:1080px}
+td,th{padding:13px 10px;border-bottom:1px solid var(--line);text-align:right;word-break:break-word;vertical-align:middle}
+th{color:var(--dim);font-weight:500;font-size:13.5px}
+tbody tr{transition:background .25s}tbody tr:hover{background:rgba(255,255,255,.03)}
+.muted{color:var(--sub);font-size:13.5px}
+button.danger{background:#e5484d;color:#fff}
+button.danger:hover{box-shadow:0 10px 30px -12px rgba(229,72,77,.55)}
+.banned-badge{display:inline-block;padding:2px 10px;border-radius:999px;background:rgba(229,72,77,.16);color:#ff8589;box-shadow:inset 0 0 0 1px rgba(229,72,77,.4);font:600 12.5px var(--head)}
+.overlay{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:grid;place-items:center;padding:20px;animation:rise .35s var(--ease) backwards}
+.modal{width:min(480px,100%);background:var(--card2);box-shadow:inset 0 0 0 1px var(--line2),0 40px 80px -30px rgba(0,0,0,.9);border-radius:22px;padding:28px}
+.modal h2{margin-bottom:6px}
+.modal textarea{width:100%;background:var(--card);color:var(--ink);border:0;box-shadow:inset 0 0 0 1px var(--line2);border-radius:14px;padding:12px 16px;font:inherit;resize:vertical;margin:8px 0;outline:0}
+.modal textarea:focus{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.modal .msg{color:#ff8589;min-height:24px;margin:4px 0 10px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.actions select,.actions input{border-radius:999px;padding:9px 14px}.actions input{width:96px;text-align:center}
+.gate{max-width:560px}.gate p{color:var(--sub);margin-bottom:20px}.gate b{color:var(--ink);font-weight:500}
+.loading{color:var(--sub);animation:rise .8s var(--ease) backwards}
+
+.broadcast-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.broadcast-grid .field{display:grid;gap:7px}.broadcast-grid .wide{grid-column:1/-1}
+.broadcast-grid label{color:var(--sub);font-size:14px;font-weight:600}
+.broadcast-grid input,.broadcast-grid textarea,.broadcast-grid select{width:100%;border-radius:14px}
+.broadcast-grid textarea{background:var(--card2);color:var(--ink);border:0;box-shadow:inset 0 0 0 1px var(--line2);padding:12px 16px;font:inherit;resize:vertical;outline:0}
+.broadcast-grid textarea:focus{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.broadcast-preview{width:100%;height:520px;border:0;border-radius:18px;background:#09090b;box-shadow:inset 0 0 0 1px var(--line2)}
+.broadcast-note{border-radius:16px;padding:14px 16px;background:rgba(255,196,0,.08);box-shadow:inset 0 0 0 1px rgba(255,196,0,.28);color:#f5d98b}
+.checkline{display:flex;gap:10px;align-items:flex-start;color:var(--sub)}.checkline input{width:auto;margin-top:5px}
+#bc-status{min-height:28px;color:var(--sub)}#bc-status.ok{color:#7ee2a8}#bc-status.err{color:#ff8589}
+@media(max-width:760px){.broadcast-grid{grid-template-columns:1fr}.broadcast-preview{height:460px}}
+@media(max-width:700px){main{padding-top:96px}.wrap{width:calc(100% - 32px)}.nav .wrap{height:60px;gap:8px}.logo.split img{height:15px}.admin-badge{padding:3px 9px;font-size:11px}#admin-out{min-height:34px!important;padding:0 13px;font-size:13px;margin-inline-start:0!important}h1{font-size:34px!important;line-height:1.25}.lead{font-size:15px}.kicker{font-size:14px}#app{margin-top:26px}.card,.box,.toolbar,.lead,.kicker,.nav{animation-duration:.35s!important;animation-delay:0s!important}h1{animation-duration:.45s!important}.card,.box{padding:18px;border-radius:18px}h1{font-size:42px}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.num{font-size:32px}.tablewrap{overflow:visible;margin-inline:0;padding-inline:0}table{min-width:0;width:100%}table,tbody,tr,td{display:block}table>tr:first-child,tbody>tr:first-child:has(>th){display:none}tbody tr{padding:14px 0;border-bottom:1px solid var(--line)}tbody tr:last-child{border-bottom:0}td{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;align-items:start;padding:7px 0;border:0;text-align:right;word-break:normal;overflow-wrap:anywhere}td::before{content:attr(data-label);color:var(--dim);font-size:13px;font-weight:500}td[colspan]{display:block}td[colspan]::before{content:none}.actions{justify-content:flex-start}.actions select{flex:1 1 170px}.actions input{width:84px}.actions button{flex:1 1 auto;padding-inline:14px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<header class="nav"><div class="wrap"><a class="logo split" href="https://effectdraft.com/ar/" aria-label="الصفحة الرئيسية لـ EffectDraft"><span class="lg-a"><img src="/assets/brand/effectdraft-logo-white.svg" alt="EffectDraft" width="150" height="20"></span><span class="lg-b" aria-hidden="true"><img src="/assets/brand/effectdraft-logo-white.svg" alt="" width="150" height="20"></span></a><span class="admin-badge">ADMIN</span><button type="button" class="ghost" id="admin-out">تسجيل الخروج</button></div></header>
+<main><div class="wrap"><span class="kicker">إدارة EffectDraft</span><h1><span class="text-shine">مرحبًا بك أيها الزعيم</span></h1><p class="lead">كونسول المالك — إدارة فقط، مش حساب عادي: المستخدمين وقائمة الانتظار والأيام والاشتراكات والتجارب والأجهزة والتنزيلات.</p><div id="app"><div class="cards" aria-label="جاري التحميل"><div class="card"><div class="num" style="opacity:.25">…</div><span>جاري التحميل</span></div><div class="card"><div class="num" style="opacity:.25">…</div><span>جاري التحميل</span></div><div class="card"><div class="num" style="opacity:.25">…</div><span>جاري التحميل</span></div><div class="card"><div class="num" style="opacity:.25">…</div><span>جاري التحميل</span></div></div></div></div></main><script>
+document.getElementById('admin-out').addEventListener('click',async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='جاري الخروج…';try{await fetch('/api/auth/signout',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'});}catch(_){}try{localStorage.removeItem('ed-me');localStorage.removeItem('ed-waitlist');sessionStorage.clear();}catch(_){}location.replace('https://effectdraft.com/ar/');});
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const loadOverview=async(attempt=0)=>{try{const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),12000);const r=await fetch('/api/admin/overview',{credentials:'same-origin',cache:'no-store',signal:ctl.signal});clearTimeout(timer);return r;}catch(e){if(attempt<2){await new Promise(res=>setTimeout(res,900*(attempt+1)));return loadOverview(attempt+1);}throw e;}};
+loadOverview().then(async r=>{const d=await r.json();const app=document.getElementById('app');
+if(!r.ok){app.innerHTML='<div class="box gate"><p>الصفحة غير متاحة.</p></div>';return;}
+const rows=(list,cols)=>list.map(x=>'<tr>'+cols.map(c=>'<td>'+esc(x[c]||'—')+'</td>').join('')+'</tr>').join('');
+const planName={standard:'Standard $3',pro:'Pro $7'};
+const kindName={signup:'تسجيل جديد',signin:'تسجيل دخول',verify:'تأكيد الحساب'};
+const typeName={Mobile:'موبايل',Tablet:'تابلت',Desktop:'كمبيوتر'};
+const when=x=>x?new Date(x).toLocaleString('ar-EG',{timeZone:'Africa/Cairo',dateStyle:'medium',timeStyle:'short'}):'—';
+const devCell=(t,d,os)=>esc([typeName[t]||t,d,os].filter(Boolean).join(' · ')||'—');
+const place=(city,country)=>[city,country].filter(Boolean).join('، ');
+const urows=d.users.filter(u=>!u.owner).map(u=>'<tr><td>'+esc(u.name)+'<br><span class="'+(u.owner?'banned-badge':'muted')+'"'+(u.owner?' style="background:rgba(255,196,0,.14);color:#ffd166;box-shadow:inset 0 0 0 1px rgba(255,196,0,.45)"':'')+'>'+(u.owner?'المالك — إدارة فقط':'مستخدم عادي')+'</span></td><td>'+esc(u.email)+'</td><td>'+esc((planName[u.subscription.plan]?planName[u.subscription.plan]+' — ':'')+u.subscription.label)+(u.subscription.programsActive&&!u.owner?'<br><span class="muted">باقي '+u.subscription.daysRemaining+(u.subscription.isTrial?' يوم من 7 أيام تجربة':' يوم')+'</span>':'')+(u.subscription.expiresAt?'<br><span class="muted">'+esc(u.subscription.expiresAt.slice(0,10))+'</span>':'')+(u.banned_at?'<br><span class="banned-badge">محظور</span>'+(u.ban_reason?'<br><span class="muted">السبب: '+esc(u.ban_reason)+'</span>':'')+'<br><span class="muted">'+esc(when(u.banned_at))+'</span>':'')+'</td><td>'+devCell(u.last_device_type,u.last_device,u.last_os)+(u.last_seen_at?'<br><span class="muted">'+esc(kindName[u.last_kind]||u.last_kind||'')+' · '+esc(when(u.last_seen_at))+'</span>':'<br><span class="muted">لا يوجد سجل بعد</span>')+'</td><td>'+esc(u.last_browser||'—')+'</td><td dir="ltr" style="text-align:left">'+esc(u.last_ip||'—')+(place(u.last_city,u.last_country)?'<br><span class="muted">'+esc(place(u.last_city,u.last_country))+'</span>':'')+'</td><td>'+esc(u.verified_at?'نعم':'لا')+'</td><td><div class="actions">'+(u.owner?'<span class="muted">المالك — إدارة فقط، مش حساب عادي</span>':'<select data-plan aria-label="اختر الخطة"><option value="standard"'+(u.subscription.plan==='pro'?'':' selected')+'>Standard — $3/شهر</option><option value="pro"'+(u.subscription.plan==='pro'?' selected':'')+'>Pro — $7/شهر</option></select><input data-days type="number" value="7" min="-3650" max="3650" step="1" aria-label="عدد الأيام" title="عدد الأيام: موجب للمنح/الزيادة، سالب للتقليل"><button data-sub="grant" data-email="'+esc(u.email)+'">منح الأيام</button><button class="ghost" data-sub="adjust" data-email="'+esc(u.email)+'">تعديل الأيام (+/-)</button><button class="ghost" data-sub="revoke" data-email="'+esc(u.email)+'">إلغاء الأيام</button><button class="ghost" data-sub="trial" data-email="'+esc(u.email)+'">تجربة Standard 7 أيام فقط</button><button class="ghost" data-sub="reset-trial" data-email="'+esc(u.email)+'">تصفير التجربة</button>')+(u.owner?'':(u.banned_at?'<button data-ban="unban" data-email="'+esc(u.email)+'">فك الحظر</button>':'<button class="danger" data-ban="ban" data-email="'+esc(u.email)+'">حظر الحساب</button>'))+'<button class="ghost" data-sub="revoke-sessions" data-email="'+esc(u.email)+'">إنهاء الجلسات</button></div></td></tr>').join('');
+const erows=(d.authEvents||[]).map(e=>'<tr><td>'+esc(kindName[e.kind]||e.kind)+'<br><span class="muted">'+esc(e.method||'')+'</span></td><td>'+esc(e.name)+'<br><span class="muted">'+esc(e.email)+'</span></td><td>'+devCell(e.device_type,e.device,e.os)+'</td><td>'+esc(e.browser||'—')+'</td><td dir="ltr" style="text-align:left">'+esc(e.ip||'—')+(place(e.city,e.country)?'<br><span class="muted">'+esc(place(e.city,e.country))+'</span>':'')+'</td><td>'+esc(when(e.created_at))+'</td></tr>').join('');
+
+const audienceCounts=d.audienceCounts||{all_users:0,opted_in:0};
+const bcHistory=(d.broadcasts||[]).map(b=>'<tr><td>'+esc(b.subject_ar)+'<br><span class="muted" dir="ltr">'+esc(b.subject_en)+'</span></td><td>'+esc({test:'تجربة للمالك',opted_in:'مشتركين في الأخبار',all_users:'كل المستخدمين'}[b.audience]||b.audience)+'</td><td>'+esc({sending:'بيتبعت',sent:'اتبعث',partial:'اتبعث جزئيًا',failed:'فشل'}[b.status]||b.status)+'<br><span class="muted">نجح '+b.sent_count+' · فشل '+b.failed_count+' · من '+b.recipient_count+'</span></td><td>'+esc(when(b.sent_at||b.created_at))+'</td></tr>').join('');
+const broadcastBox='<div class="box" style="--d:430ms"><h2>إرسال تحديث مهم</h2>'
++'<p class="muted">رسالة بهوية الموقع واللوجو. الافتراضي تجربة ليك بس، ومفيش إرسال حقيقي من غير اختيار الجمهور وكتابة «إرسال» للتأكيد.</p>'
++'<div class="broadcast-grid">'
++'<div class="field"><label for="bc-subject-ar">عنوان الإيميل بالعربي</label><input id="bc-subject-ar" maxlength="140" value="[تجربة] تحديث مهم من EffectDraft"></div>'
++'<div class="field"><label for="bc-subject-en">Email subject (English)</label><input id="bc-subject-en" maxlength="140" dir="ltr" value="[Test] Important update from EffectDraft"></div>'
++'<div class="field"><label for="bc-title-ar">العنوان جوه الرسالة بالعربي</label><input id="bc-title-ar" maxlength="160" value="تحديث مهم وصل"></div>'
++'<div class="field"><label for="bc-title-en">Message title (English)</label><input id="bc-title-en" maxlength="160" dir="ltr" value="An important update is here"></div>'
++'<div class="field"><label for="bc-message-ar">الرسالة بالعربي</label><textarea id="bc-message-ar" rows="6" maxlength="4000">أهلًا، ده تحديث مهم من EffectDraft.\\n\\nدي رسالة تجريبية بنفس هوية الموقع واللوجو، عشان تتأكد من الشكل قبل ما تبعت أي تحديث حقيقي للمستخدمين.</textarea></div>'
++'<div class="field"><label for="bc-message-en">Message (English)</label><textarea id="bc-message-en" rows="6" maxlength="4000" dir="ltr">Hi, this is an important update from EffectDraft.\\n\\nThis is a test message with the site identity and logo, so you can check the design before sending a real update to users.</textarea></div>'
++'<div class="field"><label for="bc-cta-ar">نص الزر بالعربي</label><input id="bc-cta-ar" maxlength="60" value="افتح EffectDraft"></div>'
++'<div class="field"><label for="bc-cta-en">Button label (English)</label><input id="bc-cta-en" maxlength="60" dir="ltr" value="Open EffectDraft"></div>'
++'<div class="field wide"><label for="bc-cta-url">رابط الزر (لازم يكون على effectdraft.com)</label><input id="bc-cta-url" dir="ltr" value="https://effectdraft.com/ar/"></div>'
++'<div class="field"><label for="bc-audience">الجمهور</label><select id="bc-audience"><option value="test" selected>تجربة — ليّا بس (المالك)</option><option value="opted_in">المشتركين في الأخبار فقط ('+audienceCounts.opted_in+')</option><option value="all_users">كل المستخدمين الموثّقين ('+audienceCounts.all_users+') — تحديث خدمة مهم بس</option></select></div>'
++'<div class="field"><label>حماية من الإرسال بالغلط</label><label class="checkline"><input type="checkbox" id="bc-important"><span>ده تحديث خدمة مهم فعلًا (مطلوب لو هتبعت لكل المستخدمين). الأخبار والتسويق للمشتركين في الأخبار فقط.</span></label></div>'
++'<div class="field wide"><label>معاينة الرسالة</label><iframe class="broadcast-preview" id="bc-preview" title="معاينة إيميل التحديث"></iframe></div>'
++'</div><p class="broadcast-note">التجربة بتروح لمالك الموقع بس. الإرسال الحقيقي بيستبعد المحظورين وغير الموثّقين، وبيتسجل في السجل تحت، ونفس الرسالة ما تتبعتش مرتين بنفس رقم الإرسال.</p>'
++'<div class="actions"><button id="bc-test">ابعت تجربة ليّا بس</button><button class="danger" id="bc-send">إرسال للجمهور المختار</button></div>'
++'<p id="bc-status" role="status"></p>'
++'<h2 style="margin-top:26px">سجل الإرسال</h2><div class="tablewrap"><table><tr><th>العنوان</th><th>الجمهور</th><th>النتيجة</th><th>الوقت</th></tr><tbody>'+(bcHistory||'<tr><td colspan="4">لسه مفيش رسائل مبعوثة.</td></tr>')+'</tbody></table></div></div>';
+app.innerHTML='<div class="cards">'+[['المستخدمين',d.users.filter(u=>!u.owner).length],['موثّقين',d.users.filter(u=>!u.owner&&u.verified_at).length],['قائمة الانتظار',d.counts.waitlist],['جلسات نشطة',d.counts.sessions],['تنزيلات',d.counts.downloads],['اشتراكات نشطة',d.counts.activeSubs||0],['تجارب نشطة',d.counts.trials||0],['أجهزة مفعلة',d.counts.devices||0],['محظورين',d.counts.banned||0]].map((x,i)=>'<div class="card" style="--d:'+(150+i*70)+'ms"><div class="num">'+x[1]+'</div><span>'+x[0]+'</span></div>').join('')+'</div>'+broadcastBox+'<p class="toolbar"><input id="q" placeholder="ابحث بالإيميل أو الاسم أو الجهاز أو IP"><button class="ghost" onclick="location.reload()">تحديث</button></p><div class="box" style="--d:500ms"><h2>المستخدمين</h2><div class="tablewrap"><table><tr><th>الاسم</th><th>الإيميل</th><th>الاشتراك</th><th>الجهاز</th><th>المتصفح</th><th>IP</th><th>موثّق</th><th>إجراء</th></tr><tbody id="users">'+(urows||'<tr><td colspan="8">لا يوجد مستخدمون عاديون بعد.</td></tr>')+'</tbody></table></div></div><div class="box" style="--d:540ms"><h2>سجل التسجيل والدخول</h2><p class="muted">آخر 200 عملية — الجهاز والمتصفح وIP لكل تسجيل أو دخول. السجل يُحفظ 90 يومًا.</p><div class="tablewrap"><table><tr><th>العملية</th><th>المستخدم</th><th>الجهاز</th><th>المتصفح</th><th>IP</th><th>الوقت</th></tr><tbody id="events">'+(erows||'<tr><td colspan="6">لا يوجد سجل بعد — هيظهر مع أول تسجيل أو دخول جديد.</td></tr>')+'</tbody></table></div></div><div class="box" style="--d:560ms"><h2>الأجهزة المفعلة</h2><div class="tablewrap"><table><tr><th>المستخدم</th><th>الجهاز</th><th>البرنامج</th><th>آخر ظهور</th><th>الحالة</th><th>إجراء</th></tr><tbody>'+((d.devices||[]).map(x=>'<tr><td>'+esc(x.user_name)+'<br><span class="muted">'+esc(x.email)+'</span></td><td>'+esc(x.name||x.platform||'—')+'<br><span class="muted">'+esc(x.platform||'')+'</span></td><td>'+esc(x.app_id||'—')+' '+esc(x.app_version||'')+'</td><td>'+esc(when(x.last_seen_at))+'</td><td>'+esc(x.revoked_at?'ملغي':'نشط')+'</td><td>'+(x.revoked_at?'—':'<button class="ghost" data-device="'+esc(x.id)+'" data-email="'+esc(x.email)+'">إلغاء الجهاز</button>')+'</td></tr>').join('')||'<tr><td colspan="6">لا توجد أجهزة بعد.</td></tr>')+'</tbody></table></div></div><div class="box" style="--d:570ms"><h2>التنزيلات</h2><div class="tablewrap"><table><tr><th>المستخدم</th><th>المنصة</th><th>الوقت</th></tr><tbody>'+((d.downloads||[]).map(x=>'<tr><td>'+esc(x.name)+'<br><span class="muted">'+esc(x.email)+'</span></td><td>'+esc(x.platform)+'</td><td>'+esc(when(x.at))+'</td></tr>').join('')||'<tr><td colspan="3">لا توجد تنزيلات بعد.</td></tr>')+'</tbody></table></div></div><div class="box" style="--d:580ms"><h2>قائمة الانتظار ('+d.counts.waitlist+')</h2><p class="muted">كل الإيميلات المسجلة في قائمة الانتظار، الأحدث أولًا.</p><div class="tablewrap"><table><tr><th>الإيميل</th><th>اللغة</th><th>التاريخ</th></tr><tbody id="wait">'+((d.waitlist||[]).map(x=>'<tr><td dir="ltr" style="text-align:left">'+esc(x.email)+'</td><td>'+esc(x.lang==='ar'?'عربي':'English')+'</td><td>'+esc(when(x.created_at))+'</td></tr>').join('')||'<tr><td colspan="3">قائمة الانتظار فاضية لسه.</td></tr>')+'</tbody></table></div></div>';
+document.querySelectorAll('table').forEach(t=>{const heads=[...t.querySelectorAll('th')].map(h=>h.textContent.trim());t.querySelectorAll('tbody tr').forEach(tr=>[...tr.children].forEach((td,i)=>td.dataset.label=heads[i]||''))});
+document.getElementById('q').oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('tbody tr').forEach(tr=>tr.style.display=tr.textContent.toLowerCase().includes(q)?'':'none')};
+
+document.querySelectorAll('[data-device]').forEach(b=>b.onclick=async()=>{b.disabled=true;const r=await fetch('/api/admin/subscription',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:b.dataset.email,action:'revoke-device',deviceId:b.dataset.device})});if(r.ok)location.reload();else{b.disabled=false;alert('حصل خطأ')}});
+document.querySelectorAll('[data-sub]').forEach(b=>b.onclick=async()=>{b.disabled=true;const r=await fetch('/api/admin/subscription',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:b.dataset.email,action:b.dataset.sub,days:parseInt(b.closest('tr')?.querySelector('[data-days]')?.value,10),plan:(b.closest('tr')?.querySelector('[data-plan]')?.value||'standard')})});if(r.ok)location.reload();else{b.disabled=false;alert('حصل خطأ')}});
+document.querySelectorAll('[data-ban]').forEach(b=>b.onclick=()=>{
+const ban=b.dataset.ban==='ban';
+const ov=document.createElement('div');ov.className='overlay';
+ov.innerHTML='<div class="modal" role="dialog" aria-modal="true"><h2>'+(ban?'حظر الحساب':'فك الحظر')+'</h2><p class="muted">'+esc(b.dataset.email)+'</p>'+(ban?'<p>الحساب هيتمنع من الدخول واستخدام الموقع فورًا، والسبب هيوصله في رسالة الدخول والإيميل.</p><textarea id="ban-reason" rows="3" maxlength="500" placeholder="سبب الحظر (مطلوب)"></textarea>':'<p>الحساب هيرجع يقدر يدخل ويستخدم الموقع عادي.</p>')+'<p class="msg" id="ban-msg"></p><div class="actions"><button id="ban-ok"'+(ban?' class="danger"':'')+'>'+(ban?'تأكيد الحظر':'تأكيد فك الحظر')+'</button><button class="ghost" id="ban-cancel">إلغاء</button></div></div>';
+document.body.appendChild(ov);
+const close=()=>ov.remove();
+ov.querySelector('#ban-cancel').onclick=close;
+ov.onclick=e=>{if(e.target===ov)close()};
+const ta=ov.querySelector('#ban-reason');if(ta)ta.focus();
+ov.querySelector('#ban-ok').onclick=async ev=>{
+const reason=ta?ta.value.trim():'';
+if(ban&&!reason){ov.querySelector('#ban-msg').textContent='اكتب سبب الحظر الأول.';ta.focus();return;}
+ev.target.disabled=true;
+const r=await fetch('/api/admin/subscription',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:b.dataset.email,action:b.dataset.ban,reason})});
+if(r.ok)location.reload();else{ev.target.disabled=false;ov.querySelector('#ban-msg').textContent='حصل خطأ، حاول تاني.';}
+};
+});
+const bcVal=id=>document.getElementById(id).value.trim();
+const bcPayload=audience=>({broadcastId:crypto.randomUUID(),audience,confirm:audience!=='test',
+important:document.getElementById('bc-important').checked,
+subjectAr:bcVal('bc-subject-ar'),subjectEn:bcVal('bc-subject-en'),
+titleAr:bcVal('bc-title-ar'),titleEn:bcVal('bc-title-en'),
+messageAr:bcVal('bc-message-ar'),messageEn:bcVal('bc-message-en'),
+ctaLabelAr:bcVal('bc-cta-ar'),ctaLabelEn:bcVal('bc-cta-en'),ctaUrl:bcVal('bc-cta-url')});
+const bcPreview=()=>{
+const title=esc(bcVal('bc-title-ar')),message=esc(bcVal('bc-message-ar')).replace(/\\n/g,'<br>'),
+cta=esc(bcVal('bc-cta-ar')),url=esc(bcVal('bc-cta-url')||'https://effectdraft.com/ar/');
+document.getElementById('bc-preview').srcdoc='<!doctype html><html lang="ar" dir="rtl"><body style="margin:0;background:#09090b;font-family:system-ui,sans-serif"><div style="max-width:600px;margin:auto;padding:32px 14px"><img src="https://effectdraft.com/assets/brand/email-logo.png" width="150" alt="EffectDraft" style="display:block;margin-bottom:22px"><div style="height:5px;border-radius:999px;background:linear-gradient(90deg,#f59e0b,#ec4899,#8b5cf6,#3b82f6,#10b981)"></div><div style="height:14px"></div><div style="background:#151518;border:1px solid #232328;border-radius:22px;padding:40px;color:#f4f4f5"><span style="display:inline-block;padding:6px 13px;border-radius:999px;background:#f4f4f5;color:#09090b;font-size:13px;font-weight:700">تجربة — تحديث مهم</span><h1 style="font-size:30px;line-height:1.2;margin:18px 0 14px">'+title+'</h1><p style="color:#a1a1aa;font-size:16px;line-height:1.65;margin:0">'+message+'</p>'+(cta?'<p style="margin:28px 0 0"><a href="'+url+'" style="display:inline-block;background:#f4f4f5;color:#09090b;padding:13px 24px;border-radius:999px;text-decoration:none;font-weight:600">'+cta+'</a></p>':'')+'</div><p style="color:#71717a;font-size:13px;padding:22px 6px 0">EffectDraft — effectdraft.com</p></div></body></html>';
+};
+['bc-title-ar','bc-message-ar','bc-cta-ar','bc-cta-url'].forEach(id=>document.getElementById(id).addEventListener('input',bcPreview));
+const bcFrame=document.getElementById('bc-preview');try{if('IntersectionObserver' in window){const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){bcPreview();io.disconnect();}},{rootMargin:'600px'});io.observe(bcFrame);}else bcPreview();}catch(_){}
+const bcStatus=(text,ok)=>{const el=document.getElementById('bc-status');el.textContent=text;el.className=ok===true?'ok':ok===false?'err':'';};
+const bcDoSend=async(audience,btn)=>{
+btn.disabled=true;bcStatus(audience==='test'?'بنبعت التجربة ليك بس…':'بنبعت دلوقتي…');
+try{
+const r=await fetch('/api/admin/broadcast',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(bcPayload(audience))});
+const d=await r.json().catch(()=>({}));
+if(r.ok&&d.ok){bcStatus('اتبعث: نجح '+d.sent+' من '+d.recipientCount+(d.failed?'، وفشل '+d.failed:''),true);
+if(audience!=='test')setTimeout(()=>location.reload(),1400);}
+else bcStatus(d.message||'ما اتبعتش، راجع البيانات وحاول تاني.',false);
+}catch(e){bcStatus('ما اتبعتش بسبب خطأ في الاتصال.',false);}
+btn.disabled=false;
+};
+document.getElementById('bc-test').onclick=e=>bcDoSend('test',e.currentTarget);
+document.getElementById('bc-send').onclick=e=>{
+const audience=document.getElementById('bc-audience').value;
+if(audience==='test'){bcDoSend('test',e.currentTarget);return;}
+const count=audience==='all_users'?audienceCounts.all_users:audienceCounts.opted_in;
+const label=audience==='all_users'?'كل المستخدمين الموثّقين':'المشتركين في الأخبار فقط';
+if(audience==='all_users'&&!document.getElementById('bc-important').checked){
+bcStatus('علّم على «ده تحديث خدمة مهم فعلًا» الأول، أو اختار المشتركين في الأخبار.',false);return;}
+const ov=document.createElement('div');ov.className='overlay';
+ov.innerHTML='<div class="modal" role="dialog" aria-modal="true"><h2>تأكيد الإرسال الحقيقي</h2><p>الرسالة هتروح لـ <b>'+count+'</b> من '+label+'. المحظورين وغير الموثّقين مستبعدين.</p><p class="muted">اكتب «إرسال» للتأكيد. ما ينفعش التراجع بعد الإرسال.</p><textarea id="bc-confirm" rows="1" placeholder="إرسال"></textarea><p class="msg" id="bc-confirm-msg"></p><div class="actions"><button class="danger" id="bc-confirm-ok">تأكيد وإرسال</button><button class="ghost" id="bc-confirm-cancel">إلغاء</button></div></div>';
+document.body.appendChild(ov);
+const close=()=>ov.remove();ov.querySelector('#bc-confirm-cancel').onclick=close;
+ov.onclick=ev=>{if(ev.target===ov)close();};
+ov.querySelector('#bc-confirm').focus();
+ov.querySelector('#bc-confirm-ok').onclick=async ev=>{
+if(ov.querySelector('#bc-confirm').value.trim()!=='إرسال'){
+ov.querySelector('#bc-confirm-msg').textContent='اكتب «إرسال» بالظبط للتأكيد.';return;}
+ev.target.disabled=true;close();await bcDoSend(audience,e.currentTarget);};
+};
+}).catch(()=>{document.getElementById('app').innerHTML='<div class="box gate"><p>حصل خطأ في التحميل.</p><button onclick="location.reload()">حاول تاني</button></div>';});
+</script></body></html>`, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', ...SEC_HEADERS, 'Content-Security-Policy': PAGE_CSP } });
+
+
+// ---- Activation / licensing for the C++ desktop apps ----
+// Flow: app signs in (email+password, or browser device-code for Google users)
+// -> server checks subscription + device limit -> issues a short-lived ES256
+// signed license token (verifiable offline with the embedded public key) and a
+// rotating refresh token. The app re-checks online; offline it may run until
+// offlineGraceUntil. Expired subscription => check fails => app stops.
+const DEVICE_LIMIT = 2, LICENSE_DAYS = 7, GRACE_DAYS = 7;
+const APP_ID = /^[a-z0-9][a-z0-9-]{1,40}$/;
+async function signLicense(env, claims) {
+  if (!env.LICENSE_PRIVATE_KEY) return null;
+  const der = Uint8Array.from(atob(env.LICENSE_PRIVATE_KEY), c => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey('pkcs8', der, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const head = b64(enc.encode(JSON.stringify({ alg: 'ES256', typ: 'EDL', kid: 'ed-2026-1' })));
+  const body = b64(enc.encode(JSON.stringify(claims)));
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(head + '.' + body));
+  return head + '.' + body + '.' + b64(sig);
+}
+async function issueLicense(env, u, deviceHash, appId) {
+  const sub = await subscriptionFor(env, u), now = Math.floor(Date.now() / 1000);
+  const subExp = sub.accessEndsAt ? Math.floor(Date.parse(sub.accessEndsAt) / 1000) : now + LICENSE_DAYS * 86400;
+  const exp = Math.min(now + LICENSE_DAYS * 86400, subExp);
+  const claims = { iss: 'effectdraft.com', sub: u.id, email: u.email, name: u.name, plan: sub.plan, owner: !!sub.owner, allFeatures: !!sub.allFeatures,
+    app: appId, device: deviceHash.slice(0, 16), iat: now, exp,
+    offlineGraceUntil: Math.min(exp + GRACE_DAYS * 86400, subExp + GRACE_DAYS * 86400),
+    subscriptionExpiresAt: sub.expiresAt, accessEndsAt: sub.accessEndsAt, status: sub.status, isTrial: sub.isTrial, inGrace: sub.inGrace, cancelScheduled: sub.cancelScheduled, autoRenew: !!u.auto_renew };
+  return { token: await signLicense(env, claims), claims, subscription: sub };
+}
+async function activateDevice(env, u, body) {
+  const deviceId = typeof body.deviceId === 'string' ? body.deviceId.trim() : '';
+  const appId = typeof body.appId === 'string' ? body.appId.trim().toLowerCase() : 'suite';
+  if (deviceId.length < 8 || deviceId.length > 128 || !APP_ID.test(appId)) return { error: 'invalid', status: 400 };
+  if (u.banned_at) return { error: 'banned', status: 403, message: banMessage(u.lang, u.ban_reason), banReason: u.ban_reason || null };
+  const sub = await subscriptionFor(env, u);
+  if (!sub.programsActive) return { error: 'subscription_inactive', status: 403, subscription: sub };
+  const deviceHash = body._deviceHash || await sha256('device:' + deviceId);
+  const existing = await env.DB.prepare('SELECT id, revoked_at FROM devices WHERE user_id=? AND device_hash=?').bind(u.id, deviceHash).first();
+  if (!existing || existing.revoked_at) {
+    const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM devices WHERE user_id=? AND revoked_at IS NULL').bind(u.id).first();
+    if (n.n >= DEVICE_LIMIT) {
+      const list = await env.DB.prepare('SELECT name,platform,app_id,last_seen_at FROM devices WHERE user_id=? AND revoked_at IS NULL ORDER BY last_seen_at DESC').bind(u.id).all();
+      return { error: 'device_limit', status: 409, limit: DEVICE_LIMIT, devices: list.results };
+    }
+  }
+  const refresh = randToken(), now = nowISO();
+  await env.DB.prepare(`INSERT INTO devices (id,user_id,device_hash,name,platform,app_id,app_version,refresh_hash,created_at,last_seen_at,revoked_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,NULL) ON CONFLICT(user_id,device_hash) DO UPDATE SET name=excluded.name,platform=excluded.platform,
+    app_id=excluded.app_id,app_version=excluded.app_version,refresh_hash=excluded.refresh_hash,last_seen_at=excluded.last_seen_at,revoked_at=NULL`)
+    .bind(existing ? existing.id : crypto.randomUUID(), u.id, deviceHash,
+      String(body.deviceName || '').slice(0, 80), String(body.platform || '').slice(0, 40), appId,
+      String(body.appVersion || '').slice(0, 40), await sha256(refresh), now, now).run();
+  const lic = await issueLicense(env, u, deviceHash, appId);
+  if (!lic.token) return { error: 'licensing_not_configured', status: 503 };
+  return { ok: true, license: lic.token, refreshToken: refresh, claims: lic.claims, subscription: lic.subscription, deviceLimit: DEVICE_LIMIT };
+}
+const fullUser = (env, id) => env.DB.prepare(
+  'SELECT id,name,email,lang,verified_at,plan,plan_status,plan_expires_at,plan_period_days,auto_renew,trial_started_at,trial_ends_at,cancel_scheduled_at,banned_at,ban_reason FROM users WHERE id=?').bind(id).first();
+
+// ---- Paddle monthly subscriptions: Standard $3 / Pro $7 (ready; activates when keys are set) ----
+// Secrets: PADDLE_API_KEY, PADDLE_WEBHOOK_SECRET, PADDLE_CLIENT_TOKEN (public, for Paddle.js)
+// Price ids (monthly recurring): PADDLE_PRICE_STANDARD ($3), PADDLE_PRICE_PRO ($7)
+// Trial price id: PADDLE_TRIAL_PRICE_STANDARD only — the 7-day free trial
+// exists on Standard, never Pro. Same $3 monthly price in Paddle but with
+// trial_period {interval:'day',frequency:7}
+// and requires_payment_method left true (the default), so Paddle Checkout
+// collects a Visa/payment method up front, Adobe-style. No charge during the
+// 7 days; Paddle charges the monthly price when the trial ends unless cancelled.
+// Optional var: PADDLE_ENVIRONMENT=sandbox (default live)
+const PLAN_PRICE = { standard:'PADDLE_PRICE_STANDARD', pro:'PADDLE_PRICE_PRO' };
+const TRIAL_PRICE = { standard:'PADDLE_TRIAL_PRICE_STANDARD' }; // Standard-only trial
+const PLAN_AMOUNTS = { standard:3, pro:7 };
+const paddleEnv = env => env.PADDLE_ENVIRONMENT === 'sandbox' ? 'sandbox' : 'live';
+const paddleReady = env => !!(env.PADDLE_API_KEY && env.PADDLE_WEBHOOK_SECRET && env.PADDLE_CLIENT_TOKEN);
+async function paddle(env, path, method = 'GET', body) {
+  const base = paddleEnv(env) === 'sandbox' ? 'https://sandbox-api.paddle.com' : 'https://api.paddle.com';
+  const r = await fetch(base + path, { method,
+    headers:{ Authorization:`Bearer ${env.PADDLE_API_KEY}`, 'Content-Type':'application/json', 'Paddle-Version':'1' },
+    body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(()=>({}));
+  if (!r.ok) { const e = new Error(j.error?.detail || j.error?.code || 'paddle_error'); e.code = j.error?.code; e.status = r.status; throw e; }
+  return j.data;
+}
+const escHtml = v => String(v ?? '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+function brandedEmailHtml(ar, title, text, ctaLabel, ctaUrl, details, footerHtml = '', badge = '') {
+  return `<!DOCTYPE html><html lang="${ar ? 'ar' : 'en'}" dir="${ar ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"></head>
+<body style="margin:0;padding:0;background:#09090b"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#09090b"><tr><td align="center" style="padding:32px 14px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px">
+<tr><td style="padding:0 6px 22px" align="${ar ? 'right' : 'left'}"><a href="https://effectdraft.com${ar ? '/ar/' : '/'}" style="text-decoration:none"><img src="https://effectdraft.com/assets/brand/email-logo.png" width="150" height="20" alt="EffectDraft" style="display:block;border:0;width:150px;height:auto"></a></td></tr>
+<tr><td style="height:5px;line-height:5px;font-size:0;border-radius:999px;background:linear-gradient(90deg,#f59e0b,#ec4899,#8b5cf6,#3b82f6,#10b981)">&nbsp;</td></tr>
+<tr><td style="height:14px;line-height:14px;font-size:0">&nbsp;</td></tr>
+<tr><td style="background:#151518;border-radius:22px;padding:40px;border:1px solid #232328;font-family:'IBM Plex Sans Arabic',Geist,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f4f4f5;text-align:${ar ? 'right' : 'left'}">
+${badge ? `<p style="margin:0 0 18px"><span style="display:inline-block;padding:6px 13px;border-radius:999px;background:#f4f4f5;color:#09090b;font-size:13px;font-weight:700">${escHtml(badge)}</span></p>` : ''}
+<h1 style="margin:0 0 14px;font-size:30px;line-height:1.2;font-weight:600;letter-spacing:-.02em;color:#fff">${escHtml(title)}</h1>
+<p style="margin:0;font-size:16px;line-height:1.65;color:#a1a1aa">${escHtml(text).replace(/\n/g, '<br>')}</p>
+${details && details.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0 0;background:#101013;border:1px solid #232328;border-radius:16px">${details.map(d => `<tr><td style="padding:13px 18px;font-size:15px;line-height:1.55;color:#d4d4d8;border-top:1px solid #1e1e22">${escHtml(d)}</td></tr>`).join('')}</table>` : ''}
+${ctaLabel ? `<p style="margin:28px 0 0"><a href="${ctaUrl}" style="display:inline-block;background:#f4f4f5;color:#09090b;padding:13px 24px;border-radius:999px;text-decoration:none;font-weight:600">${escHtml(ctaLabel)}</a></p>` : ''}
+</td></tr>
+<tr><td style="padding:22px 6px 0;color:#71717a;font-family:'IBM Plex Sans Arabic',Geist,system-ui,sans-serif;font-size:13px;line-height:1.6;text-align:${ar ? 'right' : 'left'}">EffectDraft — effectdraft.com${footerHtml ? `<br>${footerHtml}` : ''}</td></tr>
+</table></td></tr></table></body></html>`;
+}
+async function billingEmail(env,u,kind,expires,daysLeft,opts={}){
+  if(!env.RESEND_API_KEY||!u) return false;
+  const ar=u.lang==='ar', date=expires?new Date(expires).toLocaleDateString(ar?'ar-EG':'en-GB'):'';
+  const planName=u.plan==='pro'?'Pro':'Standard', amount=u.plan==='pro'?'$7':'$3', source=opts.source||'paddle';
+  // Welcome emails (paid + trial) are sent once per period: a trial converting
+  // to paid can fire both subscription.updated and transaction.completed for
+  // the same period end — never welcome/renew twice for the same date.
+  if(['activated','trial','renewed'].includes(kind)&&expires){
+    const dup=await env.DB.prepare("SELECT 1 AS x FROM billing_events WHERE user_id=? AND kind IN ('activated_email','trial_email','renewed_email') AND detail=?").bind(u.id,expires).first().catch(()=>null);
+    if(dup) return false;
+  }
+  const T={activated:[ar?`أهلًا بيك في EffectDraft ${planName}`:`Welcome to EffectDraft ${planName}`,
+    source==='admin'
+      ? (ar?`أهلًا ${u.name}، اشتراكك المدفوع ${planName} اتفعّل وكل المميزات مفتوحة لحد ${date}.`:`Hi ${u.name}, your paid ${planName} subscription is active and all features are open until ${date}.`)
+      : (ar?`أهلًا ${u.name}، اشتراكك المدفوع ${planName} اتفعّل وكل المميزات مفتوحة. التجديد الجاي ${date} بسعر ${amount}/شهر.`:`Hi ${u.name}, your paid ${planName} subscription is active and all features are open. Next renewal: ${date} at ${amount}/month.`)],
+  renewed:[ar?'اشتراكك اتجدد':'Your subscription renewed',ar?`اتجدد اشتراكك ${planName}، والتجديد الجاي ${date}.`:`Your ${planName} subscription renewed. Next renewal: ${date}.`],
+  past_due:[ar?'الدفع ما تمش':'Payment failed',ar?'حاولنا نجدد الاشتراك والدفع ما تمش. عندك فترة سماح 7 أيام والبرامج شغالة، حدّث وسيلة الدفع من حسابك.':'We could not renew your subscription. You have a 7-day grace period while the apps keep working — please update your payment method.'],
+  trial:[ar?'أهلًا بيك — تجربة Standard بدأت':'Welcome — your Standard trial started',
+    source==='admin'
+      ? (ar?`أهلًا ${u.name}، تجربتك المجانية لخطة Standard بدأت، باقي 7 أيام وتنتهي ${date}.`:`Hi ${u.name}, your free Standard trial started with 7 days left; it ends ${date}.`)
+      : (ar?`أهلًا ${u.name}، Paddle أكّدت وسيلة الدفع وتجربتك المجانية لخطة Standard بدأت، باقي 7 أيام وتنتهي ${date}. مفيش خصم أثناء التجربة.`:`Hi ${u.name}, Paddle confirmed your payment method and your free Standard trial started with 7 days left; it ends ${date}. No charge during the trial.`)],
+  cancelled:[ar?'الاشتراك اتلغى فورًا':'Subscription cancelled immediately',ar?'الاشتراك/التجربة اتلغى فورًا ونهائيًا. الأيام المتبقية راحت، والبرامج والتنزيلات وقفت، ومفيش استئناف أو رجوع. للاستخدام تاني اشترك من جديد من صفحة الخطط.':'Your subscription/trial was cancelled immediately and finally. Remaining days are gone, apps and downloads have stopped, and there is no resume or return. To use EffectDraft again, subscribe again from the plans page.'],
+  trial_reminder:[ar?`باقي ${daysLeft} ${daysLeft===1?'يوم':'أيام'} على تجربتك`:`${daysLeft} ${daysLeft===1?'day':'days'} left in your trial`,ar?`أهلًا ${u.name}، باقي ${daysLeft} ${daysLeft===1?'يوم':'أيام'} على نهاية تجربتك المجانية في ${date}. التنزيلات والتفعيل مفتوحين لحد وقتها، وبعدها هيتخصم سعر Standard الشهري تلقائيًا ما لم تلغِ قبل النهاية. لو لغيت، التجربة والتنزيلات بيقفوا فورًا ومفيش رجوع.`:`Hi ${u.name}, you have ${daysLeft} ${daysLeft===1?'day':'days'} left in your free trial, ending ${date}. Downloads and activation stay open until then; after that the Standard monthly price is charged automatically unless you cancel before it ends. If you cancel, the trial and downloads stop immediately with no return.`],
+  expired:[ar?'الاشتراك انتهى':'Subscription expired',ar?'الاشتراك انتهى والبرامج وقفت. جدّد من حسابك عشان تشتغل تاني.':'Your subscription expired and the apps stopped. Renew from your account.']}[kind];
+  if(!T) return false;
+  const details = kind==='activated' ? (ar
+      ? [`الخطة: ${planName} — كل المميزات مفتوحة`, 'التنزيلات مفتوحة من get.effectdraft.com', 'تفعيل البرامج على جهازين', source==='admin' ? `الوصول لحد ${date}` : `التجديد الجاي: ${date} — ${amount}/شهر، والإلغاء من حسابك في أي وقت`]
+      : [`Plan: ${planName} — all features open`, 'Downloads are open at get.effectdraft.com', 'App activation on 2 devices', source==='admin' ? `Access until ${date}` : `Next renewal: ${date} — ${amount}/month; cancel anytime from your account`])
+    : kind==='trial' ? (ar
+      ? ['الخطة: Standard — تجربة مجانية 7 أيام', `تنتهي التجربة: ${date}`, 'التنزيلات مفتوحة وتفعيل البرامج على جهازين', source==='admin' ? 'بعد التجربة اشترك مدفوع عشان تكمل من غير توقف' : 'بعد التجربة هيتخصم $3/شهر تلقائيًا ما لم تلغِ قبل نهايتها']
+      : ['Plan: Standard — 7-day free trial', `Trial ends: ${date}`, 'Downloads open and app activation on 2 devices', source==='admin' ? 'Subscribe paid after the trial to keep going without a stop' : 'Then $3/month is charged automatically unless you cancel before the trial ends'])
+    : null;
+  const welcome = kind==='activated' || kind==='trial';
+  const ctaLabel = welcome ? (ar?'نزّل EffectDraft':'Download EffectDraft') : (ar?'حسابي':'My account');
+  const ctaUrl = welcome ? 'https://get.effectdraft.com'+(ar?'/ar/':'/') : 'https://account.effectdraft.com'+(ar?'/ar/':'/');
+  const text = T[1] + (details ? '\n\n' + details.map(d=>'• '+d).join('\n') : '') + '\n\n' + ctaLabel + ': ' + ctaUrl;
+  const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${env.RESEND_API_KEY}`,'Content-Type':'application/json'},
+   body:JSON.stringify({from:'EffectDraft <email@effectdraft.com>',reply_to:'support@effectdraft.com',to:[u.email],subject:T[0],
+   html:brandedEmailHtml(ar,T[0],T[1],ctaLabel,ctaUrl,details),text})});
+  if(r.ok && ['activated','trial','renewed'].includes(kind) && expires)
+    await env.DB.prepare('INSERT INTO billing_events(user_id,kind,detail,at) VALUES(?,?,?,?)').bind(u.id,kind+'_email',expires,nowISO()).run().catch(()=>{});
+  return r.ok;
+}
+async function banEmail(env, u, banned, reason) {
+  if (!env.RESEND_API_KEY || !u) return false;
+  const ar = u.lang === 'ar';
+  const esc = v => String(v ?? '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+  const title = banned ? (ar ? 'حسابك محظور' : 'Your account is banned') : (ar ? 'اترفع الحظر عن حسابك' : 'Your account ban was lifted');
+  const text = banned ? banMessage(u.lang, reason)
+    : (ar ? 'أهلًا ' + u.name + '، اترفع الحظر عن حسابك وتقدر تسجل دخول وتستخدم EffectDraft عادي.'
+          : 'Hi ' + u.name + ', the ban on your account was lifted. You can sign in and use EffectDraft again.');
+  const r = await fetch('https://api.resend.com/emails', { method: 'POST',
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: 'EffectDraft <email@effectdraft.com>', reply_to: 'support@effectdraft.com', to: [u.email], subject: title,
+      html: brandedEmailHtml(ar, title, text), text }) });
+  return r.ok;
+}
+
+// ---- Owner broadcast email: important updates, branded like the site ----
+// Safety model: the default audience is a test to the owner only. A real
+// send needs an explicit audience + typed confirmation in the admin UI and
+// confirm:true here; "all users" additionally requires important:true (a
+// service announcement to verified, non-banned account holders). News /
+// marketing goes only to people who opted in (waitlist/news toggle), always
+// with an unsubscribe link. Every broadcast id can be sent once only.
+const BROADCAST_AUDIENCES = ['test', 'opted_in', 'all_users'];
+const cleanBroadcastText = (v, max) => typeof v === 'string' ? v.replace(/\r\n?/g, '\n').trim().slice(0, max) : '';
+function broadcastPayload(body) {
+  const p = {
+    subjectAr: cleanBroadcastText(body.subjectAr, 140), subjectEn: cleanBroadcastText(body.subjectEn, 140),
+    titleAr: cleanBroadcastText(body.titleAr, 160), titleEn: cleanBroadcastText(body.titleEn, 160),
+    messageAr: cleanBroadcastText(body.messageAr, 4000), messageEn: cleanBroadcastText(body.messageEn, 4000),
+    ctaLabelAr: cleanBroadcastText(body.ctaLabelAr, 60), ctaLabelEn: cleanBroadcastText(body.ctaLabelEn, 60),
+    ctaUrl: cleanBroadcastText(body.ctaUrl, 500),
+  };
+  if (!p.subjectAr || !p.subjectEn || !p.titleAr || !p.titleEn || !p.messageAr || !p.messageEn) return null;
+  if (/[\r\n]/.test(p.subjectAr + p.subjectEn + p.titleAr + p.titleEn)) return null;
+  if (p.ctaUrl) {
+    let u; try { u = new URL(p.ctaUrl); } catch { return null; }
+    // CTA links stay on EffectDraft domains — a broadcast must never be a
+    // phishing springboard to an arbitrary site.
+    if (u.protocol !== 'https:' || !/(^|\.)effectdraft\.com$/.test(u.hostname)) return null;
+    p.ctaUrl = u.toString();
+  }
+  if ((p.ctaLabelAr || p.ctaLabelEn) && !p.ctaUrl) return null;
+  return p;
+}
+async function broadcastRecipients(env, audience, owner) {
+  if (audience === 'test')
+    return [{ id: owner.id, name: owner.name, email: owner.email, lang: owner.lang, opted_in: 0 }];
+  if (audience === 'all_users') {
+    const r = await env.DB.prepare(
+      `SELECT u.id,u.name,u.email,u.lang,(w.email IS NOT NULL) opted_in
+       FROM users u LEFT JOIN waitlist w ON w.email=u.email
+       WHERE u.verified_at IS NOT NULL AND u.banned_at IS NULL AND lower(u.email)<>?
+       ORDER BY u.created_at LIMIT 501`).bind(ADMIN_EMAIL).all();
+    return r.results || [];
+  }
+  // opted_in: registered users who turned news on + waitlist-only people.
+  const r = await env.DB.prepare(
+    `SELECT u.id,u.name,w.email,w.lang,1 opted_in FROM waitlist w
+       LEFT JOIN users u ON u.email=w.email
+       WHERE u.id IS NULL OR (u.verified_at IS NOT NULL AND u.banned_at IS NULL)
+       ORDER BY w.created_at LIMIT 501`).all();
+  return (r.results || []).filter(x => x.email.toLowerCase() !== ADMIN_EMAIL);
+}
+async function broadcastEmail(env, recipient, p, audience) {
+  if (!env.RESEND_API_KEY) return { ok: false, error: 'email_not_configured' };
+  const ar = recipient.lang === 'ar';
+  const subject = ar ? p.subjectAr : p.subjectEn;
+  const title = ar ? p.titleAr : p.titleEn;
+  const message = ar ? p.messageAr : p.messageEn;
+  const ctaLabel = p.ctaUrl ? (ar ? p.ctaLabelAr : p.ctaLabelEn) : '';
+  const badge = audience === 'test' ? (ar ? 'تجربة — تحديث مهم' : 'Test — important update')
+    : (ar ? 'تحديث مهم' : 'Important update');
+  let footerHtml = '', footerText = '', unsubUrl = '';
+  if (recipient.opted_in) {
+    // Rotate the unsubscribe token so the link in this email works.
+    const token = randToken();
+    await env.DB.prepare('UPDATE waitlist SET unsubscribe_hash=? WHERE email=?')
+      .bind(await sha256(token), recipient.email).run().catch(() => {});
+    const unsub = unsubUrl = `https://effectdraft.com/api/waitlist/unsubscribe?email=${encodeURIComponent(recipient.email)}&token=${token}`;
+    footerHtml = ar
+      ? `وصلتك الرسالة لأنك طلبت أخبار EffectDraft. <a href="${unsub}" style="color:#a1a1aa;text-decoration:underline">إلغاء الاشتراك في الأخبار</a>`
+      : `You received this because you asked for EffectDraft news. <a href="${unsub}" style="color:#a1a1aa;text-decoration:underline">Unsubscribe from news</a>`;
+    footerText = (ar ? 'إلغاء الاشتراك في الأخبار: ' : 'Unsubscribe from news: ') + unsub;
+  } else if (audience === 'all_users') {
+    const manage = 'https://account.effectdraft.com' + (ar ? '/ar/' : '/');
+    footerHtml = ar
+      ? `وصلتك الرسالة لأن عندك حساب EffectDraft، وده تحديث خدمة مهم. تقدر تدير رسائل الأخبار من <a href="${manage}" style="color:#a1a1aa;text-decoration:underline">حسابك</a>.`
+      : `You received this because you have an EffectDraft account and this is an important service update. Manage news emails in <a href="${manage}" style="color:#a1a1aa;text-decoration:underline">your account</a>.`;
+    footerText = (ar ? 'إدارة رسائل الأخبار: ' : 'Manage news emails: ') + manage;
+  }
+  const text = title + '\n\n' + message
+    + (ctaLabel && p.ctaUrl ? '\n\n' + ctaLabel + ': ' + p.ctaUrl : '')
+    + (footerText ? '\n\n' + footerText : '') + '\n\nEffectDraft — effectdraft.com';
+  const headers = unsubUrl ? { 'List-Unsubscribe': `<${unsubUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } : {};
+  const r = await fetch('https://api.resend.com/emails', { method: 'POST',
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: 'EffectDraft <email@effectdraft.com>', reply_to: 'support@effectdraft.com',
+      to: [recipient.email], subject,
+      html: brandedEmailHtml(ar, title, message, ctaLabel || null, p.ctaUrl || null, null, footerHtml, badge),
+      text, headers }) }).catch(e => ({ ok: false, _err: e.message }));
+  if (!r.ok) {
+    let detail = r._err || ('resend_' + r.status);
+    try { const j = await r.json(); detail = j.message || j.name || detail; } catch {}
+    return { ok: false, error: String(detail).slice(0, 200) };
+  }
+  return { ok: true };
+}
+
+function planFromPaddle(env, sub, fallback) {
+  const cd = sub.custom_data?.plan;
+  if (PLAN_PRICE[cd]) return cd;
+  const priceId = sub.items?.[0]?.price?.id;
+  for (const [plan, key] of Object.entries(PLAN_PRICE)) if (priceId && env[key] === priceId) return plan;
+  for (const [plan, key] of Object.entries(TRIAL_PRICE)) if (priceId && env[key] === priceId) return plan;
+  return PLAN_PRICE[fallback] ? fallback : 'standard';
+}
+async function applyPaddleSub(env, sub, kindHint){
+  const userId = sub.custom_data?.user_id;
+  let u = userId ? await env.DB.prepare('SELECT * FROM users WHERE id=?').bind(userId).first() : null;
+  if (!u && sub.id) u = await env.DB.prepare('SELECT * FROM users WHERE paddle_subscription_id=?').bind(sub.id).first().catch(()=>null);
+  if (!u && sub.customer_id) u = await env.DB.prepare('SELECT * FROM users WHERE paddle_customer_id=?').bind(sub.customer_id).first().catch(()=>null);
+  if (!u) return;
+  const plan = planFromPaddle(env, sub, u.plan);
+  const map = { active:'active', trialing:'trialing', past_due:'past_due', paused:'paused', canceled:'cancelled' };
+  let status = map[sub.status] || sub.status;
+  if (status === 'trialing' && plan !== 'standard') { // no Pro trial, even via a stray Paddle price
+    if (paddleReady(env) && sub.id) await paddle(env,'/subscriptions/'+sub.id+'/cancel','POST',{effective_from:'immediately'}).catch(()=>{});
+    await env.DB.prepare('INSERT INTO billing_events(user_id,kind,detail,at) VALUES(?,?,?,?)').bind(u.id,'trial_pro_rejected',sub.id,nowISO()).run().catch(()=>{});
+    return;
+  }
+  const sched = sub.scheduled_change;
+  // Cancellation is immediate and final, with no return: even a scheduled
+  // cancel coming from the Paddle portal is converted to immediate here.
+  if (sched?.action === 'cancel' && (status === 'active' || status === 'trialing' || status === 'past_due')) {
+    if (paddleReady(env) && sub.id) await paddle(env,'/subscriptions/'+sub.id+'/cancel','POST',{effective_from:'immediately'}).catch(()=>{});
+    status = 'cancelled';
+  }
+  const end = status === 'cancelled' ? nowISO()
+    : sub.current_billing_period?.ends_at || sub.next_billed_at || sched?.effective_at || u.plan_expires_at || null;
+  const autoRenew = (status === 'active' || status === 'trialing') && !(sched && (sched.action === 'cancel' || sched.action === 'pause')) ? 1 : 0; // a Paddle trial converts to paid unless cancelled
+  const prevStatus = u.plan_status, prevRenew = u.auto_renew;
+  const cancelAt = sched && (sched.action === 'cancel' || sched.action === 'pause') ? (sched.effective_at || end) : null;
+  const periodStart = sub.current_billing_period?.starts_at;
+  const paddlePeriodDays = status === 'trialing' ? TRIAL_DAYS
+    : status === 'cancelled' ? 0
+    : periodStart && end ? Math.max(0, Math.ceil((Date.parse(end) - Date.parse(periodStart)) / 864e5)) : (u.plan_period_days || null);
+  await env.DB.prepare('UPDATE users SET plan=?,plan_status=?,plan_expires_at=?,plan_period_days=?,auto_renew=?,cancel_scheduled_at=?,trial_started_at=COALESCE(trial_started_at,?),trial_ends_at=COALESCE(trial_ends_at,?),paddle_customer_id=?,paddle_subscription_id=? WHERE id=?')
+    .bind(plan, status, end, paddlePeriodDays, autoRenew, cancelAt, status === 'trialing' ? nowISO() : null, status === 'trialing' ? end : null, sub.customer_id || u.paddle_customer_id, sub.id, u.id).run();
+  await env.DB.prepare('INSERT INTO billing_events(user_id,kind,detail,at) VALUES(?,?,?,?)').bind(u.id, kindHint || sub.status, sub.id, nowISO()).run().catch(()=>{});
+  if (status === 'cancelled' || status === 'paused') {
+    await env.DB.prepare('UPDATE devices SET revoked_at=?,refresh_hash=NULL WHERE user_id=? AND revoked_at IS NULL').bind(nowISO(), u.id).run().catch(()=>{});
+    // Cancelled trial days are gone: the trial cannot be resumed or reused.
+    if (status === 'cancelled')
+      await env.DB.prepare('UPDATE users SET trial_ends_at=? WHERE id=? AND trial_started_at IS NOT NULL AND trial_ends_at>?').bind(nowISO(), u.id, nowISO()).run().catch(()=>{});
+  }
+  // email only on real transitions, not on every subscription.updated
+  let kind = null;
+  if (kindHint === 'activated' && prevStatus !== 'active' && prevStatus !== 'trialing') kind = status === 'trialing' ? 'trial' : 'activated';
+  else if (status === 'active' && prevStatus === 'trialing') kind = 'activated'; // trial converted: paid welcome
+  else if (kindHint === 'renewed') kind = 'renewed';
+  else if (status === 'past_due' && prevStatus !== 'past_due') kind = 'past_due';
+  else if (status === 'active' && prevStatus === 'past_due') kind = 'renewed';
+  else if (status === 'active' && sched?.action === 'cancel' && prevRenew) kind = 'cancelled';
+  else if ((status === 'cancelled' || status === 'paused') && prevStatus !== status) kind = 'expired';
+  if (kind) { const fresh = await env.DB.prepare('SELECT * FROM users WHERE id=?').bind(u.id).first(); await billingEmail(env, fresh, kind, end); }
+}
+// Create a Paddle Checkout transaction. This never activates anything by
+// itself: the subscription/trial only turns on when Paddle's signed webhook
+// confirms the customer completed checkout (payment method included).
+async function paddleCheckout(env, u, plan, price, trial) {
+  const row = await env.DB.prepare('SELECT paddle_customer_id FROM users WHERE id=?').bind(u.id).first().catch(()=>null);
+  let customerId = row?.paddle_customer_id || null;
+  if (!customerId) {
+    try { customerId = (await paddle(env,'/customers','POST',{email:u.email,name:u.name||undefined,custom_data:{user_id:u.id}})).id; }
+    catch (e) {
+      const list = await paddle(env,'/customers?email='+encodeURIComponent(u.email)).catch(()=>[]);
+      customerId = Array.isArray(list) && list[0] ? list[0].id : null;
+      if (!customerId) throw e;
+    }
+    await env.DB.prepare('UPDATE users SET paddle_customer_id=? WHERE id=?').bind(customerId,u.id).run().catch(()=>{});
+  }
+  const ar = u.lang === 'ar';
+  const txn = await paddle(env,'/transactions','POST',{
+    items:[{price_id:price,quantity:1}], customer_id:customerId,
+    custom_data:{user_id:u.id,plan,trial:trial?'true':'false'},
+    checkout:{url:`https://checkout.effectdraft.com${ar?'/ar/':'/'}`}});
+  return { url: txn.checkout?.url || (`https://checkout.effectdraft.com${ar?'/ar/':'/'}?_ptxn=`+txn.id), transactionId: txn.id };
+}
+async function verifyPaddle(env, raw, sig){
+  if (!env.PADDLE_WEBHOOK_SECRET || !sig) return false;
+  const parts = Object.fromEntries(sig.split(';').map(x => { const i = x.indexOf('='); return [x.slice(0,i).trim(), x.slice(i+1).trim()]; }));
+  if (!parts.ts || !parts.h1 || Math.abs(Date.now()/1000 - +parts.ts) > 300) return false;
+  const key = await crypto.subtle.importKey('raw', enc.encode(env.PADDLE_WEBHOOK_SECRET), {name:'HMAC',hash:'SHA-256'}, false, ['sign']);
+  const mac = await crypto.subtle.sign('HMAC', key, enc.encode(parts.ts + ':' + raw));
+  const hex = [...new Uint8Array(mac)].map(b => b.toString(16).padStart(2,'0')).join('');
+  let d = hex.length ^ parts.h1.length; for (let i=0;i<Math.min(hex.length,parts.h1.length);i++) d |= hex.charCodeAt(i) ^ parts.h1.charCodeAt(i);
+  return d === 0;
+}
+
+export default {
+  async scheduled(event, env, ctx) {
+    const rows = await env.DB.prepare("SELECT * FROM users WHERE plan_status='trialing' AND trial_ends_at>? AND banned_at IS NULL").bind(nowISO()).all().catch(() => ({ results: [] }));
+    for (const u of rows.results || []) {
+      const daysLeft = Math.ceil((Date.parse(u.trial_ends_at) - Date.now()) / 864e5);
+      if (![3, 1].includes(daysLeft)) continue;
+      const kind = 'trial_reminder_' + daysLeft;
+      const sent = await env.DB.prepare('SELECT 1 AS x FROM billing_events WHERE user_id=? AND kind=? AND detail=?').bind(u.id, kind, u.trial_ends_at).first().catch(() => null);
+      if (sent) continue;
+      if (await billingEmail(env, u, 'trial_reminder', u.trial_ends_at, daysLeft))
+        await env.DB.prepare('INSERT INTO billing_events(user_id,kind,detail,at) VALUES(?,?,?,?)').bind(u.id, kind, u.trial_ends_at, nowISO()).run().catch(() => {});
+    }
+  },
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
+    const legacyDl = path.match(/^\/(ar\/)?(?:account\/)?downloads(?:\/(win|mac))?(?:\/.*)?$/);
+    if (legacyDl && url.host !== 'get.effectdraft.com') return Response.redirect('https://get.effectdraft.com/' + (legacyDl[2] || (legacyDl[1] ? 'ar/' : '')), 302);
+    if (legacyDl && url.host === 'get.effectdraft.com') return Response.redirect('https://get.effectdraft.com/' + (legacyDl[2] || (legacyDl[1] ? 'ar/' : '')), 302);
+    if (url.host === 'account.effectdraft.com') {
+      const map = { '/':'/account/', '/ar':'/ar/account/', '/signin':'/account/signin/', '/signup':'/account/signup/', '/verify':'/account/verify/', '/forgot':'/account/forgot/', '/reset':'/account/reset/',
+        '/ar/signin':'/ar/account/signin/', '/ar/signup':'/ar/account/signup/', '/ar/verify':'/ar/account/verify/', '/ar/forgot':'/ar/account/forgot/', '/ar/reset':'/ar/account/reset/' };
+      if (map[path]) { const u = new URL(req.url); u.pathname = map[path]; return env.ASSETS.fetch(new Request(u, req)); }
+      if (path === '/downloads' || path === '/account/downloads') return Response.redirect('https://get.effectdraft.com/', 302);
+      if (path === '/ar/downloads' || path === '/ar/account/downloads') return Response.redirect('https://get.effectdraft.com/ar/', 302);
+      if (!path.startsWith('/api/') && !path.startsWith('/assets/') && !path.startsWith('/account/') && !path.startsWith('/ar/account/'))
+        return Response.redirect('https://effectdraft.com' + url.pathname + url.search, 302);
+    }
+    if (url.host === 'checkout.effectdraft.com') {
+      const arCheckout = path === '/ar' || path.startsWith('/ar/');
+      if (path === '/' || path === '/ar') { const u = new URL(req.url); u.pathname = arCheckout ? '/ar/checkout/' : '/checkout/'; return env.ASSETS.fetch(new Request(u, req)); }
+      if (path === '/checkout' || path === '/plans') return Response.redirect('https://checkout.effectdraft.com/' + url.search, 302);
+      if (path === '/ar/checkout' || path === '/ar/plans') return Response.redirect('https://checkout.effectdraft.com/ar/' + url.search, 302);
+      if (!path.startsWith('/api/') && !path.startsWith('/assets/') && !path.startsWith('/checkout/') && !path.startsWith('/ar/checkout/'))
+        return Response.redirect('https://effectdraft.com' + url.pathname + url.search, 302);
+    }
+    if (url.host === 'downloads.effectdraft.com') return Response.redirect('https://get.effectdraft.com' + url.pathname + url.search, 302);
+    if (url.host === 'get.effectdraft.com') {
+      const m = path.match(/^\/(mac|win)$/);
+      if (m) { const u = new URL(req.url); u.host = 'effectdraft.com'; u.pathname = '/api/download/' + m[1]; return this.fetch(new Request(u, req), env); }
+      if (path === '/' || path === '/ar') { const u = new URL(req.url); u.pathname = path === '/ar' ? '/ar/account/downloads/' : '/account/downloads/'; return env.ASSETS.fetch(new Request(u, req)); }
+      if (path === '/downloads' || path === '/account/downloads') return Response.redirect('https://get.effectdraft.com/', 302);
+      if (path === '/ar/downloads' || path === '/ar/account/downloads') return Response.redirect('https://get.effectdraft.com/ar/', 302);
+      if (!path.startsWith('/api/') && !path.startsWith('/assets/'))
+        return Response.redirect('https://effectdraft.com' + url.pathname + url.search, 302);
+    }
+    if (path === '/account/downloads' || path === '/downloads') return Response.redirect('https://get.effectdraft.com/', 302);
+    if (path === '/ar/account/downloads' || path === '/ar/downloads') return Response.redirect('https://get.effectdraft.com/ar/', 302);
+    if (url.host === 'fonts.effectdraft.com' && (path === '/' || path === '/ar')) {
+      const u = new URL(req.url); u.pathname = path === '/ar' ? '/ar/fonts/' : '/fonts/';
+      return env.ASSETS.fetch(new Request(u, req));
+    }
+    if (path === '/auth/google') return Response.redirect('https://effectdraft.com/api/auth/google' + url.search, 302);
+    const oldPage = path.match(/^(\/ar)?\/(signin|signup|verify|forgot|reset)\/?$/);
+    if (oldPage) return Response.redirect(`https://effectdraft.com${oldPage[1] || ''}/account/${oldPage[2]}/` + url.search, 302);
+    if (path === '/admin') {
+      if (!await isAdmin(req, env)) {
+        const nf = await env.ASSETS.fetch(new Request(new URL('/404.html', req.url)));
+        return new Response(nf.body, { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', ...SEC_HEADERS, 'Content-Security-Policy': PAGE_CSP } });
+      }
+      return adminPage();
+    }
+    if (path === '/activate' && req.method === 'GET') {
+      const code = (url.searchParams.get('code') || '').replace(/[^A-Za-z0-9-]/g, '').toUpperCase();
+      return new Response(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>تفعيل EffectDraft</title><style>body{background:#09090b;color:#f4f4f5;font-family:system-ui;display:grid;place-items:center;min-height:100vh;margin:0}.box{background:#131316;border:1px solid #26262b;border-radius:20px;padding:32px;max-width:420px;text-align:center}button{background:#f4f4f5;color:#09090b;border:0;border-radius:999px;padding:14px 28px;font-size:17px;cursor:pointer}code{font-size:28px;letter-spacing:2px}a{color:#74aaff}</style></head><body><div class="box"><h1>تفعيل البرنامج</h1><p>الكود:</p><code>${code}</code><p id="m">لو الكود ده ظاهر في برنامج EffectDraft عندك، دوس تفعيل.</p><button id="b">تفعيل الجهاز ده</button></div><script>
+document.getElementById('b').onclick=async()=>{const r=await fetch('/api/device/approve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:'${code}'})});
+document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع للبرنامج.':(r.status===401?'سجل دخولك الأول: <a href="/api/auth/google?next=/activate?code=${code}">دخول بـ Google</a>':'الكود غلط أو انتهى، اطلب كود جديد من البرنامج.');};
+</script></body></html>`, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', ...SEC_HEADERS, 'Content-Security-Policy': PAGE_CSP } });
+    }
+    if (!path.startsWith('/api/')) return env.ASSETS.fetch(req);
+
+    const ip = req.headers.get('CF-Connecting-IP') || 'unknown';
+    if (path === '/api/billing/webhook' && req.method === 'POST') {
+      const raw = await req.text();
+      if (!await verifyPaddle(env, raw, req.headers.get('Paddle-Signature'))) return json({error:'bad_signature'},400);
+      let ev; try{ev=JSON.parse(raw)}catch{return json({error:'invalid'},400)}
+      const seen = await env.DB.prepare('SELECT id FROM paddle_events WHERE id=?').bind(ev.event_id).first().catch(()=>null);
+      if (seen) return json({received:true,duplicate:true});
+      const o = ev.data || {};
+      try{
+        if (ev.event_type === 'subscription.created' || ev.event_type === 'subscription.activated')
+          await applyPaddleSub(env, o, 'activated');
+        else if (ev.event_type && ev.event_type.startsWith('subscription.'))
+          await applyPaddleSub(env, o, null);
+        else if (ev.event_type === 'transaction.completed' && o.subscription_id && o.origin === 'subscription_recurring') {
+          const sub = await paddle(env, '/subscriptions/' + o.subscription_id);
+          await applyPaddleSub(env, sub, 'renewed');
+        } else if (ev.event_type === 'transaction.payment_failed' && o.subscription_id) {
+          const u = await env.DB.prepare('SELECT * FROM users WHERE paddle_subscription_id=?').bind(o.subscription_id).first().catch(()=>null);
+          if (u && u.plan && u.plan_status === 'active') {
+            await env.DB.prepare("UPDATE users SET plan_status='past_due',auto_renew=1 WHERE id=?").bind(u.id).run();
+            await billingEmail(env, u, 'past_due', u.plan_expires_at);
+          }
+        }
+      }catch(e){console.error('paddle webhook',e.message);return json({error:'server'},500)}
+      await env.DB.prepare('INSERT OR IGNORE INTO paddle_events(id,type,created_at) VALUES(?,?,?)').bind(ev.event_id, ev.event_type, nowISO()).run().catch(()=>{});
+      return json({received:true});
+    }
+    // RFC 8058 one-click unsubscribe: mailbox providers POST form data with
+    // no Origin — exempt only that path from the JSON/Origin gate; the signed
+    // token in the URL is still verified by the handler below.
+    const oneClickUnsub = path === '/api/waitlist/unsubscribe';
+    if (req.method === 'POST' && !path.endsWith('/callback') && !oneClickUnsub) {
+      const origin = req.headers.get('Origin');
+      if (origin && !/(^|\.)effectdraft\.com$/.test(new URL(origin).host)) return json({ error: 'invalid' }, 403);
+      if (!(req.headers.get('Content-Type') || '').includes('application/json')) return json({ error: 'invalid' }, 415);
+    }
+    let body = {};
+    if (req.method === 'POST' && !path.endsWith('/callback') && !oneClickUnsub) { try { body = await req.json(); } catch { return json({ error: 'invalid' }, 400); } }
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const lang = body.lang === 'ar' ? 'ar' : 'en';
+
+    try {
+
+      if (path === '/api/billing/status' && req.method === 'GET') {
+        const u=await currentUser(req,env);
+        return json({provider:'paddle',configured:paddleReady(env),environment:paddleEnv(env),
+          clientToken:env.PADDLE_CLIENT_TOKEN||null,
+          trialDays:TRIAL_DAYS,trialPlan:'standard',trialRequiresPaymentMethod:true,graceDays:PAYMENT_GRACE_DAYS,deviceLimit:DEVICE_LIMIT,plans:Object.fromEntries(Object.entries(PLAN_PRICE).map(([k,v])=>[k,{amount:PLAN_AMOUNTS[k],currency:'USD',interval:'month',configured:!!env[v],trialConfigured:k==='standard'&&!!env[TRIAL_PRICE[k]]}])),
+          subscription:u?await subscriptionFor(env,u):null,owner:u?await isOwnerUser(env,u):false});
+      }
+      if (path === '/api/billing/trial' && req.method === 'POST') {
+        const u=await currentUser(req,env); if(!u) return json({error:'signin'},401);
+        if(await isOwnerUser(env,u)) return json({error:'owner_all_features',subscription:ownerSubscription(u)},409);
+        // Adobe-style gate: verified account + explicit confirmation + a
+        // Visa/payment method collected by Paddle Checkout. Clicking the
+        // trial button alone never starts the trial, and this endpoint never
+        // activates it either — it only opens Paddle Checkout. Activation
+        // happens solely when Paddle's signed webhook confirms checkout
+        // completed with a payment method (subscription trialing).
+        if(body.plan && body.plan!=='standard') return json({error:'trial_standard_only',message:'The 7-day free trial is available on Standard only, not Pro.'},400);
+        if(!u.verified_at) return json({error:'unverified',verifyUrl:'https://account.effectdraft.com'+(u.lang==='ar'?'/ar':'')+'/verify/?email='+encodeURIComponent(u.email)},403);
+        if(body.confirm!==true) return json({error:'confirm_required'},400);
+        const plan='standard';
+        const cur=subscription(u);
+        if(cur.programsActive) return json({error:'already_subscribed',subscription:cur},409);
+        if(!cur.trialEligible) return json({error:'trial_used',subscription:cur},409);
+        const price=env[TRIAL_PRICE[plan]];
+        if(!paddleReady(env)||!price) return json({error:'billing_not_configured',message:'The Standard trial needs a payment method via Paddle and opens once Paddle approval and the Standard trial price are set.'},503);
+        try {
+          const out=await paddleCheckout(env,u,plan,price,true);
+          await env.DB.prepare('INSERT INTO billing_events(user_id,kind,detail,at) VALUES(?,?,?,?)').bind(u.id,'trial_checkout_created',plan,nowISO()).run().catch(()=>{});
+          return json({ok:true,...out,plan:'standard',requiresPaymentMethod:true,activation:'after_paddle_confirmation',trialDays:TRIAL_DAYS});
+        } catch(e){ return json({error:'billing_provider',message:e.message},502); }
+      }
+      if (path === '/api/billing/resume' && req.method === 'POST') {
+        // No return: a cancelled subscription/trial can never be resumed.
+        return json({error:'no_resume',message:'Cancellation is immediate and final. Subscribe again from the plans page.'},409);
+      }
+      if (path === '/api/billing/cancel' && req.method === 'POST') {
+        const u=await currentUser(req,env); if(!u) return json({error:'signin'},401);
+        if(await isOwnerUser(env,u)) return json({error:'owner_all_features',subscription:ownerSubscription(u)},409);
+        if(body.confirm!==true) return json({error:'confirm_required'},400);
+        const cur=subscription(u);
+        if(!cur.programsActive) return json({error:'no_subscription',subscription:cur},409);
+        const row=await env.DB.prepare('SELECT paddle_subscription_id FROM users WHERE id=?').bind(u.id).first().catch(()=>null);
+        if(row?.paddle_subscription_id) {
+          if(!paddleReady(env)) return json({error:'billing_not_configured'},503);
+          try { await paddle(env,'/subscriptions/'+row.paddle_subscription_id+'/cancel','POST',{effective_from:'immediately'}); }
+          catch(e){ return json({error:'billing_provider',message:e.message},502); }
+        }
+        // Immediate and final: remaining subscription/trial days are gone,
+        // programs/downloads stop now, devices are signed out, no resume.
+        const now=nowISO();
+        await env.DB.prepare("UPDATE users SET plan_status='cancelled',plan_expires_at=?,auto_renew=0,cancel_scheduled_at=NULL,trial_ends_at=CASE WHEN trial_started_at IS NOT NULL AND trial_ends_at>? THEN ? ELSE trial_ends_at END WHERE id=?")
+          .bind(now,now,now,u.id).run();
+        await env.DB.prepare('UPDATE devices SET revoked_at=?,refresh_hash=NULL WHERE user_id=? AND revoked_at IS NULL').bind(now,u.id).run().catch(()=>{});
+        await env.DB.prepare('INSERT INTO billing_events(user_id,kind,detail,at) VALUES(?,?,?,?)')
+          .bind(u.id,'cancelled_immediate',cur.plan||'',now).run().catch(()=>{});
+        const fresh=await fullUser(env,u.id);
+        await billingEmail(env,fresh,'cancelled',now).catch(()=>{});
+        return json({ok:true,cancelledImmediate:true,noResume:true,subscription:subscription(fresh)});
+      }
+      if (path === '/api/billing/checkout' && req.method === 'POST') {
+        const u=await currentUser(req,env); if(!u) return json({error:'signin'},401);
+        if(await isOwnerUser(env,u)) return json({error:'owner_all_features',subscription:ownerSubscription(u)},409);
+        const plan=PLAN_PRICE[body.plan]?body.plan:null, price=plan?env[PLAN_PRICE[plan]]:null;
+        if(!plan) return json({error:'invalid_plan'},400);
+        if(!paddleReady(env)||!price) return json({error:'billing_not_configured',message:'Monthly billing is ready and waiting for Paddle keys/prices.'},503);
+        const cur=subscription(u);
+        const row=await env.DB.prepare('SELECT paddle_subscription_id FROM users WHERE id=?').bind(u.id).first().catch(()=>null);
+        // A Paddle trial already converts to paid automatically; a local
+        // (owner-granted) trial with no Paddle subscription may still convert.
+        if((cur.programsActive&&(!cur.isTrial||row?.paddle_subscription_id))||cur.status==='past_due') return json({error:'already_subscribed'},409);
+        try { return json(await paddleCheckout(env,u,plan,price,false)); }
+        catch(e){ return json({error:'billing_provider',message:e.message},502); }
+      }
+      if (path === '/api/billing/portal' && req.method === 'POST') {
+        const u=await currentUser(req,env); if(!u) return json({error:'signin'},401);
+        if(await isOwnerUser(env,u)) return json({error:'owner_all_features',subscription:ownerSubscription(u)},409);
+        if(!paddleReady(env)) return json({error:'billing_not_configured'},503);
+        const row=await env.DB.prepare('SELECT paddle_customer_id,paddle_subscription_id FROM users WHERE id=?').bind(u.id).first().catch(()=>null);
+        if(!row?.paddle_customer_id) return json({error:'no_customer'},404);
+        const sess=await paddle(env,'/customers/'+row.paddle_customer_id+'/portal-sessions','POST',
+          row.paddle_subscription_id?{subscription_ids:[row.paddle_subscription_id]}:{});
+        const url=sess.urls?.general?.overview;
+        if(!url) return json({error:'portal_unavailable'},502);
+        return json({url});
+      }
+      if (path === '/api/admin/overview' && req.method === 'GET') {
+        if (!await isAdmin(req, env)) return json({ error: 'not_found' }, 404);
+        const [users, waitlist, counts, authEvents, devices, downloads, broadcasts, audienceCounts] = await Promise.all([
+          env.DB.prepare(`SELECT u.id,u.name,u.email,u.lang,u.verified_at,u.created_at,u.plan,u.plan_status,u.plan_expires_at,u.plan_period_days,u.auto_renew,u.trial_started_at,u.trial_ends_at,u.cancel_scheduled_at,u.banned_at,u.ban_reason,
+            e.kind last_kind,e.method last_method,e.ip last_ip,e.device_type last_device_type,e.device last_device,
+            e.os last_os,e.browser last_browser,e.country last_country,e.city last_city,e.created_at last_seen_at,(SELECT 1 FROM oauth_accounts oa WHERE oa.user_id=u.id AND oa.provider='google') google_linked
+            FROM users u LEFT JOIN auth_events e ON e.id=(SELECT id FROM auth_events WHERE user_id=u.id ORDER BY created_at DESC,id DESC LIMIT 1)
+            ORDER BY u.created_at DESC LIMIT 1000`).all().catch(() =>
+            env.DB.prepare('SELECT id,name,email,lang,verified_at,created_at,plan,plan_status,plan_expires_at,plan_period_days,auto_renew,trial_started_at,trial_ends_at,cancel_scheduled_at,banned_at,ban_reason FROM users ORDER BY created_at DESC LIMIT 1000').all()),
+          env.DB.prepare('SELECT email,lang,created_at FROM waitlist ORDER BY created_at DESC LIMIT 200').all(),
+          env.DB.prepare(`SELECT (SELECT COUNT(*) FROM users) users,(SELECT COUNT(*) FROM users WHERE verified_at IS NOT NULL) verified,(SELECT COUNT(*) FROM waitlist) waitlist,(SELECT COUNT(*) FROM sessions WHERE expires_at>?) sessions,(SELECT COUNT(*) FROM downloads_log) downloads,(SELECT COUNT(*) FROM users WHERE plan IS NOT NULL AND plan_status='active' AND (plan_expires_at IS NULL OR plan_expires_at>?)) activeSubs,(SELECT COUNT(*) FROM users WHERE plan_status='trialing' AND plan_expires_at>?) trials,(SELECT COUNT(*) FROM users WHERE banned_at IS NOT NULL) banned`).bind(nowISO(), nowISO(), nowISO()).first(),
+          env.DB.prepare(`SELECT e.kind,e.method,e.ip,e.device_type,e.device,e.os,e.browser,e.country,e.city,e.created_at,u.name,u.email
+            FROM auth_events e JOIN users u ON u.id=e.user_id ORDER BY e.created_at DESC,e.id DESC LIMIT 200`).all().catch(() => ({ results: [] })),
+          env.DB.prepare(`SELECT d.id,d.user_id,d.name,d.platform,d.app_id,d.app_version,d.created_at,d.last_seen_at,d.revoked_at,u.name user_name,u.email FROM devices d JOIN users u ON u.id=d.user_id ORDER BY d.last_seen_at DESC LIMIT 100`).all().catch(() => ({ results: [] })),
+          env.DB.prepare(`SELECT dl.platform,dl.at,u.name,u.email FROM downloads_log dl JOIN users u ON u.id=dl.user_id ORDER BY dl.at DESC LIMIT 100`).all().catch(() => ({ results: [] })),
+          env.DB.prepare(`SELECT id,audience,subject_ar,subject_en,status,recipient_count,sent_count,failed_count,created_at,sent_at FROM broadcasts ORDER BY created_at DESC LIMIT 30`).all().catch(() => ({ results: [] })),
+          env.DB.prepare(`SELECT
+            (SELECT COUNT(*) FROM users WHERE verified_at IS NOT NULL AND banned_at IS NULL AND lower(email)<>?) all_users,
+            (SELECT COUNT(*) FROM waitlist w LEFT JOIN users u ON u.email=w.email WHERE lower(w.email)<>? AND (u.id IS NULL OR (u.verified_at IS NOT NULL AND u.banned_at IS NULL))) opted_in`)
+            .bind(ADMIN_EMAIL, ADMIN_EMAIL).first().catch(() => ({ all_users: 0, opted_in: 0 }))]);
+        counts.devices=devices.results.filter(d=>!d.revoked_at).length; return json({ counts, users: users.results.map(u => ({ ...u, owner: !!u.google_linked && u.email.toLowerCase() === ADMIN_EMAIL, subscription: (!!u.google_linked && u.email.toLowerCase() === ADMIN_EMAIL) ? ownerSubscription(u) : subscription(u), devices:devices.results.filter(d=>d.user_id===u.id), downloads:downloads.results.filter(d=>d.email===u.email).length })), waitlist: waitlist.results, authEvents: authEvents.results, devices:devices.results, downloads:downloads.results, broadcasts: broadcasts.results, audienceCounts });
+      }
+
+      if (path === '/api/admin/broadcast' && req.method === 'POST') {
+        const owner = await currentUser(req, env);
+        if (!await isOwnerUser(env, owner)) return json({ error: 'not_found' }, 404);
+        const audience = BROADCAST_AUDIENCES.includes(body.audience) ? body.audience : null;
+        if (!audience) return json({ error: 'invalid_audience' }, 400);
+        const payload = broadcastPayload(body);
+        if (!payload) return json({ error: 'invalid_message', message: 'اكتب العنوان والرسالة بالعربي والإنجليزي، وخلي رابط الزر على effectdraft.com.' }, 400);
+        // A real send is never one accidental click: typed confirmation in
+        // the UI, confirm:true here, and all-users means a genuinely
+        // important service announcement (news goes to opted-in only).
+        if (audience !== 'test' && body.confirm !== true)
+          return json({ error: 'confirm_required' }, 400);
+        if (audience === 'all_users' && body.important !== true)
+          return json({ error: 'important_required', message: 'الإرسال لكل المستخدمين لتحديثات الخدمة المهمة بس. الأخبار والتسويق للمشتركين في الأخبار فقط.' }, 400);
+        if (!env.RESEND_API_KEY) return json({ error: 'email_not_configured' }, 503);
+        if (!await rateLimit(env, `broadcast:${audience}:${owner.id}`, audience === 'test' ? 10 : 3, 3600))
+          return json({ error: 'locked', message: 'استنى شوية قبل إرسال تاني.' }, 429);
+        const broadcastId = typeof body.broadcastId === 'string' && /^[0-9a-f-]{36}$/i.test(body.broadcastId)
+          ? body.broadcastId : crypto.randomUUID();
+        const existing = await env.DB.prepare('SELECT id,status,recipient_count,sent_count,failed_count FROM broadcasts WHERE id=?')
+          .bind(broadcastId).first().catch(() => null);
+        if (existing) return json({ ok: true, duplicate: true, broadcast: existing });
+        const recipients = await broadcastRecipients(env, audience, owner);
+        if (!recipients.length) return json({ error: 'no_recipients' }, 409);
+        if (recipients.length > 500)
+          return json({ error: 'too_many_recipients', message: 'الجمهور أكبر من 500، الإرسال على دفعات لسه مش متفعل.' }, 409);
+        const createdAt = nowISO();
+        try {
+          await env.DB.prepare(`INSERT INTO broadcasts
+            (id,audience,subject_ar,subject_en,title_ar,title_en,message_ar,message_en,cta_label_ar,cta_label_en,cta_url,status,recipient_count,created_by,created_at)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+            .bind(broadcastId, audience, payload.subjectAr, payload.subjectEn, payload.titleAr, payload.titleEn,
+              payload.messageAr, payload.messageEn, payload.ctaLabelAr || null, payload.ctaLabelEn || null,
+              payload.ctaUrl || null, 'sending', recipients.length, owner.email, createdAt).run();
+        } catch (e) {
+          const again = await env.DB.prepare('SELECT id,status,recipient_count,sent_count,failed_count FROM broadcasts WHERE id=?')
+            .bind(broadcastId).first().catch(() => null);
+          if (again) return json({ ok: true, duplicate: true, broadcast: again });
+          return json({ error: 'broadcast_log_unavailable', message: 'سجل الإرسال مش جاهز، ما اتبعتش حاجة.' }, 503);
+        }
+        let sent = 0, failed = 0;
+        // Small batches with a pause: stay inside Resend rate limits and
+        // never blast everyone in one burst.
+        for (let i = 0; i < recipients.length; i += 2) {
+          const batch = recipients.slice(i, i + 2);
+          const results = await Promise.all(batch.map(async recipient => {
+            const out = await broadcastEmail(env, recipient, payload, audience)
+              .catch(e => ({ ok: false, error: String(e.message || e).slice(0, 200) }));
+            await env.DB.prepare(`INSERT OR IGNORE INTO broadcast_deliveries
+              (broadcast_id,user_id,email,lang,status,error,sent_at) VALUES (?,?,?,?,?,?,?)`)
+              .bind(broadcastId, recipient.id || null, recipient.email, recipient.lang === 'ar' ? 'ar' : 'en',
+                out.ok ? 'sent' : 'failed', out.ok ? null : (out.error || 'failed'), nowISO()).run().catch(() => {});
+            return out.ok;
+          }));
+          sent += results.filter(Boolean).length;
+          failed += results.filter(x => !x).length;
+          if (i + 2 < recipients.length) await new Promise(r => setTimeout(r, 550));
+        }
+        const status = failed === 0 ? 'sent' : sent === 0 ? 'failed' : 'partial';
+        await env.DB.prepare('UPDATE broadcasts SET status=?,sent_count=?,failed_count=?,sent_at=? WHERE id=?')
+          .bind(status, sent, failed, nowISO(), broadcastId).run().catch(() => {});
+        return json({ ok: sent > 0, broadcastId, audience, recipientCount: recipients.length, sent, failed, status },
+          sent > 0 ? 200 : 502);
+      }
+
+      if (path === '/api/admin/subscription' && req.method === 'POST') {
+        if (!await isAdmin(req, env)) return json({ error: 'not_found' }, 404);
+        const target = email
+          ? await env.DB.prepare('SELECT id FROM users WHERE email=?').bind(email).first()
+          : await env.DB.prepare('SELECT id FROM users WHERE id=?').bind(String(body.userId || '')).first();
+        if (!target) return json({ error: 'not_found' }, 404);
+        if (['grant','revoke','expire','trial','reset-trial','extend','adjust'].includes(body.action) && await isOwnerUser(env, await fullUser(env, target.id)))
+          return json({ error: 'owner_all_features' }, 409);
+        if (['grant','trial','extend','adjust'].includes(body.action)) {
+          const tu = await fullUser(env, target.id);
+          if (tu.banned_at) return json({ error: 'banned', message: banMessage('ar', tu.ban_reason) }, 409);
+        }
+        if (body.action === 'grant') {
+          // Admin chooses the exact number of days — there is no fixed period.
+          // 0 days cancels the access immediately.
+          const days = Math.min(3650, Math.max(0, parseInt(body.days, 10) || 0));
+          const plan = ['standard', 'pro', 'single', 'all-apps', 'education', 'teams', 'test'].includes(body.plan) ? body.plan : 'pro';
+          if (!days) {
+            await env.DB.prepare("UPDATE users SET plan_status='cancelled', plan_expires_at=?, plan_period_days=0, auto_renew=0, cancel_scheduled_at=NULL WHERE id=?")
+              .bind(nowISO(), target.id).run();
+            await env.DB.prepare('UPDATE devices SET revoked_at=?, refresh_hash=NULL WHERE user_id=? AND revoked_at IS NULL')
+              .bind(nowISO(), target.id).run();
+          } else {
+            const expires = new Date(Date.now() + days * 864e5);
+            const prevGrant = await fullUser(env, target.id);
+            await env.DB.prepare("UPDATE users SET plan=?, plan_status='active', plan_expires_at=?, plan_period_days=?, auto_renew=?, cancel_scheduled_at=NULL WHERE id=?")
+              .bind(plan, expires.toISOString(), days, body.autoRenew ? 1 : 0, target.id).run();
+            if (prevGrant.plan_status !== 'active') { const granted = await fullUser(env, target.id); await billingEmail(env, granted, 'activated', expires.toISOString(), null, { source: 'admin' }).catch(() => {}); }
+          }
+        } else if (body.action === 'revoke' || body.action === 'expire') {
+          await env.DB.prepare("UPDATE users SET plan_status=?, plan_expires_at=?, plan_period_days=0, auto_renew=0, cancel_scheduled_at=NULL WHERE id=?")
+            .bind(body.action === 'expire' ? 'expired' : 'cancelled', nowISO(), target.id).run();
+          await env.DB.prepare('UPDATE devices SET revoked_at=?, refresh_hash=NULL WHERE user_id=? AND revoked_at IS NULL')
+            .bind(nowISO(), target.id).run();
+        } else if (body.action === 'trial') {
+          const plan = 'standard'; // trial is Standard-only, whatever the plan selector says
+          const ends = new Date(Date.now() + TRIAL_DAYS * 864e5); // trial is 7 days only
+          await env.DB.prepare("UPDATE users SET plan=?,plan_status='trialing',plan_expires_at=?,plan_period_days=?,trial_started_at=?,trial_ends_at=?,auto_renew=0,cancel_scheduled_at=NULL WHERE id=?").bind(plan,ends.toISOString(),TRIAL_DAYS,nowISO(),ends.toISOString(),target.id).run();
+          const trialUser = await fullUser(env, target.id); await billingEmail(env, trialUser, 'trial', ends.toISOString(), TRIAL_DAYS, { source: 'admin' }).catch(() => {});
+        } else if (body.action === 'reset-trial') {
+          // Owner-only reset: makes the trial visible again for an inactive
+          // account by clearing the cancelled/expired subscription marker.
+          await env.DB.prepare("UPDATE users SET trial_started_at=NULL,trial_ends_at=NULL,plan=CASE WHEN plan_status IN ('cancelled','expired') THEN NULL ELSE plan END,plan_status=CASE WHEN plan_status IN ('cancelled','expired') THEN 'waitlist' ELSE plan_status END,plan_expires_at=CASE WHEN plan_status IN ('cancelled','expired') THEN NULL ELSE plan_expires_at END,plan_period_days=CASE WHEN plan_status IN ('cancelled','expired') THEN 0 ELSE plan_period_days END,paddle_subscription_id=CASE WHEN plan_status IN ('cancelled','expired') THEN NULL ELSE paddle_subscription_id END WHERE id=?").bind(target.id).run();
+        } else if (body.action === 'adjust' || body.action === 'extend') {
+          // Signed adjustment: positive adds days, negative removes days,
+          // reaching zero cancels immediately. Trial stays capped at 7 days.
+          const delta = Math.min(3650, Math.max(-3650, parseInt(body.days, 10) || 0));
+          if (!delta) return json({ error: 'days_required' }, 400);
+          const cur = await fullUser(env, target.id);
+          const wasTrial = cur.plan_status === 'trialing';
+          const remaining = cur.plan_expires_at && (cur.plan_status === 'active' || wasTrial)
+            ? Math.max(0, Math.ceil((Date.parse(cur.plan_expires_at) - Date.now()) / 864e5)) : 0;
+          let next = remaining + delta;
+          if (wasTrial) next = Math.min(TRIAL_DAYS, next);
+          if (next <= 0) {
+            await env.DB.prepare("UPDATE users SET plan_status='cancelled',plan_expires_at=?,plan_period_days=0,auto_renew=0,cancel_scheduled_at=NULL,trial_ends_at=CASE WHEN trial_started_at IS NOT NULL AND trial_ends_at>? THEN ? ELSE trial_ends_at END WHERE id=?")
+              .bind(nowISO(), nowISO(), nowISO(), target.id).run();
+            await env.DB.prepare('UPDATE devices SET revoked_at=?, refresh_hash=NULL WHERE user_id=? AND revoked_at IS NULL')
+              .bind(nowISO(), target.id).run();
+          } else {
+            const plan = wasTrial ? 'standard' : (cur.plan || (body.plan === 'standard' ? 'standard' : 'pro'));
+            const periodDays = wasTrial ? TRIAL_DAYS : Math.max(next, (parseInt(cur.plan_period_days, 10) || remaining) + delta);
+            const ends = new Date(Date.now() + next * 864e5).toISOString();
+            await env.DB.prepare("UPDATE users SET plan=?,plan_status=?,plan_expires_at=?,plan_period_days=?,trial_ends_at=CASE WHEN ? THEN ? ELSE trial_ends_at END,cancel_scheduled_at=NULL WHERE id=?")
+              .bind(plan, wasTrial ? 'trialing' : 'active', ends, periodDays, wasTrial ? 1 : 0, ends, target.id).run();
+          }
+        } else if (body.action === 'revoke-device') {
+          await env.DB.prepare('UPDATE devices SET revoked_at=?,refresh_hash=NULL WHERE id=? AND user_id=?').bind(nowISO(),String(body.deviceId||''),target.id).run();
+        } else if (body.action === 'revoke-sessions') {
+          await env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(target.id).run();
+        } else if (body.action === 'verify') {
+          await env.DB.prepare('UPDATE users SET verified_at=COALESCE(verified_at,?) WHERE id=?').bind(nowISO(),target.id).run();
+        } else if (body.action === 'ban') {
+          const tu = await fullUser(env, target.id);
+          if (await isOwnerUser(env, tu)) return json({ error: 'owner_cannot_be_banned' }, 409);
+          const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 500) : '';
+          if (!reason) return json({ error: 'reason_required' }, 400);
+          const now = nowISO();
+          await env.DB.batch([
+            env.DB.prepare('UPDATE users SET banned_at=?, ban_reason=? WHERE id=?').bind(now, reason, target.id),
+            env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(target.id),
+            env.DB.prepare('UPDATE devices SET revoked_at=?, refresh_hash=NULL WHERE user_id=? AND revoked_at IS NULL').bind(now, target.id),
+            env.DB.prepare('DELETE FROM device_codes WHERE user_id=?').bind(target.id),
+          ]);
+          await banEmail(env, tu, true, reason).catch(() => {});
+        } else if (body.action === 'unban') {
+          const tu = await fullUser(env, target.id);
+          await env.DB.prepare('UPDATE users SET banned_at=NULL, ban_reason=NULL WHERE id=?').bind(target.id).run();
+          await banEmail(env, tu, false, '').catch(() => {});
+        } else return json({ error: 'invalid' }, 400);
+        const u = await fullUser(env, target.id);
+        return json({ ok: true, email: u.email, banned: !!u.banned_at, banReason: u.ban_reason || null, subscription: await subscriptionFor(env, u) });
+      }
+      if (path === '/api/me' && req.method === 'GET') {
+        const u = await currentUser(req, env);
+        if (!u) return json({ user: null }, 401);
+        const [dl, g, sc, wl] = await Promise.all([
+          env.DB.prepare('SELECT platform, at FROM downloads_log WHERE user_id = ? ORDER BY at DESC LIMIT 20').bind(u.id).all(),
+          env.DB.prepare("SELECT 1 AS x FROM oauth_accounts WHERE user_id = ? AND provider = 'google'").bind(u.id).first().catch(() => null),
+          env.DB.prepare('SELECT COUNT(*) AS n FROM sessions WHERE user_id = ? AND expires_at > ?').bind(u.id, nowISO()).first(),
+          // waitlist status is tied to the signed-in account email, so every
+          // page can show "you are on the waitlist" for this account
+          env.DB.prepare('SELECT created_at FROM waitlist WHERE email = ?').bind(u.email.toLowerCase()).first().catch(() => null)]);
+        const owner = !!g && u.email.toLowerCase() === ADMIN_EMAIL, sub = owner ? ownerSubscription(u) : subscription(u); return json({ user: { ...publicUser(u), google: !!g, owner, allFeatures: owner, sessions: sc.n, plan: sub.label, subscription: sub, downloadsOpen: sub.programsActive, news: !!wl, waitlist: !!wl, waitlistSince: wl ? wl.created_at : null }, downloads: dl.results });
+      }
+
+      if (path === '/api/auth/signup' && req.method === 'POST') {
+        if (!await verifyTurnstile(env, body.turnstileToken, ip)) return json({ error: 'captcha' }, 403);
+        if (!await rateLimit(env, `signup:${ip}`, 5, 3600)) return json({ error: 'locked' }, 429);
+        const name = typeof body.name === 'string' ? body.name.trim().slice(0, 80) : '';
+        if (!name || !validEmail(email)) return json({ error: 'invalid' }, 400);
+        if (typeof body.password !== 'string' || body.password.length < 10) return json({ error: 'weak' }, 400);
+        const existing = await env.DB.prepare('SELECT id, name, lang, verified_at, banned_at, ban_reason FROM users WHERE email = ?').bind(email).first();
+        if (existing && existing.banned_at) return json({ error: 'banned', message: banMessage(existing.lang, existing.ban_reason), banReason: existing.ban_reason || null }, 403);
+        if (existing && existing.verified_at) return json({ error: 'exists' }, 409);
+        if (existing) { // unverified: resend a fresh code instead of dead-ending
+          const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
+          await env.DB.prepare('INSERT INTO email_tokens (token_hash, user_id, kind, expires_at, created_at) VALUES (?, ?, ?, ?, ?)')
+            .bind(await sha256(email + ':' + code), existing.id, 'verify-code', new Date(Date.now() + 3600e3).toISOString(), nowISO()).run();
+          const sent = !!env.RESEND_API_KEY && await sendEmail(env, email, existing.lang, 'verify-code', { code, name: existing.name });
+          return json({ ok: true, emailSent: !!sent, emailConfigured: !!env.RESEND_API_KEY }, 201);
+        }
+        const id = crypto.randomUUID();
+        const emailConfigured = !!env.RESEND_API_KEY;
+        await env.DB.prepare('INSERT INTO users (id, name, email, password_hash, lang, verified_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+          .bind(id, name, email, await hashPassword(body.password), lang, emailConfigured ? null : nowISO(), nowISO()).run();
+        await recordAuthEvent(env, req, id, 'signup');
+        const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
+        await env.DB.prepare('INSERT INTO email_tokens (token_hash, user_id, kind, expires_at, created_at) VALUES (?, ?, ?, ?, ?)')
+          .bind(await sha256(email + ':' + code), id, 'verify-code', new Date(Date.now() + 3600e3).toISOString(), nowISO()).run();
+        const sent = emailConfigured && await sendEmail(env, email, lang, 'verify-code', { code, name });
+        const headers = {};
+        if (!sent) { await env.DB.prepare('UPDATE users SET verified_at = COALESCE(verified_at, ?) WHERE id = ?').bind(nowISO(), id).run();
+          headers['Set-Cookie'] = await loginCookies(env, id); }
+        return json({ ok: true, emailSent: !!sent, emailConfigured }, 201, headers);
+      }
+
+      if (path === '/api/auth/signin' && req.method === 'POST') {
+        if (!validEmail(email) || typeof body.password !== 'string') return json({ error: 'invalid' }, 400);
+        if (!await rateLimit(env, `signin-ip:${ip}`, 20, 900) || !await rateLimit(env, `signin:${email}:${ip}`, 8, 900) || !await rateLimit(env, `signin-acct:${email}`, 40, 900))
+          return json({ error: 'locked' }, 429);
+        const u = await env.DB.prepare('SELECT id, name, lang, password_hash, banned_at, ban_reason FROM users WHERE email = ?').bind(email).first();
+        // same answer whether the email exists or not; still hash to keep timing even
+        const ok = u ? await checkPassword(body.password, u.password_hash)
+                     : (await hashPassword(body.password), false);
+        if (!ok) return json({ error: 'invalid' }, 401);
+        if (u.banned_at) return json({ error: 'banned', message: banMessage(u.lang, u.ban_reason), banReason: u.ban_reason || null }, 403);
+        await maybeRehash(env, u.id, body.password, u.password_hash);
+        const ua = req.headers.get('User-Agent') || '';
+        if (!await welcomeOnce(env, { id: u.id, email, lang: u.lang, name: u.name }))
+        await sendEmail(env, email, u.lang, 'signin-alert', { name: u.name, ip,
+          time: new Date().toLocaleString(u.lang === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo' }),
+          device: /Mobile|Android|iPhone/.test(ua) ? 'Mobile' : 'Desktop',
+          browser: (ua.match(/(Edg|OPR|Chrome|Firefox|Safari)\/[\d.]+/) || [''])[0].replace('/', ' '),
+          location: [req.cf?.city, req.cf?.country].filter(Boolean).join(', ') });
+        return json({ ok: true }, 200, { 'Set-Cookie': await loginCookies(env, u.id, req, 'signin') });
+      }
+
+      if (path === '/api/auth/verify' && req.method === 'POST') {
+        let userId = null;
+        if (body.code && validEmail(email)) {
+          if (!await rateLimit(env, `verify:${email}:${ip}`, 8, 900) || !await rateLimit(env, `verify-acct:${email}`, 40, 900)) return json({ error: 'locked' }, 429);
+          const hash = await sha256(email + ':' + String(body.code).trim());
+          const row = await env.DB.prepare("SELECT user_id, expires_at, used_at FROM email_tokens WHERE token_hash = ? AND kind = 'verify-code'").bind(hash).first();
+          if (row && !row.used_at && row.expires_at > nowISO()) {
+            await env.DB.prepare('UPDATE email_tokens SET used_at = ? WHERE token_hash = ?').bind(nowISO(), hash).run();
+            userId = row.user_id;
+          }
+        } else userId = await useToken(env, body.token, 'verify');
+        if (!userId) return json({ error: 'token' }, 400);
+        const bannedV = await env.DB.prepare('SELECT lang, banned_at, ban_reason FROM users WHERE id = ?').bind(userId).first();
+        if (bannedV && bannedV.banned_at) return json({ error: 'banned', message: banMessage(bannedV.lang, bannedV.ban_reason), banReason: bannedV.ban_reason || null }, 403);
+        await env.DB.prepare('UPDATE users SET verified_at = ? WHERE id = ?').bind(nowISO(), userId).run();
+        const uu = await env.DB.prepare('SELECT name, email, lang FROM users WHERE id = ?').bind(userId).first();
+        if (uu && await sendEmail(env, uu.email, uu.lang, 'welcome', { name: uu.name }))
+          await env.DB.prepare('UPDATE users SET welcomed_at = ? WHERE id = ?').bind(nowISO(), userId).run().catch(() => {});
+        return json({ ok: true, next: uu && uu.lang === 'ar' ? 'https://account.effectdraft.com/ar/' : 'https://account.effectdraft.com/' }, 200, { 'Set-Cookie': await loginCookies(env, userId, req, 'verify') });
+      }
+
+      if (path === '/api/auth/resend' && req.method === 'POST') {
+        if (!await rateLimit(env, `resend:${ip}`, 5, 3600)) return json({ error: 'locked' }, 429);
+        if (validEmail(email) && env.RESEND_API_KEY) {
+          const u = await env.DB.prepare('SELECT id, name, lang, verified_at FROM users WHERE email = ?').bind(email).first();
+          if (u && !u.verified_at) {
+            const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
+            await env.DB.prepare('INSERT INTO email_tokens (token_hash, user_id, kind, expires_at, created_at) VALUES (?, ?, ?, ?, ?)')
+              .bind(await sha256(email + ':' + code), u.id, 'verify-code', new Date(Date.now() + 3600e3).toISOString(), nowISO()).run();
+            await sendEmail(env, email, u.lang, 'verify-code', { code, name: u.name });
+          }
+        }
+        return json({ ok: true });
+      }
+
+      if (path === '/api/auth/forgot' && req.method === 'POST') {
+        if (!await verifyTurnstile(env, body.turnstileToken, ip)) return json({ error: 'captcha' }, 403);
+        if (!await rateLimit(env, `forgot:${ip}`, 5, 3600)) return json({ error: 'locked' }, 429);
+        const emailConfigured = !!env.RESEND_API_KEY;
+        if (validEmail(email) && emailConfigured) {
+          const u = await env.DB.prepare('SELECT id, name, lang FROM users WHERE email = ?').bind(email).first();
+          if (u) {
+            const token = await makeToken(env, u.id, 'reset', 1);
+            await sendEmail(env, email, u.lang, 'reset-password', { name: u.name, link: `https://effectdraft.com${u.lang === 'ar' ? '/ar' : ''}/account/reset/?token=${token}` });
+          }
+        }
+        return json({ ok: true, emailConfigured });
+      }
+
+      if (path === '/api/auth/reset' && req.method === 'POST') {
+        if (typeof body.password !== 'string' || body.password.length < 10) return json({ error: 'weak' }, 400);
+        const userId = await useToken(env, body.token, 'reset');
+        if (!userId) return json({ error: 'token' }, 400);
+        const bannedR = await env.DB.prepare('SELECT lang, banned_at, ban_reason FROM users WHERE id = ?').bind(userId).first();
+        if (bannedR && bannedR.banned_at) return json({ error: 'banned', message: banMessage(bannedR.lang, bannedR.ban_reason), banReason: bannedR.ban_reason || null }, 403);
+        await env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?').bind(await hashPassword(body.password), userId).run();
+        await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run();
+        const pu = await env.DB.prepare('SELECT name, email, lang FROM users WHERE id = ?').bind(userId).first();
+        if (pu) await sendEmail(env, pu.email, pu.lang, 'password-changed', { name: pu.name });
+        return json({ ok: true });
+      }
+
+      if (path === '/api/auth/signout' && req.method === 'POST') {
+        const tok = sessionToken(req);
+        if (tok) await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(tok)).run();
+        return json({ ok: true }, 200, { 'Set-Cookie': logoutCookies() });
+      }
+
+      if (path === '/api/auth/change-password' && req.method === 'POST') {
+        const u = await currentUser(req, env);
+        if (!u) return json({ error: 'invalid' }, 401);
+        if (typeof body.password !== 'string' || body.password.length < 10) return json({ error: 'weak' }, 400);
+        const row = await env.DB.prepare('SELECT password_hash FROM users WHERE id = ?').bind(u.id).first();
+        if (!await checkPassword(body.current || '', row.password_hash)) return json({ error: 'invalid' }, 401);
+        await env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?').bind(await hashPassword(body.password), u.id).run();
+        await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(u.id).run();
+        await sendEmail(env, u.email, u.lang, 'password-changed', { name: u.name });
+        return json({ ok: true }, 200, { 'Set-Cookie': await loginCookies(env, u.id, req, 'signin') });
+      }
+
+      if (path === '/api/auth/signout-all' && req.method === 'POST') {
+        const u = await currentUser(req, env);
+        if (!u) return json({ error: 'invalid' }, 401);
+        await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(u.id).run();
+        return json({ ok: true }, 200, { 'Set-Cookie': logoutCookies() });
+      }
+
+      const oauthStart = path.match(/^\/api\/auth\/(google|apple|microsoft)$/);
+      if (oauthStart && (req.method === 'GET' || req.method === 'HEAD')) {
+        const p = oauthStart[1], langQ = url.searchParams.get('lang') === 'ar' ? 'ar' : 'en';
+        const nextQ = url.searchParams.get('next') || '';
+        if (!oauthReady(env, p) && !(p === 'apple' && env.APPLE_CLIENT_ID && env.APPLE_PRIVATE_KEY))
+          return Response.redirect(`https://effectdraft.com${langQ === 'ar' ? '/ar' : ''}/account/signin/?oauth=pending&provider=${p}`, 302);
+        const state = randToken();
+        const stateVal = b64(enc.encode(JSON.stringify({ n: state, lang: langQ, next: nextQ.startsWith('/') && !nextQ.startsWith('//') ? nextQ : '' })));
+        const q = new URLSearchParams({ client_id: OAUTH[p].id(env), redirect_uri: `https://effectdraft.com/api/auth/${p}/callback`,
+          response_type: 'code', scope: OAUTH[p].scope, state: stateVal });
+        if (p === 'apple') q.set('response_mode', 'form_post');
+        if (p === 'google') q.set('prompt', 'select_account');
+        return new Response(null, { status: 302, headers: { Location: OAUTH[p].auth + '?' + q,
+          'Set-Cookie': `ed_oauth_state=${state}; HttpOnly; Secure; SameSite=Lax; Path=/api/auth; Domain=.effectdraft.com; Max-Age=600`, 'Cache-Control': 'no-store' } });
+      }
+
+      const oauthCb = path.match(/^\/api\/auth\/(google|apple|microsoft)\/callback$/);
+      if (oauthCb && (req.method === 'GET' || req.method === 'POST')) {
+        const p = oauthCb[1];
+        let code = url.searchParams.get('code'), stateRaw = url.searchParams.get('state'), appleUser = null;
+        if (req.method === 'POST') {
+          const form = await req.formData().catch(() => null);
+          if (form) { code = form.get('code'); stateRaw = form.get('state');
+            try { appleUser = JSON.parse(form.get('user') || 'null'); } catch {} }
+        }
+        let st = { lang: 'en', next: '' };
+        try { st = JSON.parse(new TextDecoder().decode(unb64(stateRaw || ''))); } catch {}
+        const back = err => Response.redirect(`https://account.effectdraft.com${st.lang === 'ar' ? '/ar' : ''}/signin/?oauth=${err}&provider=${p}`, 302);
+        const cookieState = (req.headers.get('Cookie') || '').match(/ed_oauth_state=([^;]+)/);
+        if (!code || !cookieState || cookieState[1] !== st.n) return back('error');
+        const secret = p === 'apple' ? await appleClientSecret(env) : OAUTH[p].secret(env);
+        if (!secret) return back('pending');
+        const tr = await fetch(OAUTH[p].token, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ code, client_id: OAUTH[p].id(env), client_secret: secret,
+            redirect_uri: `https://effectdraft.com/api/auth/${p}/callback`, grant_type: 'authorization_code' }) });
+        if (!tr.ok) return back('error');
+        const tj = await tr.json();
+        if (!tj.id_token) return back('error');
+        const claims = jwtPayload(tj.id_token);
+        // Token came straight from the provider over TLS, but still pin
+        // issuer/audience/expiry so a token minted for another app or
+        // provider can never sign anyone in here.
+        const ISS = { google: ['https://accounts.google.com', 'accounts.google.com'],
+          apple: ['https://appleid.apple.com'],
+          microsoft: [] }; // tenant varies; validated by pattern below
+        const audOk = Array.isArray(claims.aud) ? claims.aud.includes(OAUTH[p].id(env)) : claims.aud === OAUTH[p].id(env);
+        const issOk = p === 'microsoft' ? /^https:\/\/login\.microsoftonline\.com\/[\w-]+\/v2\.0$/.test(claims.iss || '') : ISS[p].includes(claims.iss);
+        const expOk = typeof claims.exp === 'number' && claims.exp > Math.floor(Date.now() / 1000);
+        const emailVerifiedOk = p === 'microsoft' || claims.email_verified === true || claims.email_verified === 'true';
+        if (!claims.sub || !claims.email || !audOk || !issOk || !expOk || !emailVerifiedOk) return back('error');
+        const name = claims.name || (appleUser && appleUser.name ? [appleUser.name.firstName, appleUser.name.lastName].filter(Boolean).join(' ') : '');
+        const bannedRow = claims.email ? await env.DB.prepare('SELECT banned_at, ban_reason FROM users WHERE email = ?').bind(String(claims.email).toLowerCase()).first().catch(() => null) : null;
+        if (bannedRow && bannedRow.banned_at)
+          return Response.redirect(`https://account.effectdraft.com${st.lang === 'ar' ? '/ar' : ''}/signin/?oauth=banned&reason=${encodeURIComponent(bannedRow.ban_reason || '')}`, 302);
+        const ou = await oauthUser(env, p, { sub: claims.sub, email: claims.email, name }, st.lang);
+        if (!ou) return back('error');
+        const userId = ou.userId;
+        const uu = await env.DB.prepare('SELECT name, email, lang FROM users WHERE id = ?').bind(userId).first();
+        if (uu) {
+          if (ou.isNew) await welcomeOnce(env, { id: userId, ...uu }); else if (await welcomeOnce(env, { id: userId, ...uu })) {}
+          else { const ua = req.headers.get('User-Agent') || '';
+            await sendEmail(env, uu.email, uu.lang, 'signin-alert', { name: uu.name, ip: req.headers.get('CF-Connecting-IP') || '',
+              time: new Date().toLocaleString(uu.lang === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo' }),
+              device: /Mobile|Android|iPhone/.test(ua) ? 'Mobile' : 'Desktop',
+              browser: (ua.match(/(Edg|OPR|Chrome|Firefox|Safari)\/[\d.]+/) || [''])[0].replace('/', ' '),
+              location: [req.cf?.city, req.cf?.country].filter(Boolean).join(', ') }); }
+        }
+        const dest = st.next || (st.lang === 'ar' ? '/ar/' : '/');
+        const destHost = /^\/(admin|activate)(\/|\?|$)/.test(dest) ? 'https://effectdraft.com' : 'https://account.effectdraft.com';
+        const oh = new Headers({ Location: destHost + dest, 'Cache-Control': 'no-store' });
+        await recordAuthEvent(env, req, userId, ou.isNew ? 'signup' : 'signin', p);
+        oh.append('Set-Cookie', sessionCookie(await createSession(env, userId)));
+        oh.append('Set-Cookie', flagCookie(true));
+        oh.append('Set-Cookie', 'ed_oauth_state=; HttpOnly; Secure; SameSite=Lax; Path=/api/auth; Domain=.effectdraft.com; Max-Age=0');
+        return new Response(null, { status: 302, headers: oh });
+      }
+
+      if (path === '/api/account/profile' && req.method === 'POST') {
+        const u = await currentUser(req, env);
+        if (!u) return json({ error: 'invalid' }, 401);
+        const name = typeof body.name === 'string' ? body.name.trim().slice(0, 80) : '';
+        if (name.length < 2) return json({ error: 'invalid' }, 400);
+        await env.DB.prepare('UPDATE users SET name = ? WHERE id = ?').bind(name, u.id).run();
+        return json({ ok: true });
+      }
+      if (path === '/api/account/avatar' && req.method === 'POST') {
+        const u = await currentUser(req, env);
+        if (!u) return json({ error: 'signin' }, 401);
+        const img = body.image;
+        if (img !== null && (typeof img !== 'string' || img.length > 400000 ||
+            !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(img)))
+          return json({ error: 'invalid' }, 400);
+        await env.DB.prepare('UPDATE users SET avatar = ? WHERE id = ?').bind(img, u.id).run();
+        return json({ ok: true, avatar: img });
+      }
+
+      if (path === '/api/account/news' && req.method === 'POST') {
+        const u = await currentUser(req, env);
+        if (!u) return json({ error: 'invalid' }, 401);
+        // the news toggle IS the waitlist for this account: joining from the
+        // account sends the branded waitlist email to the account email itself
+        const acctEmail = u.email.toLowerCase();
+        if (body.news) {
+          const unsub = randToken();
+          const res = await env.DB.prepare('INSERT OR IGNORE INTO waitlist (email, lang, unsubscribe_hash, created_at) VALUES (?, ?, ?, ?)')
+            .bind(acctEmail, u.lang, await sha256(unsub), nowISO()).run();
+          if (res.meta.changes) await sendEmail(env, acctEmail, u.lang, 'waitlist', { unsubscribe_link:
+            `https://effectdraft.com/api/waitlist/unsubscribe?email=${encodeURIComponent(acctEmail)}&token=${unsub}` }).catch(() => {});
+        } else await env.DB.prepare('DELETE FROM waitlist WHERE email = ?').bind(acctEmail).run();
+        return json({ ok: true, waitlist: !!body.news, email: acctEmail });
+      }
+      if (path === '/api/account/export' && req.method === 'GET') {
+        const u = await currentUser(req, env);
+        if (!u) return json({ error: 'invalid' }, 401);
+        const dl = await env.DB.prepare('SELECT platform, at FROM downloads_log WHERE user_id = ? ORDER BY at').bind(u.id).all();
+        const wl = await env.DB.prepare('SELECT email, lang, created_at FROM waitlist WHERE email = ?').bind(u.email.toLowerCase()).first();
+        const ae = await env.DB.prepare('SELECT kind, method, ip, device_type, device, os, browser, country, city, created_at FROM auth_events WHERE user_id = ? ORDER BY created_at').bind(u.id).all().catch(() => ({ results: [] }));
+        return new Response(JSON.stringify({ user: publicUser(u), downloads: dl.results, signinHistory: ae.results, waitlist: wl || null }, null, 2),
+          { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Content-Disposition': 'attachment; filename="effectdraft-my-data.json"' } });
+      }
+
+      if (path === '/api/account/delete' && req.method === 'POST') {
+        const u = await currentUser(req, env);
+        if (!u) return json({ error: 'invalid' }, 401);
+        await env.DB.batch([
+          env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(u.id),
+          env.DB.prepare('DELETE FROM email_tokens WHERE user_id = ?').bind(u.id),
+          env.DB.prepare('DELETE FROM downloads_log WHERE user_id = ?').bind(u.id),
+          env.DB.prepare('DELETE FROM auth_events WHERE user_id = ?').bind(u.id),
+          env.DB.prepare('DELETE FROM users WHERE id = ?').bind(u.id),
+        ]);
+        return json({ ok: true }, 200, { 'Set-Cookie': logoutCookies() });
+      }
+
+      if (path === '/api/waitlist' && req.method === 'POST') {
+        // Signed in: the waitlist entry is tied to the account email. Whatever
+        // address was typed is ignored, the confirmation goes to the account
+        // email itself, and no captcha is needed for an authenticated join.
+        // Signed out: the typed email is used, with Turnstile as before.
+        const u = await currentUser(req, env);
+        if (u && await isOwnerUser(env, u)) return json({ error: 'owner_management_only' }, 409);
+        const joinEmail = u ? u.email.toLowerCase() : email;
+        if (!u && !await verifyTurnstile(env, body.turnstileToken, ip)) return json({ error: 'captcha' }, 403);
+        if (!await rateLimit(env, `waitlist:${ip}`, 10, 3600)) return json({ error: 'locked' }, 429);
+        if (!validEmail(joinEmail)) return json({ error: 'invalid' }, 400);
+        const unsub = randToken();
+        const res = await env.DB.prepare('INSERT OR IGNORE INTO waitlist (email, lang, unsubscribe_hash, created_at) VALUES (?, ?, ?, ?)')
+          .bind(joinEmail, lang, await sha256(unsub), nowISO()).run();
+        // send on repeat signup too (rate-limited above) so users always get the email;
+        // rotate the unsubscribe token so the link in this email works
+        if (!res.meta.changes)
+          await env.DB.prepare('UPDATE waitlist SET unsubscribe_hash = ? WHERE email = ?').bind(await sha256(unsub), joinEmail).run();
+        const sent = await sendEmail(env, joinEmail, lang, 'waitlist', { unsubscribe_link:
+          `https://effectdraft.com/api/waitlist/unsubscribe?email=${encodeURIComponent(joinEmail)}&token=${unsub}` });
+        return json({ ok: true, already: !res.meta.changes, emailSent: !!sent, email: joinEmail, waitlist: true, signedIn: !!u });
+      }
+
+      if (path === '/api/waitlist/unsubscribe' && (req.method === 'GET' || req.method === 'POST')) {
+        const e = (url.searchParams.get('email') || '').toLowerCase();
+        const row = await env.DB.prepare('SELECT unsubscribe_hash FROM waitlist WHERE email = ?').bind(e).first();
+        if (row && row.unsubscribe_hash === await sha256(url.searchParams.get('token') || '')) {
+          await env.DB.prepare('DELETE FROM waitlist WHERE email = ?').bind(e).run();
+          return new Response('You have been removed from the waitlist. / تمت إزالتك من قائمة الانتظار.',
+            { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+        }
+        return json({ error: 'token' }, 400);
+      }
+
+      // ---- Licensing API (desktop apps) ----
+      if (path === '/api/activate' && req.method === 'POST') {
+        if (!await rateLimit(env, `activate:${ip}`, 20, 900)) return json({ error: 'locked' }, 429);
+        if (!validEmail(email) || typeof body.password !== 'string') return json({ error: 'invalid' }, 400);
+        const row = await env.DB.prepare('SELECT id,password_hash,verified_at,lang,banned_at,ban_reason FROM users WHERE email=?').bind(email).first();
+        const ok = row ? await checkPassword(body.password, row.password_hash) : (await hashPassword(body.password), false);
+        if (!ok) return json({ error: 'invalid' }, 401);
+        if (row.banned_at) return json({ error: 'banned', message: banMessage(row.lang, row.ban_reason), banReason: row.ban_reason || null }, 403);
+        if (!row.verified_at) return json({ error: 'unverified' }, 403);
+        await maybeRehash(env, row.id, body.password, row.password_hash);
+        const r = await activateDevice(env, await fullUser(env, row.id), body);
+        return json(r, r.status || 200);
+      }
+      if (path === '/api/license/check' && req.method === 'POST') {
+        if (!await rateLimit(env, `liccheck:${ip}`, 60, 900)) return json({ error: 'locked' }, 429);
+        const deviceHash = await sha256('device:' + String(body.deviceId || ''));
+        const dev = body.refreshToken && await env.DB.prepare(
+          'SELECT id,user_id,app_id FROM devices WHERE refresh_hash=? AND device_hash=? AND revoked_at IS NULL')
+          .bind(await sha256(String(body.refreshToken)), deviceHash).first();
+        if (!dev) return json({ error: 'invalid' }, 401);
+        const u = await fullUser(env, dev.user_id), sub = await subscriptionFor(env, u);
+        if (!sub.programsActive) return json({ error: 'subscription_inactive', subscription: sub }, 403);
+        const refresh = randToken(); // rotate on every check
+        await env.DB.prepare('UPDATE devices SET refresh_hash=?, last_seen_at=?, app_version=? WHERE id=?')
+          .bind(await sha256(refresh), nowISO(), String(body.appVersion || '').slice(0, 40), dev.id).run();
+        const lic = await issueLicense(env, u, deviceHash, dev.app_id || 'suite');
+        return json({ ok: true, license: lic.token, refreshToken: refresh, claims: lic.claims, subscription: sub });
+      }
+      if (path === '/api/license/deactivate' && req.method === 'POST') {
+        const deviceHash = await sha256('device:' + String(body.deviceId || ''));
+        if (body.refreshToken) await env.DB.prepare(
+          'UPDATE devices SET revoked_at=?, refresh_hash=NULL WHERE refresh_hash=? AND device_hash=?')
+          .bind(nowISO(), await sha256(String(body.refreshToken)), deviceHash).run();
+        return json({ ok: true });
+      }
+      if (path === '/api/license/devices' && req.method === 'GET') {
+        const u = await currentUser(req, env);
+        if (!u) return json({ error: 'invalid' }, 401);
+        const list = await env.DB.prepare(
+          'SELECT id,name,platform,app_id,app_version,created_at,last_seen_at FROM devices WHERE user_id=? AND revoked_at IS NULL ORDER BY last_seen_at DESC')
+          .bind(u.id).all();
+        return json({ devices: list.results, limit: DEVICE_LIMIT, subscription: await subscriptionFor(env, u) });
+      }
+      if (path === '/api/license/devices/revoke' && req.method === 'POST') {
+        const u = await currentUser(req, env);
+        if (!u) return json({ error: 'invalid' }, 401);
+        await env.DB.prepare('UPDATE devices SET revoked_at=?, refresh_hash=NULL WHERE id=? AND user_id=?')
+          .bind(nowISO(), String(body.id || ''), u.id).run();
+        return json({ ok: true });
+      }
+      // Browser device-code flow (Google sign-in users, Adobe-style)
+      if (path === '/api/device/code' && req.method === 'POST') {
+        if (!await rateLimit(env, `devcode:${ip}`, 20, 900)) return json({ error: 'locked' }, 429);
+        const deviceId = String(body.deviceId || '');
+        if (deviceId.length < 8) return json({ error: 'invalid' }, 400);
+        const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+        const raw = [...crypto.getRandomValues(new Uint8Array(8))].map(x => alphabet[x % alphabet.length]).join('');
+        const userCode = raw.slice(0, 4) + '-' + raw.slice(4), deviceCode = randToken();
+        await env.DB.prepare(`INSERT INTO device_codes (code_hash,device_code_hash,device_hash,name,platform,app_id,app_version,created_at,expires_at)
+          VALUES (?,?,?,?,?,?,?,?,?)`).bind(await sha256(userCode), await sha256(deviceCode), await sha256('device:' + deviceId),
+          String(body.deviceName || '').slice(0, 80), String(body.platform || '').slice(0, 40),
+          APP_ID.test(String(body.appId || '')) ? body.appId : 'suite', String(body.appVersion || '').slice(0, 40),
+          nowISO(), new Date(Date.now() + 600e3).toISOString()).run();
+        return json({ userCode, deviceCode, verificationUrl: 'https://effectdraft.com/activate?code=' + userCode, expiresIn: 600, interval: 5 });
+      }
+      if (path === '/api/device/approve' && req.method === 'POST') {
+        const u = await currentUser(req, env);
+        if (!u) return json({ error: 'signin' }, 401);
+        const code = String(body.code || '').trim().toUpperCase();
+        const r = await env.DB.prepare('UPDATE device_codes SET user_id=? WHERE code_hash=? AND user_id IS NULL AND used_at IS NULL AND expires_at>?')
+          .bind(u.id, await sha256(code), nowISO()).run();
+        return json({ ok: !!r.meta.changes }, r.meta.changes ? 200 : 400);
+      }
+      if (path === '/api/device/token' && req.method === 'POST') {
+        const row = body.deviceCode && await env.DB.prepare(
+          'SELECT * FROM device_codes WHERE device_code_hash=? AND used_at IS NULL AND expires_at>?')
+          .bind(await sha256(String(body.deviceCode)), nowISO()).first();
+        if (!row) return json({ error: 'expired' }, 400);
+        if (!row.user_id) return json({ error: 'authorization_pending' }, 428);
+        await env.DB.prepare('UPDATE device_codes SET used_at=? WHERE code_hash=?').bind(nowISO(), row.code_hash).run();
+        const u = await fullUser(env, row.user_id);
+        // reuse activateDevice with the already-hashed device: pass a synthetic id via direct path
+        const r = await activateDevice(env, u, { deviceId: 'device-code', _deviceHash: row.device_hash, deviceName: row.name,
+          platform: row.platform, appId: row.app_id, appVersion: row.app_version });
+        return json(r, r.status || 200);
+      }
+
+      const dl = path.match(/^\/api\/download\/(mac|win)$/);
+      if (dl && (req.method === 'GET' || req.method === 'HEAD')) {
+        const u = await currentUser(req, env);
+        if (!u) {
+          if ((req.headers.get('Accept') || '').includes('application/json') || req.method === 'HEAD') return json({ error: 'signin' }, 401);
+          return Response.redirect(`https://account.effectdraft.com/signin/?next=${encodeURIComponent('/downloads/')}`, 302);
+        }
+        // A person clicking Download in a browser must never land on raw JSON:
+        // send them back to the downloads page, which shows a "coming soon" popup.
+        // API/HEAD callers still get the JSON status.
+        const wantsHtml = req.method === 'GET' && (req.headers.get('Accept') || '').includes('text/html');
+        const arDl = (req.headers.get('Referer') || '').includes('/ar/') || /^ar\b/i.test(req.headers.get('Accept-Language') || '');
+        const dlPage = 'https://get.effectdraft.com/' + (arDl ? 'ar/' : '');
+        const notYet = () => wantsHtml ? Response.redirect(dlPage + '?soon=1', 302)
+          : json({ ok: false, error: 'not_yet', message: 'Downloads open at launch.' }, 503);
+        const sub = await subscriptionFor(env, u);
+        if (!sub.programsActive) return wantsHtml ? Response.redirect(dlPage + '?need=subscription', 302)
+          : json({ ok:false, error:'subscription_inactive', message:'An active subscription is required to download.', subscription: sub }, 403);
+        if (!env.DOWNLOADS) return notYet();
+        // Latest release manifest in the bucket lets new versions ship without redeploying:
+        // releases/latest.json = {"mac":{"key":"releases/1.0/EffectDraftSuite-mac.dmg","filename":"EffectDraftSuite-mac.dmg","version":"1.0","sha256":"..."}, "win":{...}}
+        let key = dl[1] === 'mac' ? 'EffectDraftSuite-mac.dmg' : 'EffectDraftSuite-win.exe';
+        let filename = key, version = '', sha = '';
+        try {
+          const mf = await env.DOWNLOADS.get('releases/latest.json');
+          if (mf) { const j = await mf.json(); const e = j && j[dl[1]];
+            if (e && typeof e.key === 'string' && !e.key.includes('..')) { key = e.key; filename = String(e.filename || key.split('/').pop()).replace(/[^\w.\- ]/g, ''); version = String(e.version || ''); sha = String(e.sha256 || ''); } }
+        } catch (e) { /* fall back to default key */ }
+        const head = await env.DOWNLOADS.head(key);
+        if (!head) return notYet();
+        const headers = new Headers({
+          'Content-Type': (head.httpMetadata && head.httpMetadata.contentType) || 'application/octet-stream',
+          'Content-Disposition': `attachment; filename="${filename}"`,
+          'Cache-Control': 'private, no-store', 'Accept-Ranges': 'bytes',
+          'ETag': head.httpEtag || `"${head.etag}"`, 'X-Content-Type-Options': 'nosniff',
+        });
+        if (version) headers.set('X-EffectDraft-Version', version);
+        if (sha) headers.set('X-EffectDraft-SHA256', sha);
+        if (req.method === 'HEAD') { headers.set('Content-Length', String(head.size)); return new Response(null, { headers }); }
+        // Range support so browsers/download managers can resume large installers.
+        const rangeHdr = req.headers.get('Range') || '';
+        const rm = rangeHdr.match(/^bytes=(\d*)-(\d*)$/);
+        let range, status = 200;
+        if (rm && (rm[1] || rm[2])) {
+          let start, end;
+          if (!rm[1]) { const suffix = Math.min(+rm[2], head.size); start = head.size - suffix; end = head.size - 1; }
+          else { start = +rm[1]; end = rm[2] ? Math.min(+rm[2], head.size - 1) : head.size - 1; }
+          if (start >= head.size || start > end) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${head.size}` } });
+          range = { offset: start, length: end - start + 1 }; status = 206;
+          headers.set('Content-Range', `bytes ${start}-${end}/${head.size}`);
+          headers.set('Content-Length', String(range.length));
+          if (start === 0) await env.DB.prepare('INSERT INTO downloads_log (user_id, platform, at) VALUES (?, ?, ?)').bind(u.id, dl[1], nowISO()).run();
+        } else {
+          headers.set('Content-Length', String(head.size));
+          await env.DB.prepare('INSERT INTO downloads_log (user_id, platform, at) VALUES (?, ?, ?)').bind(u.id, dl[1], nowISO()).run();
+        }
+        const obj = await env.DOWNLOADS.get(key, range ? { range } : undefined);
+        if (!obj) return notYet();
+        return new Response(obj.body, { status, headers });
+      }
+
+      return json({ error: 'not_found' }, 404);
+    } catch (err) {
+      console.error('api error', path, err && err.message);
+      return json({ error: 'server' }, 500);
+    }
+  },
+};

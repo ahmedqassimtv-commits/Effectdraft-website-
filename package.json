@@ -1,0 +1,1 @@
+{"description":"EffectDraft website — effectdraft.com on Cloudflare Workers","devDependencies":{"esbuild":"^0.28.2","html-minifier-terser":"^7.2.0","wrangler":"^4.176.0"},"name":"effectdraft-website","private":true,"scripts":{"build":"cd src3 && python3 build.py && python3 protect.py","deploy":"npm run build && wrangler deploy","dev":"wrangler dev"},"version":"1.0.0"}

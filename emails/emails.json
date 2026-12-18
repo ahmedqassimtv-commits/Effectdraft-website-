@@ -1,0 +1,91 @@
+{
+  "from": "EffectDraft <no-reply@effectdraft.com>",
+  "reply_to": "support@effectdraft.com",
+  "note": "Replace every {{placeholder}} before sending. The verify code goes in {{code}} and, one digit each, in {{code_1}} to {{code_6}}. {{year}} is the current year.",
+  "emails": [
+    {
+      "name": "verify-code",
+      "lang": "en",
+      "subject": "Your EffectDraft code: {{code}}",
+      "html": "en/verify-code.html",
+      "text": "en/verify-code.txt"
+    },
+    {
+      "name": "welcome",
+      "lang": "en",
+      "subject": "Welcome to EffectDraft",
+      "html": "en/welcome.html",
+      "text": "en/welcome.txt"
+    },
+    {
+      "name": "signin-alert",
+      "lang": "en",
+      "subject": "New sign-in to your EffectDraft account",
+      "html": "en/signin-alert.html",
+      "text": "en/signin-alert.txt"
+    },
+    {
+      "name": "reset-password",
+      "lang": "en",
+      "subject": "Reset your EffectDraft password",
+      "html": "en/reset-password.html",
+      "text": "en/reset-password.txt"
+    },
+    {
+      "name": "password-changed",
+      "lang": "en",
+      "subject": "Your EffectDraft password was changed",
+      "html": "en/password-changed.html",
+      "text": "en/password-changed.txt"
+    },
+    {
+      "name": "waitlist",
+      "lang": "en",
+      "subject": "You are on the EffectDraft waitlist",
+      "html": "en/waitlist.html",
+      "text": "en/waitlist.txt"
+    },
+    {
+      "name": "verify-code",
+      "lang": "ar",
+      "subject": "رمز EffectDraft الخاص بك: {{code}}",
+      "html": "ar/verify-code.html",
+      "text": "ar/verify-code.txt"
+    },
+    {
+      "name": "welcome",
+      "lang": "ar",
+      "subject": "أهلًا بك في EffectDraft",
+      "html": "ar/welcome.html",
+      "text": "ar/welcome.txt"
+    },
+    {
+      "name": "signin-alert",
+      "lang": "ar",
+      "subject": "تسجيل دخول جديد إلى حسابك في EffectDraft",
+      "html": "ar/signin-alert.html",
+      "text": "ar/signin-alert.txt"
+    },
+    {
+      "name": "reset-password",
+      "lang": "ar",
+      "subject": "استعادة كلمة مرور EffectDraft",
+      "html": "ar/reset-password.html",
+      "text": "ar/reset-password.txt"
+    },
+    {
+      "name": "password-changed",
+      "lang": "ar",
+      "subject": "تم تغيير كلمة مرور EffectDraft",
+      "html": "ar/password-changed.html",
+      "text": "ar/password-changed.txt"
+    },
+    {
+      "name": "waitlist",
+      "lang": "ar",
+      "subject": "أنت في قائمة انتظار EffectDraft",
+      "html": "ar/waitlist.html",
+      "text": "ar/waitlist.txt"
+    }
+  ]
+}

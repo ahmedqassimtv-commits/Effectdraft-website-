@@ -1,0 +1,11 @@
+New sign-in
+
+Hi {{name}}, your EffectDraft account was just used to sign in.
+When: {{time}}
+Device: {{device}} · {{browser}}
+Where: {{location}}
+IP: {{ip}}
+
+If this was not you, secure your account: {{secure_link}}
+
+— EffectDraft · support@effectdraft.com
