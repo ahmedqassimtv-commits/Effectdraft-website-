@@ -1,8 +1,16 @@
-# EffectDraft
+<p align="center">
+  <a href="https://effectdraft.com"><img src="docs/readme-banner.svg" alt="EffectDraft — Every effect starts as a draft" width="100%"></a>
+</p>
+
+<p align="center">
+  <a href="https://effectdraft.com"><img src="https://img.shields.io/badge/Website-effectdraft.com-09090B?style=for-the-badge" alt="Website"></a>
+  <a href="https://effectdraft.com/ar/"><img src="https://img.shields.io/badge/%D8%A7%D9%84%D8%B9%D8%B1%D8%A8%D9%8A%D8%A9-effectdraft.com%2Far-09090B?style=for-the-badge" alt="العربية"></a>
+  <a href="https://account.effectdraft.com"><img src="https://img.shields.io/badge/Account-account.effectdraft.com-09090B?style=for-the-badge" alt="Account"></a>
+  <a href="https://get.effectdraft.com"><img src="https://img.shields.io/badge/Downloads-get.effectdraft.com-09090B?style=for-the-badge" alt="Downloads"></a>
+  <a href="https://fonts.effectdraft.com"><img src="https://img.shields.io/badge/Fonts-fonts.effectdraft.com-09090B?style=for-the-badge" alt="Fonts"></a>
+</p>
 
 ![EffectDraft](https://effectdraft.com/assets/brand/og-image.png)
-
-**Every effect starts as a draft.**
 
 EffectDraft is a creative software suite by **Ahmed Qassim**. One account gives access to 19 focused applications for video, design, audio, color, fonts, and production — with **Draft AI**, an assistant inside the apps, helping creators move from first draft to final delivery.
 
