@@ -2,6 +2,30 @@
 :root{color-scheme:dark;--bg:#09090b;--bg2:#0f0f12;--card:#151518;--card2:#1c1c20;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--ink:#f4f4f5;--sub:#a1a1aa;--dim:#71717a;--sky:#74AAFF;--acc:#f4f4f5;--wrap:1240px;--ease:cubic-bezier(.2,.75,.15,1);--head:'Geist','IBM Plex Sans','IBM Plex Sans Arabic',system-ui,sans-serif;--body:'IBM Plex Sans','IBM Plex Sans Arabic',system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
+/* text selection is never the browser's plain blue: it takes the app
+   colours, varied element by element (common.js paints --sel/--sel-ink
+   on each heading, paragraph, link and field in turn; the section cycle
+   below is the no-JS fallback, and fonts keep their per-family colour) */
+:root{--sel:#D65BFF;--sel-ink:#fff}
+::selection{background:var(--sel);color:var(--sel-ink)}
+::-moz-selection{background:var(--sel);color:var(--sel-ink)}
+main>section:nth-of-type(17n+1),header{--sel:#F0A34A;--sel-ink:#0b0b0d}
+main>section:nth-of-type(17n+2){--sel:#D65BFF;--sel-ink:#fff}
+main>section:nth-of-type(17n+3){--sel:#39C9D6;--sel-ink:#0b0b0d}
+main>section:nth-of-type(17n+4){--sel:#2FB983;--sel-ink:#0b0b0d}
+main>section:nth-of-type(17n+5){--sel:#F3743F;--sel-ink:#0b0b0d}
+main>section:nth-of-type(17n+6){--sel:#E86DB1;--sel-ink:#0b0b0d}
+main>section:nth-of-type(17n+7){--sel:#978DA7;--sel-ink:#0b0b0d}
+main>section:nth-of-type(17n+8){--sel:#9EEB50;--sel-ink:#0b0b0d}
+main>section:nth-of-type(17n+9){--sel:#D2BC8E;--sel-ink:#0b0b0d}
+main>section:nth-of-type(17n+10){--sel:#C98B6B;--sel-ink:#0b0b0d}
+main>section:nth-of-type(17n+11){--sel:#A5A34C;--sel-ink:#0b0b0d}
+main>section:nth-of-type(17n+12){--sel:#FAB7F3;--sel-ink:#0b0b0d}
+main>section:nth-of-type(17n+13){--sel:#F2CF24;--sel-ink:#0b0b0d}
+main>section:nth-of-type(17n+14){--sel:#62E8C0;--sel-ink:#0b0b0d}
+main>section:nth-of-type(17n+15){--sel:#F8D5CF;--sel-ink:#0b0b0d}
+main>section:nth-of-type(17n+16){--sel:#FF5A4E;--sel-ink:#fff}
+main>section:nth-of-type(17n),footer{--sel:#E4F25A;--sel-ink:#0b0b0d}
 html{scroll-padding-top:72px;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 *{-webkit-tap-highlight-color:transparent}
 :focus:not(:focus-visible){outline:none}

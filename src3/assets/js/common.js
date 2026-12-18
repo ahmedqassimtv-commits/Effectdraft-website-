@@ -7,6 +7,26 @@ const AR = document.documentElement.lang === 'ar';
 const CONFIG = { waitlistEndpoint: '/api/waitlist' }; // set to your form endpoint on effectdraft.com
 window.ED = { $, $$, still, AR };
 
+// selection colours: never the browser's plain blue, and never one colour
+// for the whole site — every heading, paragraph, link and field takes the
+// next app colour in turn, so a selection crossing elements changes colour
+// as it goes. The fonts page is left alone: each family already selects in
+// its own colour there. New content (account, menus) is painted as it lands.
+const SEL = [['#F0A34A', '#0b0b0d'], ['#D65BFF', '#fff'], ['#39C9D6', '#0b0b0d'], ['#2FB983', '#0b0b0d'], ['#F3743F', '#0b0b0d'], ['#E86DB1', '#0b0b0d'], ['#978DA7', '#0b0b0d'], ['#9EEB50', '#0b0b0d'], ['#D2BC8E', '#0b0b0d'], ['#C98B6B', '#0b0b0d'], ['#A5A34C', '#0b0b0d'], ['#FAB7F3', '#0b0b0d'], ['#F2CF24', '#0b0b0d'], ['#62E8C0', '#0b0b0d'], ['#F8D5CF', '#0b0b0d'], ['#FF5A4E', '#fff'], ['#E4F25A', '#0b0b0d']];
+const SELQ = 'h1,h2,h3,h4,p,li,td,th,label,button,a,summary,figcaption,blockquote,dt,dd,input,textarea,select';
+let selAt = [...location.pathname].reduce((n, c) => n + c.charCodeAt(0), 0) % SEL.length;
+const paintSel = root => {
+  const els = root.matches?.(SELQ) ? [root, ...root.querySelectorAll(SELQ)] : [...(root.querySelectorAll?.(SELQ) || [])];
+  for (const el of els) {
+    if (el.closest('.fx-main') || el.style.getPropertyValue('--sel')) continue;
+    const [bg, ink] = SEL[selAt++ % SEL.length];
+    el.style.setProperty('--sel', bg); el.style.setProperty('--sel-ink', ink);
+  }
+};
+paintSel(document);
+new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) paintSel(n); })
+  .observe(document.body, { childList: true, subtree: true });
+
 // nav: turns solid and a little slimmer once you scroll, shows how far down the page you are,
 // a soft pill follows the pointer across the links, and the mobile menu opens with its links one after another
 const nav = $('#nav'), menuBtn = $('#menuBtn'), menu = $('#menu'), pill = menu?.querySelector('.pill');
