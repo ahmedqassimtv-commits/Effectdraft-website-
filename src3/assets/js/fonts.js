@@ -77,6 +77,7 @@ V[''] = () => {
 };
 
 const S = { q: '', cls: [], lang: '', w: '', width: '', con: '', vf: false, text: '', size: 40, sort: 'featured', layout: 'grid', tag: '' };
+const SORTS = () => [['featured', T('Featured', 'المميز'), '#D65BFF'], ['name', T('Name', 'الاسم'), '#39C9D6'], ['styles', T('Most styles', 'الأكثر أوزانًا'), '#F0A34A']];
 V.browse = () => {
   const classes = [...new Set(F.map(f => f.cls))], tags = Object.keys(TAG);
   const radios = (name, opts) => opts.map(o => `<label><input type="radio" name="${name}" value="${esc(o[0])}" ${S[name] === o[0] ? 'checked' : ''}>${esc(o[1])}</label>`).join('');
@@ -93,7 +94,7 @@ V.browse = () => {
 <label class="field" style="flex:1 1 200px">${I('search')}<input id="q" type="search" placeholder="${T('Search fonts', 'ابحث عن الخطوط')}" value="${esc(S.q)}" aria-label="${T('Search fonts', 'ابحث عن الخطوط')}"></label>
 <label class="field" style="flex:1 1 240px"><input id="text" placeholder="${T('Type your own sample text', 'اكتب جملتك للتجربة')}" value="${esc(S.text)}" aria-label="${T('Sample text', 'نص التجربة')}"></label>
 <label class="range">${T('Size', 'المقاس')}<input id="size" type="range" min="16" max="96" value="${S.size}" aria-label="${T('Sample size', 'مقاس التجربة')}"><span id="sizeV">${N(S.size)} px</span></label>
-<label class="field"><select id="sort" aria-label="${T('Sort', 'الترتيب')}"><option value="featured">${T('Featured', 'المميز')}</option><option value="name" ${S.sort === 'name' ? 'selected' : ''}>${T('Name', 'الاسم')}</option><option value="styles" ${S.sort === 'styles' ? 'selected' : ''}>${T('Most styles', 'الأكثر أوزانًا')}</option></select></label>
+<div class="sortdd" id="sortDd"><button type="button" class="sort-btn" id="sortBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="${T('Sort', 'الترتيب')}"><span>${esc(SORTS().find(o => o[0] === S.sort)[1])}</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="sort-menu" role="listbox" aria-label="${T('Sort', 'الترتيب')}" hidden>${SORTS().map(o => `<button type="button" role="option" data-sort="${o[0]}" aria-selected="${S.sort === o[0]}" style="--opt:${o[2]}"><i></i><span>${esc(o[1])}</span>${S.sort === o[0] ? I('check', 16) : ''}</button>`).join('')}</div></div>
 <button class="ib" id="lay" aria-label="${S.layout === 'grid' ? T('List view', 'عرض كقائمة') : T('Grid view', 'عرض كشبكة')}">${I(S.layout === 'grid' ? 'list' : 'grid')}</button></div>
 <p class="res" id="res"></p><div class="cards${S.layout === 'list' ? ' list' : ''}" id="cards"></div></div></div>`;
 };
@@ -205,8 +206,12 @@ const go = () => {
 addEventListener('hashchange', go);
 const redraw = () => (location.hash.slice(1) === 'browse' ? (drawCards(), $('#addedCount').textContent = added.length) : go());
 
+const closeSort = () => { const dd = $('#sortDd'); if (!dd) return; dd.classList.remove('open'); dd.querySelector('.sort-menu').hidden = true; $('#sortBtn').setAttribute('aria-expanded', 'false'); };
 view.addEventListener('click', e => {
   const t = e.target;
+  if (t.closest('#sortBtn')) { const dd = $('#sortDd'), open = dd.classList.toggle('open'); dd.querySelector('.sort-menu').hidden = !open; $('#sortBtn').setAttribute('aria-expanded', String(open)); return; }
+  const so = t.closest('[data-sort]'); if (so) { S.sort = so.dataset.sort; closeSort(); $('#sortBtn span').textContent = SORTS().find(o => o[0] === S.sort)[1]; view.querySelectorAll('[data-sort]').forEach(b => { const on = b.dataset.sort === S.sort; b.setAttribute('aria-selected', String(on)); b.querySelector('.icon')?.remove(); if (on) b.insertAdjacentHTML('beforeend', I('check', 16)); }); drawCards(); $('#sortBtn').focus(); return; }
+  if (!t.closest('#sortDd')) closeSort();
   const add = t.closest('[data-add]'); if (add) { e.stopPropagation(); toggleAdd(add.dataset.add); redraw(); return; }
   const web = t.closest('[data-web]'); if (web) { e.stopPropagation(); webDialog(web.dataset.web); return; }
   const pack = t.closest('[data-pack]'); if (pack) { const p = PACKS.find(x => x.id === pack.dataset.pack), all = p.f.every(isAdded); added = all ? added.filter(n => !p.f.includes(n)) : [...new Set([...added, ...p.f])]; store.set('edf.added', added); toast(all ? T(`${p.n} removed`, 'أُزيلت الباقة') : T(`${p.n} added`, 'أُضيفت الباقة')); go(); return; }
@@ -221,7 +226,11 @@ view.addEventListener('click', e => {
   if (t.closest('#lay')) { S.layout = S.layout === 'grid' ? 'list' : 'grid'; go(); return; }
   const c = t.closest('[data-open]'); if (c) location.hash = 'family-' + c.dataset.open;
 });
-view.addEventListener('keydown', e => { const c = e.target.closest?.('[data-open]'); if (c && e.target === c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); location.hash = 'family-' + c.dataset.open; } });
+view.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('#sortDd')?.classList.contains('open')) { closeSort(); $('#sortBtn').focus(); return; }
+  if (e.key === 'ArrowDown' && e.target.id === 'sortBtn') { e.preventDefault(); const dd = $('#sortDd'); dd.classList.add('open'); dd.querySelector('.sort-menu').hidden = false; e.target.setAttribute('aria-expanded', 'true'); dd.querySelector('[aria-selected=true]')?.focus(); return; }
+  const c = e.target.closest?.('[data-open]'); if (c && e.target === c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); location.hash = 'family-' + c.dataset.open; }
+});
 view.addEventListener('input', e => {
   const t = e.target;
   if (t.type === 'range') paintRange(t);
@@ -236,7 +245,6 @@ view.addEventListener('change', e => {
   if (t.name === 'cls') { S.cls = [...view.querySelectorAll('input[name=cls]:checked')].map(i => i.value); drawCards(); }
   if (['lang', 'w', 'width', 'con'].includes(t.name)) { S[t.name] = t.value; drawCards(); }
   if (t.id === 'vf') { S.vf = t.checked; drawCards(); }
-  if (t.id === 'sort') { S.sort = t.value; drawCards(); }
 });
 view.addEventListener('submit', e => { if (e.target.id === 'homeSearch') { e.preventDefault(); S.q = $('#homeQ').value; location.hash = 'browse'; } });
 go();
