@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Generate docs/readme-banner.svg.
 
-The README header is the EffectDraft mark only — no wordmark, no tagline —
-animated exactly like the first thing on effectdraft.com: the wall of app
-icons drifts up/down in alternating columns inside the fixed E mark
-(no sideways motion), with the same shine sweep every 13 seconds.
+The README header is the EffectDraft mark only — no wordmark, no tagline,
+and no background/capsule: the mark sits directly on the page, transparent
+around it. Animated exactly like the first thing on effectdraft.com: the
+wall of app icons drifts up/down in alternating columns inside the fixed
+E mark (no sideways motion), with the same shine sweep every 13 seconds.
 Pure SVG/CSS animation, so it moves inside a GitHub README <img>.
 """
 import json
@@ -15,8 +16,8 @@ APPS = json.loads(
     open(os.path.join(ROOT, "src3/assets/js/apps.js")).read().split("= ", 1)[1].rstrip().rstrip(";")
 )
 
-W, H = 800, 320           # banner / capsule
-S = 208.0                 # E mark size, centred
+W, H = 680, 336           # transparent canvas, no background
+S = 264.0                 # E mark size, centred (larger share of the width)
 EX, EY = (W - S) / 2, (H - S) / 2
 P = S / 3.5               # icon pitch: same density as the site hero (start/3.5)
 GAP = 5.0
@@ -60,10 +61,6 @@ for c in range(4):
 
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-label="EffectDraft">
   <defs>
-    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#2A9DF4"/><stop offset=".35" stop-color="#D65BFF"/>
-      <stop offset=".7" stop-color="#FF6EC7"/><stop offset="1" stop-color="#F0A34A"/>
-    </linearGradient>
     <linearGradient id="shine" x1="0" y1="0" x2="1" y2="0">
       <stop offset=".42" stop-color="#fff" stop-opacity="0"/>
       <stop offset=".5" stop-color="#fff" stop-opacity=".5"/>
@@ -82,7 +79,6 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
     @keyframes sweep{{0%{{transform:translateX(-{S * 3:.0f}px) skewX(-12deg)}}12%,100%{{transform:translateX({S * 1.2:.0f}px) skewX(-12deg)}}}}
     @media (prefers-reduced-motion:reduce){{.col,.sweep{{animation:none}}}}
   </style>
-  <rect x="6" y="6" width="{W - 12}" height="{H - 12}" rx="{(H - 12) / 2:.0f}" fill="#09090B" stroke="url(#edge)" stroke-width="3"/>
   <g clip-path="url(#mark)">
     <rect x="{EX:.0f}" y="{EY:.0f}" width="{S:.0f}" height="{S:.0f}" fill="#0b0b0d"/>
     {"".join(cols)}
