@@ -7,9 +7,9 @@
 .fx-hero{padding:clamp(56px,9vw,120px) 0 40px}
 .fx-hero h1{font-size:clamp(40px,7vw,88px)}
 .search{display:flex;align-items:center;gap:12px;margin-top:32px;max-width:760px;min-height:60px;padding:0 22px;border-radius:999px;background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(90deg,#2a9df4,#d65bff,#e86db1,#f0a34a,#39c9d6,#2fb983,#2a9df4) border-box;background-size:auto,300% 100%;border:1px solid transparent;box-shadow:0 14px 36px rgba(0,0,0,.28);transition:box-shadow .25s;animation:identityflow 7s linear infinite}
-.search:focus-within{box-shadow:0 14px 36px rgba(0,0,0,.28),0 0 0 4px rgba(214,91,255,.2),0 0 28px rgba(214,91,255,.16);animation-duration:2.6s}
+.search:focus-within{box-shadow:0 14px 36px rgba(0,0,0,.28);animation-duration:2.6s}
 @keyframes identityflow{to{background-position:0 0,300% 0}}
-@media(prefers-reduced-motion:reduce){.search,.fx-main .field:has(>input[type=search]){animation:none}}
+@media(prefers-reduced-motion:reduce){.search,.fx-main .field:has(>input[type=search]),.fx-main .field.sample-field{animation:none}}
 .search .icon{color:var(--sub);flex:none}
 .search input{flex:1;border:0;background:none;font-size:18px;outline:none;min-height:56px;caret-color:#d65bff}
 .search input::placeholder,.field input::placeholder{color:var(--dim)}
@@ -55,8 +55,8 @@
 .field:focus-within{background:#17171b;box-shadow:inset 0 0 0 1px var(--sel,#d65bff),0 0 0 4px color-mix(in srgb,var(--sel,#d65bff) 20%,transparent)}
 .field .icon{color:var(--sub);flex:none;transition:color .22s}
 .field:focus-within .icon{color:var(--sel,#d65bff)}
-.fx-main .field:has(>input[type=search]){background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(90deg,#2a9df4,#d65bff,#e86db1,#f0a34a,#39c9d6,#2fb983,#2a9df4) border-box;background-size:auto,300% 100%;border:1px solid transparent;box-shadow:none;animation:identityflow 7s linear infinite}
-.fx-main .field:has(>input[type=search]):focus-within{background:linear-gradient(#17171b,#17171b) padding-box,linear-gradient(90deg,#2a9df4,#d65bff,#e86db1,#f0a34a,#39c9d6,#2fb983,#2a9df4) border-box;background-size:auto,300% 100%;box-shadow:0 0 0 4px rgba(214,91,255,.18),0 0 24px rgba(214,91,255,.14);animation-duration:2.6s}
+.fx-main .field:has(>input[type=search]),.fx-main .field.sample-field{background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(90deg,#2a9df4,#d65bff,#e86db1,#f0a34a,#39c9d6,#2fb983,#2a9df4) border-box;background-size:auto,300% 100%;border:1px solid transparent;box-shadow:none;animation:identityflow 7s linear infinite}
+.fx-main .field:has(>input[type=search]):focus-within,.fx-main .field.sample-field:focus-within{background:linear-gradient(#17171b,#17171b) padding-box,linear-gradient(90deg,#2a9df4,#d65bff,#e86db1,#f0a34a,#39c9d6,#2fb983,#2a9df4) border-box;background-size:auto,300% 100%;box-shadow:none;animation-duration:2.6s}
 .fx-main .field:has(>input[type=search]) .icon{color:#d65bff}
 .fx-main .field input,.fx-main .field select{flex:1;min-width:0;border:0;border-radius:0;background:transparent;box-shadow:none;padding:0;outline:none;font-size:16px;min-height:46px;width:auto;caret-color:var(--sel,#d65bff)}
 .fx-main .field input:hover,.fx-main .field input:focus{background:transparent;box-shadow:none}
