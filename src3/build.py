@@ -529,7 +529,7 @@ def auth_page(L, kind):
                 + sub(t("Sign in", "تسجيل الدخول")) + msg + '</form>'
                 + f'<p class="auth-alt">{t("New to EffectDraft?", "جديد على EffectDraft؟")} <a href="{p.account('signup/')}">{t("Create an account", "أنشئ حسابًا")}</a></p>')
     elif kind == 'signup':
-        title, lead = t('Create your EffectDraft account', 'أنشئ حسابك في EffectDraft'), t('It is free, and it works in EffectDraft Suite, Draft Fonts and every app.', 'مجاني، ويعمل في EffectDraft Suite وDraft Fonts وكل التطبيقات.')
+        title, lead = t('Create your EffectDraft account', 'أنشئ حسابك في EffectDraft'), t('It is free, and it works in EffectDraft Suite, Draft Fonts and every app.', 'مجاني، ويعمل في EffectDraft Suite و Draft Fonts وكل التطبيقات.')
         body = (google('signup') + f'<form data-auth="signup" data-next="{p.account('verify/')}" novalidate>'
                 + field("name", t("Full name", "الاسم الكامل"), "text", "name", "required") + email
                 + field("password", t("Password", "كلمة المرور"), "password", "new-password", "required data-strength", True, rules)
@@ -559,7 +559,7 @@ def auth_page(L, kind):
             + f'<header class="auth-top"><div class="wrap"><a class="logo" href="https://effectdraft.com/{p.root}" aria-label="{t("EffectDraft home", "الصفحة الرئيسية لـ EffectDraft")}"><img src="{p.asset("brand/effectdraft-logo-white.svg")}" alt="EffectDraft" width="150" height="20"></a>'
             + f'<a class="lang" href="{p.other()}" hreflang="{"ar" if L == "en" else "en"}">{roll(p.w("lang"))}</a></div></header>'
             + f'<main id="main" class="auth"><div class="auth-grid"><section class="auth-card"><h1>{title}</h1><p class="sub">{lead}</p>{body}<p class="auth-foot">\u00a9 2027 EffectDraft \u00b7 <a href="mailto:support@effectdraft.com" dir="ltr">support@effectdraft.com</a></p></section>'
-            + f'<aside class="auth-art" aria-hidden="true"><canvas id="authCv"></canvas><div class="cap"><b>{t("Nineteen apps. One account.", "تسعة عشر تطبيقًا. حساب واحد.")}</b><span>{t("FilmDraft Pro, MotionDraft Pro, FotoDraft, Draft Fonts and EffectDraft Suite.", "FilmDraft Pro وMotionDraft Pro وFotoDraft وDraft Fonts وEffectDraft Suite.")}</span></div></aside></div>'
+            + f'<aside class="auth-art" aria-hidden="true"><canvas id="authCv"></canvas><div class="cap"><b>{t("Nineteen apps. One account.", "تسعة عشر تطبيقًا. حساب واحد.")}</b><span>{t("FilmDraft Pro, MotionDraft Pro, FotoDraft, Draft Fonts and EffectDraft Suite.", "FilmDraft Pro, MotionDraft Pro, FotoDraft, Draft Fonts, EffectDraft Suite.")}</span></div></aside></div>'
             + '</main>'
             + f'<script src="{p.asset("js/apps.js")}"></script><script src="{p.asset("js/common.js")}"></script><script src="{p.asset("js/auth.js")}"></script>\n</body>\n</html>\n')
     write(p, page)

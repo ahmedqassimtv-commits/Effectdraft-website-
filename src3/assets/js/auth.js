@@ -118,7 +118,7 @@ const tileAt = (i, px) => { let b = 32; while (b < px && b < 1024) b *= 2; const
 const size = () => { W = cv.clientWidth; H = cv.clientHeight; D = Math.min(devicePixelRatio || 1, 3); cv.width = Math.round(W * D); cv.height = Math.round(H * D); draw(); };
 function draw() {
   if (!W) return;
-  const M = Math.min(W, H) * .62, cx = W / 2, cy = H * .46, x0 = cx - M / 2, y0 = cy - M / 2, s = M / 240, T = M / 7.6, pitch = T * 1.13;
+  const M = Math.min(W * .56, Math.max(280, H - 190) * .68), cx = W / 2, cy = Math.max(M / 2 + 24, (H - 132) / 2), x0 = cx - M / 2, y0 = cy - M / 2, s = M / 240, T = M / 9.6, pitch = T * 1.12;
   c.setTransform(D, 0, 0, D, 0, 0); c.clearRect(0, 0, W, H); c.save();
   c.beginPath(); c.rect(x0, y0, M, M);
   c.moveTo(x0 + 240 * s, y0 + 56 * s); c.lineTo(x0 + 96 * s, y0 + 92 * s); c.lineTo(x0 + 240 * s, y0 + 92 * s); c.closePath();
