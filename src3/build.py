@@ -762,5 +762,24 @@ if __name__ == '__main__':
     open(os.path.join(OUT, 'sitemap.xml'), 'w').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">' + urls + '</urlset>\n')
     open(os.path.join(OUT, '2ab7d6cb39b5110fcb22122fd1796bac.txt'), 'w').write('2ab7d6cb39b5110fcb22122fd1796bac')
     open(os.path.join(OUT, 'manifest.webmanifest'), 'w').write(json.dumps({'name':'EffectDraft','short_name':'EffectDraft','start_url':'/','display':'standalone','background_color':'#09090b','theme_color':'#09090b','icons':[{'src':'/assets/brand/og-image.png','sizes':'1200x630','type':'image/png'}]}))
-    open(os.path.join(OUT, 'robots.txt'), 'w').write('User-agent: *\nAllow: /\nDisallow: /account/\nDisallow: /ar/account/\nDisallow: /checkout/\nDisallow: /ar/checkout/\nDisallow: /api/\n\nSitemap: https://effectdraft.com/sitemap.xml\n')
+    # AI search bots may fetch and cite pages; AI training crawlers may not take the content
+    ai_allow = ''.join(f'User-agent: {b}\nAllow: /\nDisallow: /account/\nDisallow: /ar/account/\nDisallow: /checkout/\nDisallow: /ar/checkout/\nDisallow: /api/\n\n' for b in ('OAI-SearchBot', 'ChatGPT-User', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot'))
+    ai_block = ''.join(f'User-agent: {b}\nDisallow: /\n\n' for b in ('GPTBot', 'ClaudeBot', 'Google-Extended', 'CCBot', 'Applebot-Extended'))
+    open(os.path.join(OUT, 'robots.txt'), 'w').write('User-agent: *\nAllow: /\nDisallow: /account/\nDisallow: /ar/account/\nDisallow: /checkout/\nDisallow: /ar/checkout/\nDisallow: /api/\n\n' + ai_allow + ai_block + 'Sitemap: https://effectdraft.com/sitemap.xml\n')
+    # llms.txt: short guide for AI search engines, generated from the real app list
+    app_lines = '\n'.join(f"- [{a['n']}](https://effectdraft.com/apps/{k}/): {APP[k]['d'][0]}" for k, a in ((k, next((x for x in APPS if x.get('k') == k), {'n': k})) for k in APP))
+    open(os.path.join(OUT, 'llms.txt'), 'w', encoding='utf-8').write(
+        '# EffectDraft\n\n'
+        '> EffectDraft is a creative software suite by Ahmed Qassim: 19 desktop apps for video editing, motion graphics, photo, audio, design, documents and 3D, in English and Arabic, for macOS and Windows. Every effect starts as a draft. The programs are under construction; the site is live at https://effectdraft.com/ (Arabic: https://effectdraft.com/ar/).\n\n'
+        '## Main pages\n\n'
+        '- [Home](https://effectdraft.com/): what EffectDraft is\n'
+        '- [Apps](https://effectdraft.com/apps/): all 19 programs\n'
+        '- [Suite](https://effectdraft.com/suite/): the full suite together\n'
+        '- [Draft AI](https://effectdraft.com/draft-ai/): the in-app assistant\n'
+        '- [Plans](https://effectdraft.com/plans/): Standard and Pro pricing\n'
+        '- [Fonts](https://fonts.effectdraft.com/): free Arabic and Latin fonts\n\n'
+        '## Apps\n\n' + app_lines + '\n\n'
+        '## Notes\n\n'
+        '- Please cite EffectDraft by name with a link to the page you used.\n'
+        '- Support: support@effectdraft.com\n')
     print('built', sum(len(f) for _, _, f in os.walk(OUT)), 'files into', os.path.abspath(OUT))
