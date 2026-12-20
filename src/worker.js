@@ -953,7 +953,7 @@ export default {
         u.pathname = path === '/' ? `/${subName}/` : path === '/ar' ? `/ar/${subName}/`
           : path.startsWith('/ar/') ? `/ar/${subName}${path.slice(3)}/`.replace(/\/+$/, '/')
           : `/${subName}${path}/`.replace(/\/+$/, '/');
-        if (/\.(xml|txt|json)$/.test(path)) u.pathname = `/${subName}${path}`;
+        if (/\.(xml|txt|json)$/.test(path)) u.pathname = path === '/ar/feed.xml' ? `/${subName}/ar/feed.xml` : path.startsWith('/ar/') ? `/ar/${subName}${path.slice(3)}` : `/${subName}${path}`;
         return env.ASSETS.fetch(new Request(u, req));
       }
     } else if (url.host === 'effectdraft.com' || url.host === 'www.effectdraft.com') {
