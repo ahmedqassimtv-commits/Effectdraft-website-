@@ -42,6 +42,30 @@
       "/ar/plans/*",
       "/checkout",
       "/checkout/*",
+      "/help",
+      "/help/*",
+      "/blog",
+      "/blog/*",
+      "/developer",
+      "/developer/*",
+      "/developers",
+      "/news",
+      "/status",
+      "/status/*",
+      "/community",
+      "/community/*",
+      "/ar/help",
+      "/ar/help/*",
+      "/ar/blog",
+      "/ar/blog/*",
+      "/ar/developer",
+      "/ar/developer/*",
+      "/ar/developers",
+      "/ar/news",
+      "/ar/status",
+      "/ar/status/*",
+      "/ar/community",
+      "/ar/community/*",
       "/ar/checkout",
       "/ar/checkout/*"
     ]
@@ -86,6 +110,26 @@
       "custom_domain": true
     },
     {
+      "pattern": "help.effectdraft.com",
+      "custom_domain": true
+    },
+    {
+      "pattern": "blog.effectdraft.com",
+      "custom_domain": true
+    },
+    {
+      "pattern": "developer.effectdraft.com",
+      "custom_domain": true
+    },
+    {
+      "pattern": "status.effectdraft.com",
+      "custom_domain": true
+    },
+    {
+      "pattern": "community.effectdraft.com",
+      "custom_domain": true
+    },
+    {
       "pattern": "checkout.effectdraft.com",
       "custom_domain": true
     }
@@ -95,7 +139,8 @@
   },
   "triggers": {
     "crons": [
-      "0 9 * * *"
+      "0 9 * * *",
+      "*/5 * * * *"
     ]
   }
 }
