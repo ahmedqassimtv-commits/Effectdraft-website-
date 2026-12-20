@@ -299,6 +299,65 @@ function subscription(u) {
 }
 const publicUser = u => u && ({ name: u.name, email: u.email, lang: u.lang, verified: !!u.verified_at, avatar: u.avatar || null, plan: 'waitlist', createdAt: u.created_at });
 
+// ---- Community forum + Exchange (owner decision 2026-12-20) ----
+// Cross-subdomain sign-in (community): the account host mints a single-use,
+// 5-minute handoff token (stored hashed in email_tokens, kind
+// 'community-handoff') and POSTs it to community.effectdraft.com, which
+// consumes it once and sets the normal session cookie. The token never
+// travels in a URL. Existing sign-in/session logic is untouched; this only
+// adds the two handoff endpoints. See docs/subdomains/community.md.
+const FORUM_APPS = ['general','filmdraft-pro','motiondraft-pro','fotodraft','audiodraft','draftencoder','vectordraft','drawdraft','layoutdraft','interfacedraft','colordraft','assetdraft','modeldraft','texturedraft','materialdraft','scenedraft','characterdraft','documentdraft','pdfdraft','quickdraft'];
+// Moderation word list (owner-editable here): clear profanity + spam phrases,
+// English and Arabic. Matching is on normalized text (lowercase, Arabic
+// diacritics/tatweel stripped). A hit rejects the post; nothing is stored.
+const BANNED_WORDS = ['fuck','shit','bitch','asshole','porn','viagra','casino bonus','free money','crypto giveaway','make money fast','work from home scam',
+  'كس امك','ابن الكلب','ابن الشرموطة','شرموطة','منيك','زبي','طيز','قحبة','عاهرة','نيك','خول','متناك','كازينو','ربح سريع','فلوس مجانا','استثمار مضمون'];
+const normText = s => String(s || '').toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[إأآ]/g, 'ا').replace(/ة/g, 'ه').replace(/\s+/g, ' ');
+const hasBannedWord = s => { const n = ' ' + normText(s) + ' ';
+  return BANNED_WORDS.some(w => { const x = normText(w);
+    return /^[a-z ]+$/.test(x) ? new RegExp('(^|[^a-z])' + x.replace(/ /g, '\\s+') + '([^a-z]|$)').test(n) : n.includes(x); }); };
+const cleanText = (s, max) => typeof s === 'string' ? s.replace(/\r\n/g, '\n').trim().slice(0, max) : '';
+// Forum/Exchange writes are same-host only (tighter than the site-wide
+// *.effectdraft.com Origin gate): a page on another subdomain cannot POST here.
+const sameHostOrigin = (req, url) => { const o = req.headers.get('Origin');
+  if (!o) return true; try { return new URL(o).host === url.host; } catch { return false; } };
+async function forumBan(env, userId) {
+  return await env.DB.prepare('SELECT id, reason, expires_at, created_at FROM forum_bans WHERE user_id=? AND lifted_at IS NULL AND (expires_at IS NULL OR expires_at>?) ORDER BY created_at DESC LIMIT 1')
+    .bind(userId, nowISO()).first().catch(() => null);
+}
+// Returns { u, owner } or a Response to send back. Posting needs a verified
+// account that is not forum-banned; the owner (effectdraft@gmail.com via
+// Google, isOwnerUser) is the first moderator and is never forum-banned.
+async function forumActor(req, env, url, { write = false } = {}) {
+  if (write && !sameHostOrigin(req, url)) return { res: json({ error: 'invalid' }, 403) };
+  const u = await currentUser(req, env);
+  if (!u) return { res: json({ error: 'signin' }, 401) };
+  const owner = await isOwnerUser(env, u);
+  if (write && !owner) {
+    if (!u.verified_at) return { res: json({ error: 'unverified' }, 403) };
+    const ban = await forumBan(env, u.id);
+    if (ban) return { res: json({ error: 'forum_banned', reason: ban.reason, expiresAt: ban.expires_at }, 403) };
+  }
+  return { u, owner };
+}
+const forumAuthor = r => ({ id: r.author_id, name: r.author_name || 'EffectDraft user' });
+const forumThreadOut = (r, meId, owner) => ({
+  id: r.id, app: r.app, title: r.title, body: r.body, lang: r.lang, status: r.status,
+  acceptedPostId: r.accepted_post_id || null, hidden: !!r.hidden_at,
+  author: forumAuthor(r), mine: r.author_id === meId,
+  score: r.score || 0, myVote: r.my_vote || 0, answers: r.answers || 0,
+  createdAt: r.created_at, lastPostAt: r.last_post_at, ...(owner ? { authorId: r.author_id } : {}) });
+const forumPostOut = (r, meId, owner) => ({
+  id: r.id, threadId: r.thread_id, body: r.body, hidden: !!r.hidden_at,
+  author: forumAuthor(r), mine: r.author_id === meId,
+  score: r.score || 0, myVote: r.my_vote || 0, createdAt: r.created_at,
+  ...(owner ? { authorId: r.author_id } : {}) });
+// Only community-local return paths may be handed back after sign-in.
+const communityReturn = v => {
+  const s = String(v || '');
+  return /^\/(ar\/)?([a-z0-9-]+\/)?(\?id=[A-Za-z0-9-]+)?$/.test(s) && !s.startsWith('//') ? s : '/';
+};
+
 
 // ---- OAuth: Google / Apple / Microsoft (secrets via wrangler secret) ----
 const OAUTH = {
@@ -1022,7 +1081,11 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
     // no Origin — exempt only that path from the JSON/Origin gate; the signed
     // token in the URL is still verified by the handler below.
     const oneClickUnsub = path === '/api/waitlist/unsubscribe';
-    if (req.method === 'POST' && !path.endsWith('/callback') && !oneClickUnsub) {
+    // Community handoff callback is a form POST from account.effectdraft.com;
+    // it is exempt from the JSON gate and verified by its single-use token
+    // plus a strict Origin host check in the handler below.
+    const communityCallback = path === '/api/community/callback';
+    if (req.method === 'POST' && !path.endsWith('/callback') && !oneClickUnsub && !communityCallback) {
       const origin = req.headers.get('Origin');
       if (origin && !/(^|\.)effectdraft\.com$/.test(new URL(origin).host)) return json({ error: 'invalid' }, 403);
       if (!(req.headers.get('Content-Type') || '').includes('application/json')) return json({ error: 'invalid' }, 415);
@@ -1542,7 +1605,11 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
         }
         const dest = st.next || (st.lang === 'ar' ? '/ar/' : '/');
         const destHost = /^\/(admin|activate)(\/|\?|$)/.test(dest) ? 'https://effectdraft.com' : 'https://account.effectdraft.com';
-        const oh = new Headers({ Location: destHost + dest, 'Cache-Control': 'no-store' });
+        // Exact sentinel only: Google sign-in that started on the exchange
+        // returns to the exchange home (never a caller-supplied URL).
+        const destUrl = dest === '/exchange-home'
+          ? 'https://exchange.effectdraft.com/' + (st.lang === 'ar' ? 'ar/' : '') : destHost + dest;
+        const oh = new Headers({ Location: destUrl, 'Cache-Control': 'no-store' });
         await recordAuthEvent(env, req, userId, ou.isNew ? 'signup' : 'signin', p);
         oh.append('Set-Cookie', sessionCookie(await createSession(env, userId)));
         oh.append('Set-Cookie', flagCookie(true));
@@ -1787,6 +1854,212 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
         const obj = await env.DOWNLOADS.get(key, range ? { range } : undefined);
         if (!obj) return notYet();
         return new Response(obj.body, { status, headers });
+      }
+
+      // ---- Community: cross-subdomain handoff (account -> community) ----
+      if (path === '/api/community/handoff' && req.method === 'GET') {
+        const ar = url.searchParams.get('lang') === 'ar';
+        const ret = communityReturn(url.searchParams.get('return'));
+        const u = await currentUser(req, env);
+        if (!u) return Response.redirect('https://account.effectdraft.com' + (ar ? '/ar' : '') +
+          '/signin/?next=community&return=' + encodeURIComponent(ret), 302);
+        if (!u.verified_at) return Response.redirect('https://account.effectdraft.com' + (ar ? '/ar' : '') +
+          '/verify/?email=' + encodeURIComponent(u.email), 302);
+        if (!await rateLimit(env, `community-handoff:${u.id}`, 20, 3600)) return json({ error: 'locked' }, 429);
+        const token = await makeToken(env, u.id, 'community-handoff', 5 / 60); // 5 minutes, single-use, hashed at rest
+        const escH = s => String(s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+        // Auto-submitting POST form: the token stays out of URLs, history and logs.
+        return new Response(`<!doctype html><html lang="${ar ? 'ar' : 'en'}" dir="${ar ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>EffectDraft Community</title></head><body style="background:#09090b;color:#f4f4f5;font-family:system-ui;display:grid;place-items:center;min-height:100vh;margin:0"><form method="POST" action="https://community.effectdraft.com/api/community/callback"><input type="hidden" name="token" value="${escH(token)}"><input type="hidden" name="return" value="${escH(ret)}"><p>${ar ? 'جارٍ تسجيل الدخول إلى المجتمع…' : 'Signing you in to the community…'}</p><button type="submit">${ar ? 'متابعة' : 'Continue'}</button></form><script>document.forms[0].submit()</script></body></html>`,
+          { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', ...SEC_HEADERS,
+            'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action https://community.effectdraft.com; frame-ancestors 'none'; base-uri 'none'" } });
+      }
+      if (path === '/api/community/callback' && req.method === 'POST') {
+        const origin = req.headers.get('Origin');
+        if (origin && new URL(origin).host !== 'account.effectdraft.com') return json({ error: 'invalid' }, 403);
+        const form = await req.formData().catch(() => null);
+        const token = form ? String(form.get('token') || '') : '';
+        const ret = communityReturn(form ? form.get('return') : '/');
+        const userId = await useToken(env, token, 'community-handoff'); // consumed even on later failure
+        if (!userId) return Response.redirect('https://community.effectdraft.com/?signin=expired', 302);
+        const u = await env.DB.prepare('SELECT id, banned_at, verified_at FROM users WHERE id=?').bind(userId).first();
+        if (!u || u.banned_at || !u.verified_at) return Response.redirect('https://community.effectdraft.com/?signin=expired', 302);
+        const h = new Headers({ Location: 'https://community.effectdraft.com' + ret, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+        for (const c of await loginCookies(env, userId, req, 'signin', 'community-handoff')) h.append('Set-Cookie', c);
+        return new Response(null, { status: 302, headers: h });
+      }
+
+      // ---- Community forum API ----
+      if (path === '/api/forum/me' && req.method === 'GET') {
+        const u = await currentUser(req, env);
+        if (!u) return json({ user: null });
+        const owner = await isOwnerUser(env, u);
+        const ban = owner ? null : await forumBan(env, u.id);
+        return json({ user: { id: u.id, name: u.name, verified: !!u.verified_at, owner, moderator: owner,
+          forumBan: ban ? { reason: ban.reason, expiresAt: ban.expires_at } : null } });
+      }
+      if (path === '/api/forum/threads' && req.method === 'GET') {
+        const me = await currentUser(req, env);
+        const owner = me ? await isOwnerUser(env, me) : false;
+        const app = url.searchParams.get('app') || '';
+        const q = cleanText(url.searchParams.get('q') || '', 80);
+        const sort = url.searchParams.get('sort') === 'top' ? 'score DESC, t.last_post_at DESC' : 't.last_post_at DESC';
+        const page = Math.max(1, Math.min(100, parseInt(url.searchParams.get('page') || '1', 10) || 1));
+        const where = [], binds = [];
+        if (!owner) { where.push('(t.hidden_at IS NULL OR t.author_id=?)'); binds.push(me ? me.id : ''); }
+        if (FORUM_APPS.includes(app)) { where.push('t.app=?'); binds.push(app); }
+        if (q) { where.push('(t.title LIKE ? OR t.body LIKE ?)'); binds.push('%' + q + '%', '%' + q + '%'); }
+        const rows = await env.DB.prepare(
+          `SELECT t.*, u.name AS author_name,
+             (SELECT COALESCE(SUM(value),0) FROM forum_votes v WHERE v.target_type='thread' AND v.target_id=t.id) AS score,
+             (SELECT value FROM forum_votes v WHERE v.target_type='thread' AND v.target_id=t.id AND v.user_id=?) AS my_vote,
+             (SELECT COUNT(*) FROM forum_posts p WHERE p.thread_id=t.id AND p.hidden_at IS NULL) AS answers
+           FROM forum_threads t JOIN users u ON u.id=t.author_id
+           ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+           ORDER BY ${sort} LIMIT 30 OFFSET ?`).bind(me ? me.id : '', ...binds, (page - 1) * 30).all();
+        return json({ threads: (rows.results || []).map(r => forumThreadOut(r, me && me.id, owner)), page });
+      }
+      if (path === '/api/forum/thread' && req.method === 'GET') {
+        const me = await currentUser(req, env);
+        const owner = me ? await isOwnerUser(env, me) : false;
+        const id = String(url.searchParams.get('id') || '');
+        const t = await env.DB.prepare(
+          `SELECT t.*, u.name AS author_name,
+             (SELECT COALESCE(SUM(value),0) FROM forum_votes v WHERE v.target_type='thread' AND v.target_id=t.id) AS score,
+             (SELECT value FROM forum_votes v WHERE v.target_type='thread' AND v.target_id=t.id AND v.user_id=?) AS my_vote,
+             (SELECT COUNT(*) FROM forum_posts p WHERE p.thread_id=t.id AND p.hidden_at IS NULL) AS answers
+           FROM forum_threads t JOIN users u ON u.id=t.author_id WHERE t.id=?`).bind(me ? me.id : '', id).first();
+        if (!t || (t.hidden_at && !owner && (!me || t.author_id !== me.id))) return json({ error: 'not_found' }, 404);
+        const posts = await env.DB.prepare(
+          `SELECT p.*, u.name AS author_name,
+             (SELECT COALESCE(SUM(value),0) FROM forum_votes v WHERE v.target_type='post' AND v.target_id=p.id) AS score,
+             (SELECT value FROM forum_votes v WHERE v.target_type='post' AND v.target_id=p.id AND v.user_id=?) AS my_vote
+           FROM forum_posts p JOIN users u ON u.id=p.author_id WHERE p.thread_id=?
+           ORDER BY (p.id=?) DESC, score DESC, p.created_at ASC LIMIT 200`)
+          .bind(me ? me.id : '', id, t.accepted_post_id || '').all();
+        const visible = (posts.results || []).filter(p => !p.hidden_at || owner || (me && p.author_id === me.id));
+        return json({ thread: forumThreadOut(t, me && me.id, owner),
+          posts: visible.map(p => forumPostOut(p, me && me.id, owner)) });
+      }
+      if (path === '/api/forum/threads' && req.method === 'POST') {
+        const a = await forumActor(req, env, url, { write: true }); if (a.res) return a.res;
+        const app = String(body.app || ''), title = cleanText(body.title, 160), text = cleanText(body.body, 8000);
+        if (!FORUM_APPS.includes(app) || title.length < 8 || text.length < 10) return json({ error: 'invalid' }, 400);
+        if (hasBannedWord(title + ' ' + text)) return json({ error: 'banned_word' }, 400);
+        if ((text.match(/https?:\/\//g) || []).length > 3) return json({ error: 'too_many_links' }, 400);
+        if (!await rateLimit(env, `forum-thread:${a.u.id}`, 10, 3600)) return json({ error: 'locked' }, 429);
+        const id = crypto.randomUUID(), now = nowISO();
+        await env.DB.prepare('INSERT INTO forum_threads (id,app,author_id,title,body,lang,created_at,updated_at,last_post_at) VALUES (?,?,?,?,?,?,?,?,?)')
+          .bind(id, app, a.u.id, title, text, body.lang === 'ar' ? 'ar' : 'en', now, now, now).run();
+        return json({ ok: true, id }, 201);
+      }
+      if (path === '/api/forum/posts' && req.method === 'POST') {
+        const a = await forumActor(req, env, url, { write: true }); if (a.res) return a.res;
+        const threadId = String(body.threadId || ''), text = cleanText(body.body, 8000);
+        if (text.length < 2) return json({ error: 'invalid' }, 400);
+        if (hasBannedWord(text)) return json({ error: 'banned_word' }, 400);
+        if ((text.match(/https?:\/\//g) || []).length > 3) return json({ error: 'too_many_links' }, 400);
+        const t = await env.DB.prepare('SELECT id, status, hidden_at FROM forum_threads WHERE id=?').bind(threadId).first();
+        if (!t || t.hidden_at) return json({ error: 'not_found' }, 404);
+        if (t.status === 'closed' && !a.owner) return json({ error: 'closed' }, 403);
+        if (!await rateLimit(env, `forum-post:${a.u.id}`, 30, 3600)) return json({ error: 'locked' }, 429);
+        const id = crypto.randomUUID(), now = nowISO();
+        await env.DB.prepare('INSERT INTO forum_posts (id,thread_id,author_id,body,created_at,updated_at) VALUES (?,?,?,?,?,?)')
+          .bind(id, threadId, a.u.id, text, now, now).run();
+        await env.DB.prepare('UPDATE forum_threads SET last_post_at=?, updated_at=? WHERE id=?').bind(now, now, threadId).run();
+        return json({ ok: true, id }, 201);
+      }
+      if (path === '/api/forum/vote' && req.method === 'POST') {
+        const a = await forumActor(req, env, url, { write: true }); if (a.res) return a.res;
+        const type = body.targetType === 'post' ? 'post' : body.targetType === 'thread' ? 'thread' : '';
+        const id = String(body.id || ''), value = [1, -1, 0].includes(body.value) ? body.value : null;
+        if (!type || !id || value === null) return json({ error: 'invalid' }, 400);
+        const target = await env.DB.prepare(type === 'thread'
+          ? 'SELECT author_id, hidden_at FROM forum_threads WHERE id=?'
+          : 'SELECT author_id, hidden_at FROM forum_posts WHERE id=?').bind(id).first();
+        if (!target || target.hidden_at) return json({ error: 'not_found' }, 404);
+        if (target.author_id === a.u.id) return json({ error: 'own_content' }, 400);
+        if (!await rateLimit(env, `forum-vote:${a.u.id}`, 120, 3600)) return json({ error: 'locked' }, 429);
+        if (value === 0) await env.DB.prepare('DELETE FROM forum_votes WHERE user_id=? AND target_type=? AND target_id=?').bind(a.u.id, type, id).run();
+        else await env.DB.prepare('INSERT INTO forum_votes (user_id,target_type,target_id,value,created_at) VALUES (?,?,?,?,?) ON CONFLICT(user_id,target_type,target_id) DO UPDATE SET value=excluded.value')
+          .bind(a.u.id, type, id, value, nowISO()).run();
+        const s = await env.DB.prepare('SELECT COALESCE(SUM(value),0) AS score FROM forum_votes WHERE target_type=? AND target_id=?').bind(type, id).first();
+        return json({ ok: true, score: s.score, myVote: value });
+      }
+      if (path === '/api/forum/accept' && req.method === 'POST') {
+        const a = await forumActor(req, env, url, { write: true }); if (a.res) return a.res;
+        const postId = String(body.postId || '');
+        const p = await env.DB.prepare('SELECT p.thread_id, t.author_id AS thread_author FROM forum_posts p JOIN forum_threads t ON t.id=p.thread_id WHERE p.id=? AND p.hidden_at IS NULL').bind(postId).first();
+        if (!p) return json({ error: 'not_found' }, 404);
+        if (!a.owner && p.thread_author !== a.u.id) return json({ error: 'forbidden' }, 403);
+        await env.DB.prepare("UPDATE forum_threads SET accepted_post_id=?, status='answered', updated_at=? WHERE id=?")
+          .bind(postId, nowISO(), p.thread_id).run();
+        return json({ ok: true });
+      }
+      if (path === '/api/forum/report' && req.method === 'POST') {
+        const a = await forumActor(req, env, url, { write: true }); if (a.res) return a.res;
+        const type = body.targetType === 'post' ? 'post' : body.targetType === 'thread' ? 'thread' : '';
+        const id = String(body.id || ''), reason = cleanText(body.reason, 500);
+        if (!type || !id || reason.length < 3) return json({ error: 'invalid' }, 400);
+        const target = await env.DB.prepare(type === 'thread'
+          ? 'SELECT id FROM forum_threads WHERE id=?' : 'SELECT id FROM forum_posts WHERE id=?').bind(id).first();
+        if (!target) return json({ error: 'not_found' }, 404);
+        if (!await rateLimit(env, `forum-report:${a.u.id}`, 20, 3600)) return json({ error: 'locked' }, 429);
+        const dup = await env.DB.prepare("SELECT id FROM forum_reports WHERE reporter_id=? AND target_type=? AND target_id=? AND status='open'")
+          .bind(a.u.id, type, id).first();
+        if (dup) return json({ ok: true, duplicate: true });
+        await env.DB.prepare('INSERT INTO forum_reports (id,reporter_id,target_type,target_id,reason,created_at) VALUES (?,?,?,?,?,?)')
+          .bind(crypto.randomUUID(), a.u.id, type, id, reason, nowISO()).run();
+        return json({ ok: true }, 201);
+      }
+      if (path === '/api/forum/reports' && req.method === 'GET') {
+        const a = await forumActor(req, env, url); if (a.res) return a.res;
+        if (!a.owner) return json({ error: 'forbidden' }, 403);
+        const rows = await env.DB.prepare(
+          `SELECT r.*, u.name AS reporter_name FROM forum_reports r JOIN users u ON u.id=r.reporter_id
+           WHERE r.status='open' ORDER BY r.created_at DESC LIMIT 100`).all();
+        return json({ reports: (rows.results || []).map(r => ({ id: r.id, targetType: r.target_type, targetId: r.target_id,
+          reason: r.reason, reporter: r.reporter_name, createdAt: r.created_at })) });
+      }
+      if (path === '/api/forum/moderate' && req.method === 'POST') {
+        const a = await forumActor(req, env, url, { write: true }); if (a.res) return a.res;
+        if (!a.owner) return json({ error: 'forbidden' }, 403);
+        const action = String(body.action || ''), type = body.targetType === 'post' ? 'post' : 'thread';
+        const id = String(body.id || ''), now = nowISO();
+        const table = type === 'thread' ? 'forum_threads' : 'forum_posts';
+        if (action === 'hide' || action === 'unhide') {
+          const r = await env.DB.prepare(`UPDATE ${table} SET hidden_at=?, hidden_by=? WHERE id=?`)
+            .bind(action === 'hide' ? now : null, action === 'hide' ? a.u.id : null, id).run();
+          return json({ ok: !!r.meta.changes }, r.meta.changes ? 200 : 404);
+        }
+        if (action === 'close' || action === 'reopen') {
+          const r = await env.DB.prepare('UPDATE forum_threads SET status=?, updated_at=? WHERE id=?')
+            .bind(action === 'close' ? 'closed' : 'open', now, id).run();
+          return json({ ok: !!r.meta.changes }, r.meta.changes ? 200 : 404);
+        }
+        if (action === 'resolve-report') {
+          const r = await env.DB.prepare("UPDATE forum_reports SET status='resolved', resolved_by=?, resolved_at=? WHERE id=? AND status='open'")
+            .bind(a.u.id, now, id).run();
+          return json({ ok: !!r.meta.changes }, r.meta.changes ? 200 : 404);
+        }
+        if (action === 'ban' || action === 'unban') {
+          const userId = String(body.userId || '');
+          const target = await env.DB.prepare('SELECT id, email FROM users WHERE id=?').bind(userId).first();
+          if (!target) return json({ error: 'not_found' }, 404);
+          if (target.email.toLowerCase() === ADMIN_EMAIL) return json({ error: 'forbidden' }, 403);
+          if (action === 'unban') {
+            await env.DB.prepare('UPDATE forum_bans SET lifted_by=?, lifted_at=? WHERE user_id=? AND lifted_at IS NULL')
+              .bind(a.u.id, now, userId).run();
+            return json({ ok: true });
+          }
+          const reason = cleanText(body.reason, 500);
+          if (reason.length < 3) return json({ error: 'invalid' }, 400);
+          const days = parseInt(body.days, 10);
+          const expires = days > 0 ? new Date(Date.now() + Math.min(days, 3650) * 864e5).toISOString() : null;
+          await env.DB.prepare('INSERT INTO forum_bans (id,user_id,banned_by,reason,expires_at,created_at) VALUES (?,?,?,?,?,?)')
+            .bind(crypto.randomUUID(), userId, a.u.id, reason, expires, now).run();
+          return json({ ok: true, expiresAt: expires }, 201);
+        }
+        return json({ error: 'invalid' }, 400);
       }
 
       return json({ error: 'not_found' }, 404);

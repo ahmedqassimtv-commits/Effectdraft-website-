@@ -26,8 +26,28 @@ const post = async (url, data) => {
 const busy = (btn, on) => { btn.disabled = on; btn.classList.toggle('busy', on); };
 const isEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
 
-// "Continue with Google"
-$$('[data-google]').forEach(a => { a.href = AUTH.google + '?lang=' + (AR ? 'ar' : 'en') + (a.dataset.google === 'signup' ? '&signup=1' : ''); });
+// After sign-in, only two fixed destinations may be requested (never a raw
+// URL): the community (via its account handoff) and the exchange home.
+const nextDest = () => {
+  const q = new URLSearchParams(location.search), n = q.get('next');
+  if (n === 'community') {
+    const ret = q.get('return') || '/';
+    const safe = /^\/(ar\/)?([a-z0-9-]+\/)?(\?id=[A-Za-z0-9-]+)?$/.test(ret) ? ret : '/';
+    return 'https://account.effectdraft.com/api/community/handoff?lang=' + (AR ? 'ar' : 'en')
+      + '&return=' + encodeURIComponent(safe);
+  }
+  if (n === 'exchange') return 'https://exchange.effectdraft.com/' + (AR ? 'ar/' : '');
+  return '';
+};
+
+// "Continue with Google" (the OAuth callback only accepts local paths, so
+// community goes via its handoff path and exchange via an exact sentinel
+// the callback maps to the exchange home; see src/worker.js).
+$$('[data-google]').forEach(a => { const d = nextDest();
+  const gnext = !d ? '' : d.includes('/api/community/handoff')
+    ? new URL(d).pathname + new URL(d).search : '/exchange-home';
+  a.href = AUTH.google + '?lang=' + (AR ? 'ar' : 'en') + (a.dataset.google === 'signup' ? '&signup=1' : '')
+    + (gnext ? '&next=' + encodeURIComponent(gnext) : ''); });
 
 // show / hide the password
 $$('.pw-eye').forEach(b => b.addEventListener('click', () => {
@@ -99,7 +119,7 @@ $$('form[data-auth]').forEach(f => f.addEventListener('submit', async e => {
     if (kind === 'forgot') { f.closest('.auth-card').classList.add('sent'); return; }
     if (kind === 'signup') { location.href = f.dataset.next; return; }
     if (kind === 'reset') { f.closest('.auth-card').classList.add('sent'); return; }
-    location.href = j.next || f.dataset.next || '/';
+    location.href = nextDest() || j.next || f.dataset.next || '/';
   } catch (err) {
     say(f, err.soon ? T('Accounts open soon. Join the waitlist and we will tell you first.', 'الحسابات تفتح قريبًا. انضم لقائمة الانتظار وسنخبرك أولًا.')
       : err.msg || (kind === 'signin' ? T('That email and password do not match.', 'البريد وكلمة المرور غير متطابقين.') : kind === 'verify' ? T('That code is not right, or it has expired.', 'الرمز غير صحيح أو انتهت صلاحيته.') : T('Something went wrong. Please try again.', 'حدث خطأ. حاول مرة أخرى.')), true);

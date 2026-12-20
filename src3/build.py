@@ -41,7 +41,12 @@ class Page:
     def account(s, path=''): return 'https://account.effectdraft.com/' + s.root + path
     def fonts(s, hash=''): return 'https://fonts.effectdraft.com/' + s.root + (f'#{hash}' if hash else '')
     def asset(s, p): return f'{s.up}assets/{p}'
-    def other(s): return f'{s.up}{"ar/" if s.L == "en" else ""}{s.path}index.html'
+    def other(s):
+        seg = s.path.split('/')[0]
+        if seg in SUBS:  # subdomain pages: language twin lives on the same subdomain
+            rest = s.path[len(seg) + 1:]
+            return f'https://{SUBS[seg]}/{"ar/" if s.L == "en" else ""}{rest}'
+        return f'{s.up}{"ar/" if s.L == "en" else ""}{s.path}index.html'
     def more(s, text, href): return f'<a class="more" href="{href}">{E(text)} {I("arrow", 16, "icon flip")}</a>'
 
 # ---------------- shell: the original head, nav and footer ----------------
@@ -915,13 +920,68 @@ def status_page(L):
 ''' + foot(p, ['status.js'])
     write(p, body)
 
+def community_shell(p, app=''):
+    # Shared forum shell: the thread list, search, ask form and (for the
+    # owner-moderator) the reports panel are rendered by community.js from
+    # /api/forum/*; the static page carries the honest empty/loading states.
+    t = p.t
+    app_opts = ''.join(f'<option value="{a["k"]}"{" selected" if a["k"] == app else ""}>{E(a["n"])}</option>' for a in APPS)
+    return f'''<section class="sec" style="padding-top:24px"><div class="wrap">
+<div data-forum data-app="{E(app)}">
+<article class="ac-card" data-forum-me><p class="ac-note">{t("Checking your account…", "جارٍ التحقق من حسابك…")}</p></article>
+<div class="wl" style="grid-template-columns:minmax(0,1fr)"><form data-forum-search novalidate>
+<label class="sr" for="forumQ">{t("Search questions", "ابحث في الأسئلة")}</label>
+<input id="forumQ" type="search" placeholder="{E(t("Search questions", "ابحث في الأسئلة"))}" autocomplete="off">
+<button class="btn ghost" type="button" data-forum-sort="latest">{t("Latest", "الأحدث")}</button>
+<button class="btn ghost" type="button" data-forum-sort="top">{t("Top voted", "الأعلى تصويتًا")}</button>
+</form></div>
+<div data-forum-list><p class="lead">{t("Loading questions…", "جارٍ تحميل الأسئلة…")}</p></div>
+<article class="ac-card" style="margin-top:48px" data-forum-ask>
+<h2>{t("Ask a question", "اسأل سؤالًا")}</h2>
+<p class="ac-note">{t("Sign in with your EffectDraft account to ask and answer. Be kind, be specific, and never share your password or license keys.", "سجّل الدخول بحساب EffectDraft لتسأل وتجيب. كن لطيفًا ومحددًا، ولا تشارك كلمة المرور أو مفاتيح الترخيص أبدًا.")}</p>
+<form class="ac-form" data-forum-ask-form hidden>
+<div class="field"><label for="askApp">{t("App", "التطبيق")}</label><div class="inp"><select id="askApp" name="app"><option value="general">{t("General", "عام")}</option>{app_opts}</select></div></div>
+<div class="field"><label for="askTitle">{t("Question title", "عنوان السؤال")}</label><div class="inp"><input id="askTitle" name="title" maxlength="160" required placeholder="{E(t("What are you trying to do?", "ما الذي تحاول فعله؟"))}"></div></div>
+<div class="field"><label for="askBody">{t("Details", "التفاصيل")}</label><div class="inp"><textarea id="askBody" name="body" rows="6" maxlength="8000" required placeholder="{E(t("What did you try, and what happened?", "ما الذي جرّبته، وماذا حدث؟"))}"></textarea></div></div>
+<button class="btn" type="submit">{t("Post question", "انشر السؤال")}</button>
+<p class="msg" role="status"></p></form>
+<p data-forum-signin><a class="btn" href="https://account.effectdraft.com/api/community/handoff?lang={p.L}&amp;return={E('/' + p.root + (app + '/' if app else ''))}">{t("Sign in to ask", "سجّل الدخول لتسأل")}</a></p>
+</article>
+<div data-forum-reports></div>
+</div></div></section>'''
+
 def community_page(L):
     p = Page(L, 'community/'); t = p.t
-    body = head(p, t('Community — EffectDraft', 'المجتمع — EffectDraft'), t('The EffectDraft community forum opens after launch. Join the waitlist.', 'منتدى مجتمع EffectDraft يفتح بعد الإطلاق. انضم إلى قائمة الانتظار.'), 'The EffectDraft community coming-soon page.') + nav(p, '') + f'''<main id="main">
-{phero(p, t("Community", "المجتمع"), t("The community is coming", "المجتمع قادم"), t("This page is the future home of the EffectDraft community: questions and answers for every app, with your same account. It opens after launch.", "هذه الصفحة هي البيت المستقبلي لمجتمع EffectDraft: أسئلة وإجابات لكل تطبيق، بحسابك نفسه. يفتح بعد الإطلاق."))}
-<section class="sec plans"><div class="wrap">{waitlist(p)}</div></section>
+    items = [(a['n'], t('Questions and answers for', 'أسئلة وإجابات عن') + ' ' + a['n'] + '.', p.sub('community', a['k'] + '/')) for a in APPS]
+    items.insert(0, (t('General', 'عام'), t('Questions about EffectDraft as a whole.', 'أسئلة عن EffectDraft ككل.'), p.sub('community', 'general/')))
+    body = head(p, t('Community — EffectDraft', 'المجتمع — EffectDraft'), t('The EffectDraft community: questions and answers for every app, with your same account.', 'مجتمع EffectDraft: أسئلة وإجابات لكل تطبيق، بحسابك نفسه.'), 'The EffectDraft community forum with a section for every app.') + nav(p, '') + f'''<main id="main">
+{phero(p, t("Community", "المجتمع"), t("Ask. Answer. Draft together.", "اسأل. أجب. واصنع المسودة معًا."), t("This page is the EffectDraft community: questions and answers for every app, signed in with your same EffectDraft account.", "هذه الصفحة هي مجتمع EffectDraft: أسئلة وإجابات لكل تطبيق، بتسجيل دخولك بحساب EffectDraft نفسه."))}
+<section class="sec" style="padding-bottom:0"><div class="wrap"><h2>{t("Sections", "الأقسام")}</h2>{cards(p, items)}</div></section>
+{community_shell(p)}
 </main>
-''' + foot(p, [])
+''' + foot(p, ['community.js'])
+    write(p, body)
+
+def community_app(L, k):
+    p = Page(L, f'community/{k}/'); t = p.t
+    name = t('General', 'عام') if k == 'general' else AK[k]['n']
+    body = head(p, f'{name} {t("community", "مجتمع")} — EffectDraft', t(f'Questions and answers about {name}.', f'أسئلة وإجابات عن {name}.'), f'The {name} section of the EffectDraft community.') + nav(p, '') + f'''<main id="main">
+{phero(p, t("Community", "المجتمع"), name, t(f"This page collects the community questions and answers about {name}.", f"تجمع هذه الصفحة أسئلة وإجابات المجتمع عن {name}."))}
+{community_shell(p, k)}
+</main>
+''' + foot(p, ['community.js'])
+    write(p, body)
+
+def community_thread(L):
+    p = Page(L, 'community/thread/'); t = p.t
+    body = head(p, t('Question — EffectDraft Community', 'سؤال — مجتمع EffectDraft'), t('A question and its answers in the EffectDraft community.', 'سؤال وإجاباته في مجتمع EffectDraft.'), 'A thread in the EffectDraft community forum.').replace('<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">', '<meta name="robots" content="noindex, follow">', 1) + nav(p, '') + f'''<main id="main">
+{phero(p, t("Community", "المجتمع"), t("Question", "سؤال"), t("This page shows one community question and its answers. Vote for the answers that help, and report anything that breaks the rules.", "تعرض هذه الصفحة سؤالًا واحدًا من المجتمع وإجاباته. صوّت للإجابات المفيدة، وبلّغ عن أي مخالفة للقواعد."))}
+<section class="sec" style="padding-top:24px"><div class="wrap">
+<div data-forum-thread><p class="lead">{t("Loading the question…", "جارٍ تحميل السؤال…")}</p></div>
+<p style="margin-top:32px"><a href="{p.sub('community')}">{t("All questions", "كل الأسئلة")}</a></p>
+</div></section>
+</main>
+''' + foot(p, ['community.js'])
     write(p, body)
 
 
@@ -943,6 +1003,8 @@ if __name__ == '__main__':
         for k in ('signin', 'signup', 'forgot', 'verify', 'reset'): auth_page(L, k)
         legal(L, 'privacy'); legal(L, 'terms'); legal(L, 'refund'); account_page(L); downloads_page(L); checkout_page(L)
         help_home(L); blog_home(L); developer(L); learn_home(L); status_page(L); community_page(L)
+        community_thread(L)
+        for k in ['general'] + list(AK): community_app(L, k)
         for k in AK: help_app(L, k)
         for a in HELP_ARTICLES: help_article(L, a)
         for x in BLOG_POSTS: blog_post(L, x)
