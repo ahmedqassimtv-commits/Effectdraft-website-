@@ -8,6 +8,7 @@ from content import APP, CAT, W
 from help_content import HELP_ARTICLES
 from blog_content import BLOG_POSTS
 from learn_content import LESSONS
+from developer_content import DEV_PAGES
 SUBS = {'help':'help.effectdraft.com','blog':'blog.effectdraft.com','developer':'developer.effectdraft.com','status':'status.effectdraft.com','community':'community.effectdraft.com','fonts':'fonts.effectdraft.com','checkout':'checkout.effectdraft.com'}
 
 SRC = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(SRC, '..', 'out')
@@ -831,12 +832,25 @@ def developer(L):
       (t('Effect plugins', 'إضافات المؤثرات'), t('Effect plugins roll out from launch, with the same node graph the built-in effects use.', 'إضافات المؤثرات تتوفر تباعًا بدءًا من الإطلاق، برسم العقد نفسه الذي تستخدمه المؤثرات المدمجة.')),
       (t('HTML panels', 'لوحات HTML'), t('Panels are small web pages inside the apps. A project-insights example panel already exists in the engine repository; the panel kit opens after launch.', 'اللوحات صفحات ويب صغيرة داخل التطبيقات. توجد لوحة مثال لبيانات المشروع في ريبو المحرك؛ وحزمة اللوحات تفتح بعد الإطلاق.')),
       (t('Open formats', 'الصيغ المفتوحة'), t('Projects exchange with other tools through Premiere XML, FCPXML, EDL and OTIO, rolling out from launch.', 'تتبادل المشاريع مع الأدوات الأخرى عبر Premiere XML وFCPXML وEDL وOTIO، وتتوفر تباعًا بدءًا من الإطلاق.'))]
-    items = [(a, b, '#') for a, b in secs_data]
+    items = [(secs_data[0][0], secs_data[0][1], p.sub('developer'))] + [(t(x[1], x[2]), t(x[3], x[4]), p.sub('developer', x[0] + '/')) for x in DEV_PAGES]
     body = head(p, t('Developers — EffectDraft', 'المطوّرون — EffectDraft'), secs_data[0][1], 'The EffectDraft developer portal.') + nav(p, '') + f'''<main id="main">
 {phero(p, t("Developers", "المطوّرون"), t("Build on Draft Core", "ابنِ على Draft Core"), secs_data[0][1])}
 <section class="sec"><div class="wrap">{cards(p, items)}
 <p class="lead" style="margin-top:32px">{t("Every section here opens to developers after launch. Join the waitlist to hear first.", "كل قسم هنا يفتح للمطوّرين بعد الإطلاق. انضم إلى قائمة الانتظار لتعرف أولًا.")}</p>
 {waitlist(p)}</div></section>
+</main>
+''' + foot(p, [])
+    write(p, body)
+
+def developer_page(L, x):
+    p = Page(L, f'developer/{x[0]}/'); t = p.t
+    title, intro = t(x[1], x[2]), t(x[3], x[4])
+    secs = ''.join(f'<section class="lg-sec" id="s{i+1}"><h2>{E(t(a, b))}</h2><p>{E(t(c, d))}</p></section>' for i, (a, b, c, d) in enumerate(x[5]))
+    toc = ''.join(f'<li><a href="#s{i+1}">{E(t(a, b))}</a></li>' for i, (a, b, c, d) in enumerate(x[5]))
+    body = head(p, f'{title} — EffectDraft', intro[:150], f'EffectDraft developer page: {x[1]}.') + nav(p, '') + f'''<main id="main">
+{phero(p, t("Developers", "المطوّرون"), title, intro)}
+<section class="sec lg"><div class="wrap lg-grid"><nav class="lg-toc"><ol><li><a href="{p.sub('developer')}">{t("Developer portal", "بوابة المطوّرين")}</a></li>{toc}</ol></nav><div class="lg-body">{secs}</div></div></section>
+<section class="sec plans"><div class="wrap">{waitlist(p)}</div></section>
 </main>
 ''' + foot(p, [])
     write(p, body)
@@ -933,6 +947,7 @@ if __name__ == '__main__':
         for a in HELP_ARTICLES: help_article(L, a)
         for x in BLOG_POSTS: blog_post(L, x)
         for x in LESSONS: learn_lesson(L, x)
+        for x in DEV_PAGES: developer_page(L, x)
         for k in ('about','contact','security'): simple_page(L, k)
     notfound()
     # robots.txt and sitemap.xml: every public page in both languages; the account pages stay out of search
