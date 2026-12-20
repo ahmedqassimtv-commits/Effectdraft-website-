@@ -183,7 +183,7 @@ a:focus-visible .roll.ch .c,a.tap .roll.ch .c{transform:translateY(-125%)}
 @media (prefers-reduced-motion:reduce){.roll>span,.roll .c{transition:none!important}.nav .pill{transition:none}.nav ul{clip-path:none!important;transition:none!important}}
 /* footer */
 .foot{border-top:1px solid var(--line);padding:48px 0 20px;color:var(--sub);font-size:14.5px}
-.foot .cols{display:grid;grid-template-columns:1.4fr repeat(4,minmax(0,1fr));gap:32px}
+.foot .cols{display:grid;grid-template-columns:1.4fr repeat(5,minmax(0,1fr));gap:32px}
 .foot h4{margin:0 0 12px;color:var(--ink);font:600 14.5px var(--body)}
 .foot ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .foot a:hover{color:var(--ink)}
