@@ -357,6 +357,14 @@ const communityReturn = v => {
   const s = String(v || '');
   return /^\/(ar\/)?([a-z0-9-]+\/)?(\?id=[A-Za-z0-9-]+)?$/.test(s) && !s.startsWith('//') ? s : '/';
 };
+const EXCHANGE_CATEGORIES = ['effects','templates','presets','panels','scripts','assets'];
+const exchangeOut = (r, withStatus = false) => ({
+  slug: r.slug, name: r.name, tagline: r.tagline, description: r.description,
+  category: r.category, app: r.app, version: r.version, website: r.website,
+  developer: r.developer_name || 'EffectDraft developer', createdAt: r.created_at,
+  // No price is shown while buying is closed; the columns stay NULL.
+  price: null, buyingOpen: false,
+  ...(withStatus ? { status: r.status } : {}) });
 
 
 // ---- OAuth: Google / Apple / Microsoft (secrets via wrangler secret) ----
@@ -1004,7 +1012,7 @@ export default {
     if (path === '/ar/account/downloads' || path === '/ar/downloads') return Response.redirect('https://get.effectdraft.com/ar/', 302);
     // Subdomains (SUBDOMAINS.md): pages live under dist/<name>/ and are
     // served as the subdomain root; the old main-domain path 301s there.
-    const SUBS = { 'help.effectdraft.com':'help', 'blog.effectdraft.com':'blog', 'developer.effectdraft.com':'developer', 'status.effectdraft.com':'status', 'community.effectdraft.com':'community' };
+    const SUBS = { 'help.effectdraft.com':'help', 'blog.effectdraft.com':'blog', 'developer.effectdraft.com':'developer', 'status.effectdraft.com':'status', 'community.effectdraft.com':'community', 'exchange.effectdraft.com':'exchange' };
     const subName = SUBS[url.host];
     if (subName) {
       if (!path.startsWith('/api/') && !path.startsWith('/assets/')) {
@@ -1016,10 +1024,10 @@ export default {
         return env.ASSETS.fetch(new Request(u, req));
       }
     } else if (url.host === 'effectdraft.com' || url.host === 'www.effectdraft.com') {
-      const m = path.match(/^\/(ar\/)?(help|blog|developer|status|community)(\/.*)?$/);
-      const moved = { help:'help', blog:'blog', developer:'developer', status:'status', community:'community' };
+      const m = path.match(/^\/(ar\/)?(help|blog|developer|status|community|exchange)(\/.*)?$/);
+      const moved = { help:'help', blog:'blog', developer:'developer', status:'status', community:'community', exchange:'exchange' };
       if (m && moved[m[2]]) {
-        const rest = (m[3] || '').replace(/^\/(help|blog|developer|status|community)/, '');
+        const rest = (m[3] || '').replace(/^\/(help|blog|developer|status|community|exchange)/, '');
         return Response.redirect(`https://${moved[m[2]]}.effectdraft.com/${m[1] || ''}${rest.replace(/^\//, '')}` + url.search, 301);
       }
       if (path === '/developers' || path === '/ar/developers')
@@ -2060,6 +2068,80 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
           return json({ ok: true, expiresAt: expires }, 201);
         }
         return json({ error: 'invalid' }, 400);
+      }
+
+      // ---- Exchange API (add-on store; buying opens later) ----
+      if (path === '/api/exchange/listings' && req.method === 'GET') {
+        const category = url.searchParams.get('category') || '';
+        const app = url.searchParams.get('app') || '';
+        const q = cleanText(url.searchParams.get('q') || '', 80);
+        const where = ["l.status='approved'"], binds = [];
+        if (EXCHANGE_CATEGORIES.includes(category)) { where.push('l.category=?'); binds.push(category); }
+        if (app === 'all' || FORUM_APPS.includes(app)) { where.push('(l.app=? OR l.app=?)'); binds.push(app, 'all'); }
+        if (q) { where.push('(l.name LIKE ? OR l.tagline LIKE ? OR l.description LIKE ?)'); binds.push('%' + q + '%', '%' + q + '%', '%' + q + '%'); }
+        const rows = await env.DB.prepare(
+          `SELECT l.*, u.name AS developer_name FROM exchange_listings l JOIN users u ON u.id=l.developer_id
+           WHERE ${where.join(' AND ')} ORDER BY l.created_at DESC LIMIT 60`).bind(...binds).all();
+        return json({ listings: (rows.results || []).map(r => exchangeOut(r)), buyingOpen: false });
+      }
+      if (path === '/api/exchange/listing' && req.method === 'GET') {
+        const slug = String(url.searchParams.get('slug') || '');
+        const me = await currentUser(req, env);
+        const owner = me ? await isOwnerUser(env, me) : false;
+        const row = await env.DB.prepare(
+          `SELECT l.*, u.name AS developer_name FROM exchange_listings l JOIN users u ON u.id=l.developer_id
+           WHERE l.slug=?`).bind(slug).first();
+        if (!row || (row.status !== 'approved' && !owner && (!me || row.developer_id !== me.id)))
+          return json({ error: 'not_found' }, 404);
+        return json({ listing: exchangeOut(row, owner), buyingOpen: false });
+      }
+      if (path === '/api/exchange/submit' && req.method === 'POST') {
+        const a = await forumActor(req, env, url, { write: true }); if (a.res) return a.res;
+        const name = cleanText(body.name, 80), tagline = cleanText(body.tagline, 160);
+        const description = cleanText(body.description, 4000);
+        const category = String(body.category || ''), app = String(body.app || '');
+        const version = cleanText(body.version, 40);
+        let website = cleanText(body.website, 200);
+        if (website && !/^https:\/\/[^\s]+\.[^\s]+$/.test(website)) return json({ error: 'invalid_website' }, 400);
+        if (name.length < 3 || description.length < 20 || !EXCHANGE_CATEGORIES.includes(category)
+          || !(app === 'all' || FORUM_APPS.slice(1).includes(app))) return json({ error: 'invalid' }, 400);
+        if (hasBannedWord(name + ' ' + tagline + ' ' + description)) return json({ error: 'banned_word' }, 400);
+        if (!await rateLimit(env, `exchange-submit:${a.u.id}`, 5, 86400)) return json({ error: 'locked' }, 429);
+        const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'add-on';
+        const slug = base + '-' + randToken().slice(0, 6).toLowerCase().replace(/[^a-z0-9]/g, 'x');
+        const now = nowISO();
+        // Metadata only: no file upload, no price. Status stays pending
+        // until the owner reviews it; nothing here can be bought.
+        await env.DB.prepare(`INSERT INTO exchange_listings
+          (id,slug,developer_id,name,tagline,description,category,app,version,website,created_at,updated_at)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
+          .bind(crypto.randomUUID(), slug, a.u.id, name, tagline, description, category, app, version, website, now, now).run();
+        return json({ ok: true, slug, status: 'pending' }, 201);
+      }
+      if (path === '/api/exchange/mine' && req.method === 'GET') {
+        const a = await forumActor(req, env, url); if (a.res) return a.res;
+        const rows = await env.DB.prepare(
+          `SELECT l.*, u.name AS developer_name FROM exchange_listings l JOIN users u ON u.id=l.developer_id
+           WHERE l.developer_id=? ORDER BY l.created_at DESC LIMIT 60`).bind(a.u.id).all();
+        return json({ listings: (rows.results || []).map(r => exchangeOut(r, true)) });
+      }
+      if (path === '/api/exchange/pending' && req.method === 'GET') {
+        const a = await forumActor(req, env, url); if (a.res) return a.res;
+        if (!a.owner) return json({ error: 'forbidden' }, 403);
+        const rows = await env.DB.prepare(
+          `SELECT l.*, u.name AS developer_name, u.email AS developer_email
+           FROM exchange_listings l JOIN users u ON u.id=l.developer_id
+           WHERE l.status IN ('pending','approved','hidden') ORDER BY l.created_at DESC LIMIT 100`).all();
+        return json({ listings: (rows.results || []).map(r => ({ ...exchangeOut(r, true), developerEmail: r.developer_email })) });
+      }
+      if (path === '/api/exchange/moderate' && req.method === 'POST') {
+        const a = await forumActor(req, env, url, { write: true }); if (a.res) return a.res;
+        if (!a.owner) return json({ error: 'forbidden' }, 403);
+        const status = { approve: 'approved', reject: 'rejected', hide: 'hidden' }[String(body.action || '')];
+        if (!status) return json({ error: 'invalid' }, 400);
+        const r = await env.DB.prepare('UPDATE exchange_listings SET status=?, reviewed_by=?, reviewed_at=?, updated_at=? WHERE slug=?')
+          .bind(status, a.u.id, nowISO(), nowISO(), String(body.slug || '')).run();
+        return json({ ok: !!r.meta.changes, status }, r.meta.changes ? 200 : 404);
       }
 
       return json({ error: 'not_found' }, 404);

@@ -9,7 +9,7 @@ from help_content import HELP_ARTICLES
 from blog_content import BLOG_POSTS
 from learn_content import LESSONS
 from developer_content import DEV_PAGES
-SUBS = {'help':'help.effectdraft.com','blog':'blog.effectdraft.com','developer':'developer.effectdraft.com','status':'status.effectdraft.com','community':'community.effectdraft.com','fonts':'fonts.effectdraft.com','checkout':'checkout.effectdraft.com'}
+SUBS = {'help':'help.effectdraft.com','blog':'blog.effectdraft.com','developer':'developer.effectdraft.com','status':'status.effectdraft.com','community':'community.effectdraft.com','exchange':'exchange.effectdraft.com','fonts':'fonts.effectdraft.com','checkout':'checkout.effectdraft.com'}
 
 SRC = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(SRC, '..', 'out')
 APPS = json.loads(open(os.path.join(SRC, 'assets/js/apps.js')).read().split('= ', 1)[1].rstrip().rstrip(';'))
@@ -171,7 +171,7 @@ def foot(p, scripts):
 {col(p.w("apps"), [("FilmDraft Pro", p.href("apps/filmdraft-pro/")), ("MotionDraft Pro", p.href("apps/motiondraft-pro/")), ("FotoDraft", p.href("apps/fotodraft/")), (p.w("all_apps"), p.href("apps/"))])}
 {col("Suite", [("EffectDraft Suite", p.href("suite/")), (p.w("download"), p.href("suite/", "download")), ("Draft AI", p.href("draft-ai/")), (p.w("plans"), p.href("plans/"))])}
 {col(p.w("fonts"), [(p.w("browse_fonts"), p.fonts("browse")), (p.w("packs"), p.fonts("packs")), (p.w("web_projects"), p.fonts("web"))])}
-{col(p.t("Resources", "الموارد"), [(p.t("Help", "المساعدة"), p.sub("help")), (p.t("Learn", "تعلّم"), p.href("learn/")), (p.t("Blog", "المدونة"), p.sub("blog")), (p.t("Developers", "المطوّرون"), p.sub("developer")), (p.t("Status", "الحالة"), p.sub("status")), (p.t("Community", "المجتمع"), p.sub("community"))])}
+{col(p.t("Resources", "الموارد"), [(p.t("Help", "المساعدة"), p.sub("help")), (p.t("Learn", "تعلّم"), p.href("learn/")), (p.t("Blog", "المدونة"), p.sub("blog")), (p.t("Developers", "المطوّرون"), p.sub("developer")), (p.t("Status", "الحالة"), p.sub("status")), (p.t("Community", "المجتمع"), p.sub("community")), (p.t("Exchange", "المتجر"), p.sub("exchange"))])}
 {col(p.w("company"), [(p.w("engine"), p.href("engine/")), (p.w("overview"), p.href("overview/")), (p.t("About", "عن EffectDraft"), p.href("about/")), (p.t("Contact", "تواصل"), p.href("contact/")), (p.t("Security", "الأمان"), p.href("security/")), (p.t("العربية", "English"), p.other())])}
 </div>
 <div class="base"><span>{p.w("rights")}</span><span class="base-links"><a href="{p.href("privacy/")}">{p.t("Privacy", "الخصوصية")}</a><a href="{p.href("terms/")}">{p.t("Terms", "الشروط")}</a><a href="{p.href("refund/")}">{p.t("Refund Policy", "سياسة الاسترداد")}</a><a href="mailto:support@effectdraft.com" dir="ltr">support@effectdraft.com</a></span></div>
@@ -985,6 +985,96 @@ def community_thread(L):
     write(p, body)
 
 
+EXCHANGE_CATS = [
+    ('effects', 'Effect plugins', 'إضافات المؤثرات', 'Video and audio effects built on the Draft Core SDK.', 'مؤثرات فيديو وصوت مبنية على حزمة تطوير Draft Core.'),
+    ('templates', 'Templates', 'القوالب', 'Project, title and layout templates for the apps.', 'قوالب مشاريع وعناوين وتخطيطات للتطبيقات.'),
+    ('presets', 'Presets', 'الإعدادات الجاهزة', 'Color, effect and export presets.', 'إعدادات جاهزة للألوان والمؤثرات والتصدير.'),
+    ('panels', 'HTML panels', 'لوحات HTML', 'Small web panels that live inside the apps.', 'لوحات ويب صغيرة تعيش داخل التطبيقات.'),
+    ('scripts', 'Scripts & automation', 'السكربتات والأتمتة', 'Scripts that automate repetitive work.', 'سكربتات تؤتمت العمل المتكرر.'),
+    ('assets', 'Assets', 'الأصول', 'Textures, materials and other creative assets.', 'خامات ومواد وأصول إبداعية أخرى.'),
+]
+
+def exchange_shell(p, category=''):
+    # Honest store shell: listings come from /api/exchange/listings (approved
+    # only). Buying is closed until the owner settles a payment provider;
+    # the page says so plainly and shows no invented add-ons or prices.
+    t = p.t
+    app_opts = ''.join(f'<option value="{a["k"]}">{E(a["n"])}</option>' for a in APPS)
+    return f'''<section class="sec" style="padding-top:24px"><div class="wrap">
+<div data-exchange data-category="{E(category)}">
+<article class="ac-card"><p class="ac-note"><b>{t("Buying opens later.", "الشراء يفتح لاحقًا.")}</b> {t("You can browse approved add-ons and submit your own for review now. Checkout opens after the payment provider is settled, so nothing here can be bought yet and no prices are shown.", "يمكنك الآن تصفح الإضافات المعتمدة وتقديم إضافتك للمراجعة. يفتح الدفع بعد حسم مزود الدفع، فلا شيء هنا يمكن شراؤه بعد ولا تُعرض أسعار.")}</p></article>
+<div class="wl" style="grid-template-columns:minmax(0,1fr)"><form data-exchange-search novalidate>
+<label class="sr" for="exQ">{t("Search add-ons", "ابحث في الإضافات")}</label>
+<input id="exQ" type="search" placeholder="{E(t("Search add-ons", "ابحث في الإضافات"))}" autocomplete="off">
+</form></div>
+<div class="field" style="max-width:340px;margin-top:18px"><label for="exApp">{t("App", "التطبيق")}</label><div class="inp"><select id="exApp"><option value="">{t("All apps", "كل التطبيقات")}</option>{app_opts}</select></div></div>
+<div data-exchange-list><p class="lead">{t("Loading add-ons…", "جارٍ تحميل الإضافات…")}</p></div>
+<p style="margin-top:40px"><a class="btn" href="{p.sub('exchange', 'submit/')}">{t("Submit an add-on", "قدّم إضافة")}</a></p>
+<div data-exchange-mine></div>
+<div data-exchange-review></div>
+</div></div></section>'''
+
+def exchange_page(L):
+    p = Page(L, 'exchange/'); t = p.t
+    items = [(t(c[1], c[2]), t(c[3], c[4]), p.sub('exchange', f'category/{c[0]}/')) for c in EXCHANGE_CATS]
+    body = head(p, t('Exchange — EffectDraft', 'المتجر — EffectDraft'), t('The EffectDraft Exchange: add-ons for the 19 apps. Browsing and submissions are open; buying opens later.', 'متجر EffectDraft: إضافات للتطبيقات الـ19. التصفح والتقديم مفتوحان؛ والشراء يفتح لاحقًا.'), 'The EffectDraft add-on store.') + nav(p, '') + f'''<main id="main">
+{phero(p, t("Exchange", "المتجر"), t("Add-ons for every draft.", "إضافات لكل مسودة."), t("This page is the EffectDraft Exchange: browse approved add-ons by category and app, or submit your own for review. Buying opens later, after the payment provider is settled.", "هذه الصفحة هي متجر EffectDraft: تصفّح الإضافات المعتمدة حسب الفئة والتطبيق، أو قدّم إضافتك للمراجعة. الشراء يفتح لاحقًا، بعد حسم مزود الدفع."))}
+<section class="sec" style="padding-bottom:0"><div class="wrap"><h2>{t("Categories", "الفئات")}</h2>{cards(p, items)}</div></section>
+{exchange_shell(p)}
+</main>
+''' + foot(p, ['exchange.js'])
+    write(p, body)
+
+def exchange_category(L, c):
+    p = Page(L, f'exchange/category/{c[0]}/'); t = p.t
+    name = t(c[1], c[2])
+    body = head(p, f'{name} — EffectDraft Exchange', t(c[3], c[4]), f'The {c[1]} category in the EffectDraft Exchange.') + nav(p, '') + f'''<main id="main">
+{phero(p, t("Exchange", "المتجر"), name, t(c[3], c[4]) + ' ' + t("Buying opens later.", "الشراء يفتح لاحقًا."))}
+{exchange_shell(p, c[0])}
+</main>
+''' + foot(p, ['exchange.js'])
+    write(p, body)
+
+def exchange_listing(L):
+    p = Page(L, 'exchange/listing/'); t = p.t
+    body = head(p, t('Add-on — EffectDraft Exchange', 'إضافة — متجر EffectDraft'), t('One add-on in the EffectDraft Exchange. Buying opens later.', 'إضافة واحدة في متجر EffectDraft. الشراء يفتح لاحقًا.'), 'An add-on page in the EffectDraft Exchange.').replace('<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">', '<meta name="robots" content="noindex, follow">', 1) + nav(p, '') + f'''<main id="main">
+{phero(p, t("Exchange", "المتجر"), t("Add-on", "إضافة"), t("This page shows one approved add-on. Buying opens later, after the payment provider is settled, so there is no price and no checkout yet.", "تعرض هذه الصفحة إضافة معتمدة واحدة. الشراء يفتح لاحقًا، بعد حسم مزود الدفع، فلا سعر ولا دفع بعد."))}
+<section class="sec" style="padding-top:24px"><div class="wrap">
+<div data-exchange-listing><p class="lead">{t("Loading the add-on…", "جارٍ تحميل الإضافة…")}</p></div>
+<p style="margin-top:32px"><a href="{p.sub('exchange')}">{t("All add-ons", "كل الإضافات")}</a></p>
+</div></section>
+</main>
+''' + foot(p, ['exchange.js'])
+    write(p, body)
+
+def exchange_submit(L):
+    p = Page(L, 'exchange/submit/'); t = p.t
+    cat_opts = ''.join(f'<option value="{c[0]}">{E(t(c[1], c[2]))}</option>' for c in EXCHANGE_CATS)
+    app_opts = ''.join(f'<option value="{a["k"]}">{E(a["n"])}</option>' for a in APPS)
+    body = head(p, t('Submit an add-on — EffectDraft Exchange', 'قدّم إضافة — متجر EffectDraft'), t('Submit an add-on to the EffectDraft Exchange for review. No file upload and no price yet; buying opens later.', 'قدّم إضافة إلى متجر EffectDraft للمراجعة. لا رفع ملفات ولا سعر بعد؛ والشراء يفتح لاحقًا.'), 'Submit an add-on to the EffectDraft Exchange.') + nav(p, '') + f'''<main id="main">
+{phero(p, t("Exchange", "المتجر"), t("Submit an add-on", "قدّم إضافة"), t("This page submits your add-on for review: name, category, app and description only. There is no file upload and no price at this stage, and buying opens later after the payment provider is settled.", "تقدّم هذه الصفحة إضافتك للمراجعة: الاسم والفئة والتطبيق والوصف فقط. لا رفع ملفات ولا سعر في هذه المرحلة، والشراء يفتح لاحقًا بعد حسم مزود الدفع."))}
+<section class="sec" style="padding-top:24px"><div class="wrap">
+<article class="ac-card" data-exchange-submit-card>
+<h2>{t("Your add-on", "إضافتك")}</h2>
+<p class="ac-note">{t("Sign in with your EffectDraft account. Submissions are reviewed before they appear in the store.", "سجّل الدخول بحساب EffectDraft. تُراجع التقديمات قبل ظهورها في المتجر.")}</p>
+<form class="ac-form" data-exchange-submit-form hidden>
+<div class="field"><label for="subName">{t("Name", "الاسم")}</label><div class="inp"><input id="subName" name="name" maxlength="80" required></div></div>
+<div class="field"><label for="subTagline">{t("One-line summary", "ملخص في سطر")}</label><div class="inp"><input id="subTagline" name="tagline" maxlength="160"></div></div>
+<div class="field"><label for="subCategory">{t("Category", "الفئة")}</label><div class="inp"><select id="subCategory" name="category">{cat_opts}</select></div></div>
+<div class="field"><label for="subApp">{t("App", "التطبيق")}</label><div class="inp"><select id="subApp" name="app"><option value="all">{t("All apps", "كل التطبيقات")}</option>{app_opts}</select></div></div>
+<div class="field"><label for="subVersion">{t("Version", "الإصدار")}</label><div class="inp"><input id="subVersion" name="version" maxlength="40" placeholder="1.0.0" dir="ltr"></div></div>
+<div class="field"><label for="subWebsite">{t("Website (https, optional)", "الموقع (https، اختياري)")}</label><div class="inp"><input id="subWebsite" name="website" maxlength="200" placeholder="https://…" dir="ltr"></div></div>
+<div class="field"><label for="subDesc">{t("Description", "الوصف")}</label><div class="inp"><textarea id="subDesc" name="description" rows="7" maxlength="4000" required placeholder="{E(t("What does it do, and which app versions does it support?", "ماذا تفعل، وأي إصدارات من التطبيق تدعم؟"))}"></textarea></div></div>
+<button class="btn" type="submit">{t("Submit for review", "قدّم للمراجعة")}</button>
+<p class="msg" role="status"></p></form>
+<p data-exchange-signin><a class="btn" href="https://account.effectdraft.com/{p.root}signin/?next=exchange">{t("Sign in to submit", "سجّل الدخول لتقدّم")}</a></p>
+</article>
+</div></section>
+</main>
+''' + foot(p, ['exchange.js'])
+    write(p, body)
+
+
 def notfound():
     p = Page('en', ''); p.up = '/'
     body = head(p, 'Page not found — EffectDraft', 'This page does not exist.', 'The EffectDraft not found page, in English and Arabic, with links home.') + nav(p, '') + '''<main id="main">
@@ -1004,6 +1094,8 @@ if __name__ == '__main__':
         legal(L, 'privacy'); legal(L, 'terms'); legal(L, 'refund'); account_page(L); downloads_page(L); checkout_page(L)
         help_home(L); blog_home(L); developer(L); learn_home(L); status_page(L); community_page(L)
         community_thread(L)
+        exchange_page(L); exchange_listing(L); exchange_submit(L)
+        for c in EXCHANGE_CATS: exchange_category(L, c)
         for k in ['general'] + list(AK): community_app(L, k)
         for k in AK: help_app(L, k)
         for a in HELP_ARTICLES: help_article(L, a)
@@ -1047,7 +1139,7 @@ if __name__ == '__main__':
     for name, host in SUBS.items():
         if name in ('fonts','checkout'): continue
         sub_pages = sorted(x[len(name)+1:] for x in pages if x.startswith(name + '/') or x == name)
-        su = ''.join(f'<url><loc>https://{host}/{r}{"" if x=="." else x+"/"}</loc><lastmod>{today}</lastmod></url>' for r in ('','ar/') for x in sub_pages)
+        su = ''.join(f'<url><loc>https://{host}/{r}{"" if x in (".", "") else x+"/"}</loc><lastmod>{today}</lastmod></url>' for r in ('','ar/') for x in sub_pages)
         d = os.path.join(OUT, name); os.makedirs(d, exist_ok=True)
         open(os.path.join(d, 'sitemap.xml'), 'w').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + su + '</urlset>\n')
         open(os.path.join(d, 'robots.txt'), 'w').write(f'User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: https://{host}/sitemap.xml\n')
