@@ -149,6 +149,7 @@ def foot(p, scripts):
 {col(p.w("apps"), [("FilmDraft Pro", p.href("apps/filmdraft-pro/")), ("MotionDraft Pro", p.href("apps/motiondraft-pro/")), ("FotoDraft", p.href("apps/fotodraft/")), (p.w("all_apps"), p.href("apps/"))])}
 {col("Suite", [("EffectDraft Suite", p.href("suite/")), (p.w("download"), p.href("suite/", "download")), ("Draft AI", p.href("draft-ai/")), (p.w("plans"), p.href("plans/"))])}
 {col(p.w("fonts"), [(p.w("browse_fonts"), p.fonts("browse")), (p.w("packs"), p.fonts("packs")), (p.w("web_projects"), p.fonts("web"))])}
+{col(p.w("resources"), [(p.t("Help", "المساعدة"), p.href("help/")), (p.t("Learn", "تعلّم"), p.href("learn/")), (p.t("What's new", "الجديد"), p.href("news/")), (p.t("Developers", "المطوّرون"), p.href("developers/"))])}
 {col(p.w("company"), [(p.w("engine"), p.href("engine/")), (p.w("overview"), p.href("overview/")), (p.t("العربية", "English"), p.other())])}
 </div>
 <div class="base"><span>{p.w("rights")}</span><span class="base-links"><a href="{p.href("privacy/")}">{p.t("Privacy", "الخصوصية")}</a><a href="{p.href("terms/")}">{p.t("Terms", "الشروط")}</a><a href="{p.href("refund/")}">{p.t("Refund Policy", "سياسة الاسترداد")}</a><a href="mailto:support@effectdraft.com" dir="ltr">support@effectdraft.com</a></span></div>
@@ -741,6 +742,95 @@ def notfound():
 ''' + foot(p, [])
     open(os.path.join(OUT, '404.html'), 'w').write(body)
 
+# ---------------- resources: help, learn, what's new, developers (the Adobe helpx / learn / news / developer set) ----------------
+HELP = [
+ ('Getting started', 'البداية', [
+  ('EffectDraft is in pre-release. The site, your account and the waitlist work today; the apps roll out from launch, starting with FilmDraft Pro 2027 for Windows.', 'EffectDraft في مرحلة ما قبل الإطلاق. الموقع وحسابك وقائمة الانتظار تعمل اليوم، والتطبيقات تتوفر تباعًا بدءًا من الإطلاق، وأولها FilmDraft Pro 2027 لـ Windows.'),
+  ('Create an account, verify your email, and join the waitlist to hear the day downloads open.', 'أنشئ حسابًا، ووثّق بريدك، وانضم لقائمة الانتظار لتعرف يوم فتح التنزيل.')]),
+ ('Install and update', 'التثبيت والتحديث', [
+  ('At launch, FilmDraft Pro 2027 installs with its own setup on Windows 10 or 11 (64-bit), in its own folder under Program Files, and adds the Visual C++ runtime if your computer lacks it.', 'مع الإطلاق، يُثبَّت FilmDraft Pro 2027 بملف إعداد خاص على Windows 10 أو 11 (64 بت)، في مجلده داخل Program Files، ويضيف Visual C++ runtime إن لم يكن موجودًا.'),
+  ('EffectDraft Suite installs, updates and rolls back every app as each one ships. Every download is checked against its SHA-256 fingerprint before it runs.', 'EffectDraft Suite يثبّت كل تطبيق ويحدّثه ويرجعه لإصدار سابق فور صدوره. وكل تنزيل يُفحص ببصمته SHA-256 قبل تشغيله.'),
+  ('A graphics card with Vulkan support speeds up effects and colour; without one, the engine renders the same picture on the processor.', 'كرت شاشة يدعم Vulkan يسرّع المؤثرات والألوان؛ وبدونه يرسم المحرك الصورة نفسها على المعالج.')]),
+ ('Account and billing', 'الحساب والفواتير', [
+  ('Plans renew monthly until you cancel. Cancelling, the trial and refunds work exactly as the Terms and the Refund Policy say.', 'الخطط تتجدد شهريًا حتى الإلغاء. والإلغاء والتجربة والاسترداد تعمل تمامًا كما تقول الشروط وسياسة الاسترداد.'),
+  ('Change your password, sign out of every device, export your data or delete your account from your account page.', 'غيّر كلمة المرور، أو سجّل الخروج من كل الأجهزة، أو صدّر بياناتك، أو احذف حسابك من صفحة حسابك.')]),
+ ('FilmDraft Pro: files it opens', 'FilmDraft Pro: الملفات التي يفتحها', [
+  ('Video and audio through FFmpeg, including H.264, H.265, ProRes, AV1 and MXF. Unknown files are opened first in an isolated process, so a damaged file cannot take the program down.', 'الفيديو والصوت عبر FFmpeg، ومنها H.264 وH.265 وProRes وAV1 وMXF. والملفات غير المعروفة تُفتح أولًا في عملية معزولة، فلا يُسقط ملفٌ تالف البرنامج.'),
+  ('Edits from other editors: Premiere Pro XML, Final Cut Pro FCPXML, EDL, OpenTimelineIO and Premiere .prproj projects, with a report of anything that did not carry over. Photoshop PSD files open with their layers.', 'المونتاج من برامج أخرى: Premiere Pro XML وFinal Cut Pro FCPXML وEDL وOpenTimelineIO ومشاريع Premiere ‎.prproj، مع تقرير بما لم يُنقل. وملفات Photoshop PSD تُفتح بطبقاتها.')]),
+ ('FilmDraft Pro: exporting', 'FilmDraft Pro: التصدير', [
+  ('36 export formats, each written and read back by a test before release: MP4, QuickTime, MXF, WebM with AV1, CineForm, image sequences, animated GIF and APNG, audio-only files and more.', '36 صيغة تصدير، كل واحدة تُكتب وتُقرأ في اختبار قبل الإصدار: MP4 وQuickTime وMXF وWebM بـ AV1 وCineForm وتسلسلات الصور وGIF وAPNG المتحركة وملفات الصوت وغيرها.'),
+  ('Hardware encoders on NVIDIA, AMD and Intel cards are used when present.', 'مرمّزات كروت NVIDIA وAMD وIntel تُستخدم عند وجودها.')]),
+ ('When something goes wrong', 'عندما يحدث خطأ', [
+  ('Projects save in one step, so a power cut never leaves half a file. If the program closes unexpectedly, your unsaved work is offered back the next time it opens.', 'المشاريع تُحفظ في خطوة واحدة، فلا يترك انقطاع الكهرباء نصف ملف. وإذا أُغلق البرنامج فجأة، يعرض عليك عملك غير المحفوظ في المرة التالية التي يُفتح فيها.'),
+  ('A crash writes a report on your computer. Send it to support@effectdraft.com with what you were doing, and we will answer within two working days.', 'العطل يكتب تقريرًا على جهازك. أرسله إلى support@effectdraft.com مع ما كنت تفعله، وسنرد خلال يومي عمل.')]),
+]
+LEARN = [
+ ('Your first edit', 'أول مونتاج لك', 'Import clips, place them on the timeline, cut, trim and export an MP4.', 'استورد المقاطع، وضعها على الخط الزمني، وقصّها، واضبط أطرافها، وصدّر ملف MP4.'),
+ ('Cuts like a pro', 'قصّ كالمحترفين', 'Ripple, roll, slip and slide edits, and Trim Mode for frame-exact cuts.', 'تعديلات الإزاحة والتدوير والانزلاق، ووضع Trim لقص دقيق حتى الإطار.'),
+ ('Transitions and titles', 'الانتقالات والعناوين', 'Cross dissolves and wipes between shots, and Arabic titles that keep their joins.', 'المزج والمسح بين اللقطات، وعناوين عربية تحافظ على اتصال حروفها.'),
+ ('Effects and keyframes', 'المؤثرات والإطارات المفتاحية', 'Add an effect from the library, animate it with keyframes and copy it to other clips.', 'أضف مؤثرًا من المكتبة، وحرّكه بإطارات مفتاحية، وانسخه لمقاطع أخرى.'),
+ ('Colour with scopes', 'الألوان بالمقاييس', 'Read the waveform, parade and vectorscope, and grade camera log footage with ACES.', 'اقرأ شكل الموجة والـ parade والفيكتورسكوب، ولوّن لقطات الـ log بنظام ACES.'),
+ ('Sound that is ready to publish', 'صوت جاهز للنشر', 'Mix tracks, normalise loudness to -23 LUFS or your platform target, and duck music under voice.', 'امزج المسارات، واضبط علو الصوت على ‎-23 LUFS أو هدف منصتك، واخفض الموسيقى تحت الصوت.'),
+ ('Multicam', 'التصوير متعدد الكاميرات', 'Cut between camera angles as the edit plays.', 'انتقل بين زوايا الكاميرات أثناء تشغيل المونتاج.'),
+ ('Bring a Premiere project', 'افتح مشروع Premiere', 'Open a Premiere .prproj or XML and read the report of what carried over.', 'افتح مشروع Premiere ‎.prproj أو XML، واقرأ تقرير ما انتقل.'),
+ ('Export for every platform', 'صدّر لكل منصة', 'Pick a format for YouTube, broadcast or archive, and render only what changed.', 'اختر صيغة لـ YouTube أو البث أو الأرشيف، وصدّر ما تغيّر فقط.'),
+]
+NEWS = [
+ ('20 December 2026', '20 ديسمبر 2026', 'FilmDraft Pro 2027 has one interface', 'FilmDraft Pro 2027 بواجهة واحدة', 'The program is drawn by DraftUI, our own interface library, on Windows. Its installer now carries its own name and installs into its own folder, and the setup is built and checked on every change.', 'البرنامج مرسوم بـ DraftUI، مكتبة الواجهة الخاصة بنا، على Windows. ومثبّته يحمل اسمه الآن ويُثبَّت في مجلده، وملف الإعداد يُبنى ويُفحص مع كل تغيير.'),
+ ('20 December 2026', '20 ديسمبر 2026', 'Four more export formats', 'أربع صيغ تصدير جديدة', 'AV1 in WebM, CineForm in QuickTime, animated GIF and animated APNG, each written and read back by a test. MP4 can now carry Opus sound.', 'AV1 في WebM، وCineForm في QuickTime، وGIF وAPNG المتحركان، كل واحدة تُكتب وتُقرأ في اختبار. وMP4 يحمل صوت Opus الآن.'),
+ ('20 December 2026', '20 ديسمبر 2026', 'Normalize Mix Track and Multicam', 'Normalize Mix Track والتصوير متعدد الكاميرات', 'Normalize Mix Track measures one track and moves it to your loudness target. Each multicam angle is now a full copy of the clip you cut, with its effects, speed and motion.', 'Normalize Mix Track يقيس مسارًا واحدًا ويضبطه على هدف العلو. وكل زاوية في التصوير المتعدد أصبحت نسخة كاملة من المقطع الذي قصصته، بمؤثراته وسرعته وحركته.'),
+ ('19 December 2026', '19 ديسمبر 2026', 'Render In to Out, and editing commands', 'التصدير من In إلى Out، وأوامر المونتاج', 'Render In to Out and Render Selection run in the background. Duplicate, Make Subsequence, Add Tracks, and Copy and Paste Attributes work as editors expect.', 'Render In to Out وRender Selection يعملان في الخلفية. وDuplicate وMake Subsequence وAdd Tracks ونسخ الخصائص ولصقها تعمل كما يتوقع المونتير.'),
+]
+DEV = [
+ ('Draft Core SDK', 'Draft Core SDK', 'One stable C interface, draft.h, with 191 functions: projects, timelines, effects, playback, export and interchange. C works from C++, C#, Rust, Swift or Python, and stays stable across compiler versions.', 'واجهة C ثابتة واحدة، draft.h، فيها 191 دالة: المشاريع والخط الزمني والمؤثرات والتشغيل والتصدير والتبادل. وC تعمل من C++ وC# وRust وSwift وPython، وتبقى ثابتة بين إصدارات المترجمات.'),
+ ('Effect plugins', 'إضافات المؤثرات', 'Video effect plugins built against the plugin interface become effect nodes in every app, rendered by the same engine.', 'إضافات المؤثرات المبنية على واجهة الإضافات تصبح عقد مؤثرات في كل تطبيق، ويرسمها المحرك نفسه.'),
+ ('HTML panels', 'لوحات HTML', 'Panels in HTML and JavaScript, described by a panel.json with their permissions, that read and change a project through a JSON bridge.', 'لوحات بـ HTML وJavaScript، يصفها ملف panel.json بصلاحياتها، وتقرأ المشروع وتعدّله عبر جسر JSON.'),
+ ('Open formats', 'صيغ مفتوحة', 'Projects exchange with other editors through XML, FCPXML, EDL and OpenTimelineIO, and colour through ACES, ICC and .cube LUTs.', 'المشاريع تتبادل مع برامج المونتاج الأخرى عبر XML وFCPXML وEDL وOpenTimelineIO، والألوان عبر ACES وICC وملفات LUT ‎.cube.'),
+]
+
+def res_cards(p, items, more=None):
+    return '<div class="cards3">' + ''.join(f'<div class="reveal"><b>{E(p.t(a, b))}</b><span>{E(p.t(c, d))}</span></div>' for a, b, c, d in items) + '</div>'
+
+def help_center(L):
+    p = Page(L, 'help/'); t = p.t
+    secs = ''.join(f'<section class="lg-sec" id="h{i + 1}"><h2>{E(t(h, ha))}</h2>' + ''.join(f'<p>{E(t(a, b))}</p>' for a, b in ps) + '</section>' for i, (h, ha, ps) in enumerate(HELP))
+    toc = ''.join(f'<li><a href="#h{i + 1}">{E(t(h, ha))}</a></li>' for i, (h, ha, ps) in enumerate(HELP))
+    body = head(p, t('Help — EffectDraft', 'المساعدة — EffectDraft'), t('EffectDraft help: install, account and billing, the files FilmDraft Pro opens and exports, and what to do when something goes wrong.', 'مساعدة EffectDraft: التثبيت، والحساب والفواتير، والملفات التي يفتحها FilmDraft Pro ويصدّرها، وما تفعله عند حدوث خطأ.'), 'The EffectDraft help centre, in English and Arabic.') + nav(p, '') + f'''<main id="main">
+{phero(p, t("Help", "المساعدة"), t("How can we help?", "كيف نساعدك؟"), t("Answers about installing, your account, and the files the apps open and export. Still stuck? Write to support@effectdraft.com.", "إجابات عن التثبيت وحسابك والملفات التي تفتحها التطبيقات وتصدّرها. لم تجد ما تبحث عنه؟ اكتب إلى support@effectdraft.com."))}
+<section class="sec lg"><div class="wrap lg-grid"><nav class="lg-toc" aria-label="{t("On this page", "في هذه الصفحة")}"><ol>{toc}</ol></nav><div class="lg-body">{secs}</div></div></section>
+</main>
+''' + foot(p, [])
+    write(p, body)
+
+def learn(L):
+    p = Page(L, 'learn/'); t = p.t
+    body = head(p, t('Learn — EffectDraft', 'تعلّم — EffectDraft'), t('Lessons for FilmDraft Pro: your first edit, cuts, transitions, effects, colour, sound, multicam, Premiere projects and export.', 'دروس FilmDraft Pro: أول مونتاج، والقص، والانتقالات، والمؤثرات، والألوان، والصوت، والتصوير المتعدد، ومشاريع Premiere، والتصدير.'), 'The EffectDraft learning page: lessons for FilmDraft Pro.') + nav(p, '') + f'''<main id="main">
+{phero(p, t("Learn", "تعلّم"), t("Lessons that start where you are.", "دروس تبدأ من حيث أنت."), t("Step-by-step lessons for FilmDraft Pro, published with the launch. Lessons for every other app arrive as each one ships.", "دروس خطوة بخطوة لـ FilmDraft Pro، تُنشر مع الإطلاق. ودروس كل تطبيق آخر تصل فور صدوره."))}
+<section class="sec"><div class="wrap"><p class="kicker reveal">FilmDraft Pro</p><h2 class="reveal" style="margin-top:10px">{t("From first cut to final export", "من أول قصّة حتى التصدير النهائي")}</h2>{res_cards(p, LEARN)}</div></section>
+</main>
+''' + foot(p, [])
+    write(p, body)
+
+def news(L):
+    p = Page(L, 'news/'); t = p.t
+    items = ''.join(f'<div class="reveal"><b>{E(t(h, ha))}</b><span class="lg-date" style="margin-top:0">{E(t(d, da))}</span><span>{E(t(b, ba))}</span></div>' for d, da, h, ha, b, ba in NEWS)
+    body = head(p, t("What's new — EffectDraft", 'الجديد — EffectDraft'), t('What changed in the EffectDraft engine and FilmDraft Pro, newest first.', 'ما تغيّر في محرك EffectDraft وFilmDraft Pro، الأحدث أولًا.'), "The EffectDraft what's new page.") + nav(p, '') + f'''<main id="main">
+{phero(p, t("What's new", "الجديد"), t("What changed, newest first.", "ما تغيّر، الأحدث أولًا."), t("Notes from the engine and FilmDraft Pro as they are built. Release notes for each version start with the launch.", "ملاحظات من المحرك وFilmDraft Pro أثناء بنائهما. وملاحظات كل إصدار تبدأ مع الإطلاق."))}
+<section class="sec"><div class="wrap"><div class="cards3" style="margin-top:0">{items}</div></div></section>
+</main>
+''' + foot(p, [])
+    write(p, body)
+
+def developers(L):
+    p = Page(L, 'developers/'); t = p.t
+    body = head(p, t('Developers — EffectDraft', 'المطوّرون — EffectDraft'), t('Build on the EffectDraft engine: the Draft Core C interface, effect plugins and HTML panels.', 'ابنِ على محرك EffectDraft: واجهة Draft Core بلغة C، وإضافات المؤثرات، ولوحات HTML.'), 'The EffectDraft developers page.') + nav(p, '') + f'''<main id="main">
+{phero(p, t("Developers", "المطوّرون"), t("Build on the engine every app uses.", "ابنِ على المحرك الذي يستخدمه كل تطبيق."), t("The SDK, plugin interface and panel bridge open to developers after launch. Join the waitlist to hear first.", "الـ SDK وواجهة الإضافات وجسر اللوحات تُفتح للمطوّرين بعد الإطلاق. انضم لقائمة الانتظار لتعرف أولًا."))}
+<section class="sec"><div class="wrap"><p class="kicker reveal">Draft Core</p><h2 class="reveal" style="margin-top:10px">{t("What you can build", "ما الذي يمكنك بناؤه")}</h2>{res_cards(p, DEV)}</div></section>
+<section class="sec plans" style="padding-top:0"><div class="wrap">{waitlist(p)}</div></section>
+</main>
+''' + foot(p, [])
+    write(p, body)
+
 if __name__ == '__main__':
     if os.path.isdir(OUT): shutil.rmtree(OUT)
     os.makedirs(OUT)
@@ -749,7 +839,7 @@ if __name__ == '__main__':
         home(L); apps_index(L); suite(L); draft_ai(L); plans(L); engine(L); overview(L); fonts(L)
         for k in APP: app_page(L, k)
         for k in ('signin', 'signup', 'forgot', 'verify', 'reset'): auth_page(L, k)
-        legal(L, 'privacy'); legal(L, 'terms'); legal(L, 'refund'); account_page(L); downloads_page(L); checkout_page(L)
+        legal(L, 'privacy'); legal(L, 'terms'); legal(L, 'refund'); help_center(L); learn(L); news(L); developers(L); account_page(L); downloads_page(L); checkout_page(L)
     notfound()
     # robots.txt and sitemap.xml: every public page in both languages; the account pages stay out of search
     pages = sorted({os.path.relpath(r, OUT).replace(os.sep, '/') for r, _, f in os.walk(OUT) if 'index.html' in f})
