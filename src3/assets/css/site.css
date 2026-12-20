@@ -824,3 +824,49 @@ html[data-theme="light"] .hero .btn{color:#0b0b0d}
 html[data-theme="light"] .hero .btn.ghost{color:#f4f4f5;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
 html[data-theme="light"] .hero .btn.ghost:hover{background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.6)}
 html[data-theme="light"] .hero-pin{background:#09090b}
+
+/* ---- clickable affordance (owner order 2026-12-20) ----
+   Anything pressable must read as pressable under the pointer: the hand
+   cursor, a lit surface with a visible edge on hover, a small arrow on
+   link cards, and a brief press-in on :active. Identity, colours, type
+   and every standard motion above are untouched; this only adds the
+   hover/press layer, in both themes (surfaces come from the theme vars). */
+a[href],button:not(:disabled),[role="button"],summary,label[for],select:not(:disabled),input[type="checkbox"]:not(:disabled),input[type="radio"]:not(:disabled){cursor:pointer}
+button:disabled,[aria-disabled="true"]{cursor:not-allowed}
+/* press-in: `scale` is separate from `transform`, so existing hover lifts
+   and roll/flip motions keep working exactly as before */
+:where(a[href],button:not(:disabled),[role="button"],summary){transition:scale .12s var(--ease)}
+/* keep each element's own standard motion, just add the press scale to it */
+.btn{transition:transform .2s,scale .12s var(--ease)}
+.nav .btn{transition:transform .35s var(--ease),box-shadow .35s,scale .12s var(--ease)}
+.app{transition:transform .35s cubic-bezier(.2,.7,.2,1),box-shadow .35s,background .3s,scale .12s var(--ease)}
+.chip-app{transition:background .3s,transform .3s var(--ease),box-shadow .3s,scale .12s var(--ease)}
+.box{transition:box-shadow .3s,transform .35s var(--ease),opacity .3s,background .3s,scale .12s var(--ease)}
+.nav ul a{transition:color .3s,scale .12s var(--ease)}
+.foot a{transition:color .2s,transform .3s var(--ease),scale .12s var(--ease)}
+.theme-btn{transition:color .3s,box-shadow .3s,background .3s,scale .12s var(--ease)}
+.nav .lang{transition:color .3s,box-shadow .3s,background .3s,scale .12s var(--ease)}
+.gbtn{transition:transform .2s,box-shadow .3s,scale .12s var(--ease)}
+a[href]:active,button:not(:disabled):active,[role="button"]:active,summary:active{scale:.985}
+@media (hover:hover) and (pointer:fine){
+  /* plain text links brighten so the pointer target is obvious */
+  main a[href]:not(.btn):not(.logo):not(.app):not(.chip-app):hover{color:var(--ink)}
+  /* link cards (Exchange categories, help/learn/blog/developer lists):
+     the whole card is the link, not just its title */
+  .cards3>div:has(>b>a),.cards4>div:has(>b>a){position:relative;margin-inline:-14px;padding-inline:14px;padding-bottom:14px;border-radius:0 0 14px 14px;transition:background .25s,box-shadow .25s,transform .3s var(--ease),scale .12s var(--ease)}
+  .cards3>div:has(>b>a)>b>a::before,.cards4>div:has(>b>a)>b>a::before{content:"";position:absolute;inset:0;z-index:1}
+  .cards3>div:has(>b>a)>b>a::after,.cards4>div:has(>b>a)>b>a::after{content:"\2197";display:inline-block;margin-inline-start:8px;font-size:14px;color:var(--sub);opacity:0;transform:translate(-3px,3px);transition:opacity .25s,transform .3s var(--ease)}
+  [dir=rtl] .cards3>div:has(>b>a)>b>a::after,[dir=rtl] .cards4>div:has(>b>a)>b>a::after{content:"\2196";transform:translate(3px,3px)}
+  .cards3>div:has(>b>a):hover,.cards4>div:has(>b>a):hover{background:var(--card);box-shadow:inset 0 0 0 1px var(--line2);border-top-color:transparent;transform:translateY(-2px)}
+  .cards3>div:has(>b>a):hover>b>a::after,.cards4>div:has(>b>a):hover>b>a::after{opacity:1;transform:none}
+  .cards3>div:has(>b>a):active,.cards4>div:has(>b>a):active{scale:.99}
+  /* card-shaped links/buttons light their surface and edge */
+  a.app:hover,a.chip-app:hover,.box:hover{background:var(--card2)}
+  .filters button:hover,.sort-btn:hover,.gnav button:hover{color:var(--ink);background:var(--card);box-shadow:inset 0 0 0 1px var(--line2)}
+  .me-menu a:hover,.me-menu button:hover{background:var(--card2)}
+}
+@media (prefers-reduced-motion:reduce){
+  :where(a[href],button:not(:disabled),[role="button"],summary),.btn,.app,.chip-app,.box{transition:none}
+  a[href]:active,button:not(:disabled):active,[role="button"]:active,summary:active{scale:none}
+  .cards3>div:has(>b>a):hover,.cards4>div:has(>b>a):hover{transform:none}
+}
