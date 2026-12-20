@@ -33,7 +33,15 @@
     document.querySelectorAll('[data-theme-toggle]').forEach(function (b) {
       b.addEventListener('click', function () {
         var next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
-        save(next); apply(next);
+        var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var swap = function () { save(next); apply(next); };
+        if (!reduced && document.startViewTransition) {
+          document.startViewTransition(swap);
+        } else if (!reduced) {
+          document.documentElement.classList.add('theme-anim');
+          swap();
+          setTimeout(function () { document.documentElement.classList.remove('theme-anim'); }, 500);
+        } else swap();
       });
     });
   });

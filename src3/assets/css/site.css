@@ -879,3 +879,21 @@ a[href]:active,button:not(:disabled):active,[role="button"]:active,summary:activ
    base row also reads stronger. */
 html[data-theme="light"] img[src*="effectdraft-logo-white"]{filter:invert(1)}
 html[data-theme="light"] .foot .base{color:var(--sub)}
+
+/* ---- theme toggle motion + centred moon (owner order 2026-12-20) ----
+   The crescent's mass sits left/down of its box, so it is shifted 1px
+   right and 1px up to sit optically dead centre. Sun and moon are
+   stacked and crossfade with a small turn inside the button, and the
+   whole page crossfades between themes (View Transitions where the
+   browser supports it, a short colour transition elsewhere; theme.js
+   adds .theme-anim only for the switch). Identity/colours unchanged. */
+.theme-btn .th-sun,.theme-btn .th-moon{grid-area:1/1;display:block;transition:opacity .4s var(--ease),transform .5s var(--ease)}
+.theme-btn .th-moon{opacity:0;transform:rotate(-70deg) scale(.6) translate(1px,-1px);pointer-events:none}
+html[data-theme="light"] .theme-btn .th-sun{opacity:0;transform:rotate(70deg) scale(.6);pointer-events:none}
+html[data-theme="light"] .theme-btn .th-moon{opacity:1;transform:rotate(0deg) scale(1) translate(1px,-1px)}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.45s;animation-timing-function:cubic-bezier(.2,.75,.15,1)}
+html.theme-anim body,html.theme-anim body *,html.theme-anim body *::before,html.theme-anim body *::after{transition:background-color .45s ease,color .45s ease,border-color .45s ease,box-shadow .45s ease,fill .45s ease,stroke .45s ease,filter .45s ease!important}
+@media (prefers-reduced-motion:reduce){
+  .theme-btn .th-sun,.theme-btn .th-moon{transition:none}
+  ::view-transition-old(root),::view-transition-new(root){animation:none}
+}
