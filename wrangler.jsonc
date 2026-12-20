@@ -71,6 +71,10 @@
       "custom_domain": true
     },
     {
+      "pattern": "exchange.effectdraft.com",
+      "custom_domain": true
+    },
+    {
       "pattern": "checkout.effectdraft.com",
       "custom_domain": true
     }
