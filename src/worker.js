@@ -881,6 +881,22 @@ async function verifyPaddle(env, raw, sig){
 
 export default {
   async scheduled(event, env, ctx) {
+    if (event.cron === '*/5 * * * *') {
+      const checks = [
+        ['site', 'https://effectdraft.com/'],
+        ['account', 'https://account.effectdraft.com/'],
+        ['downloads', 'https://get.effectdraft.com/'],
+      ];
+      for (const [service, target] of checks) {
+        const t0 = Date.now(); let ok = 0;
+        try { const r = await fetch(target, { method: 'GET', redirect: 'manual' }); ok = r.status < 500 ? 1 : 0; } catch {}
+        await env.DB.prepare('INSERT INTO status_checks(service,ok,ms,checked_at) VALUES(?,?,?,?)')
+          .bind(service, ok, Date.now() - t0, nowISO()).run().catch(() => {});
+      }
+      await env.DB.prepare('INSERT INTO status_checks(service,ok,ms,checked_at) VALUES(?,?,?,?)')
+        .bind('email', env.RESEND_API_KEY ? 1 : 0, 0, nowISO()).run().catch(() => {});
+      return;
+    }
     const rows = await env.DB.prepare("SELECT * FROM users WHERE plan_status='trialing' AND trial_ends_at>? AND banned_at IS NULL").bind(nowISO()).all().catch(() => ({ results: [] }));
     for (const u of rows.results || []) {
       const daysLeft = Math.ceil((Date.parse(u.trial_ends_at) - Date.now()) / 864e5);
@@ -927,6 +943,31 @@ export default {
     }
     if (path === '/account/downloads' || path === '/downloads') return Response.redirect('https://get.effectdraft.com/', 302);
     if (path === '/ar/account/downloads' || path === '/ar/downloads') return Response.redirect('https://get.effectdraft.com/ar/', 302);
+    // Subdomains (SUBDOMAINS.md): pages live under dist/<name>/ and are
+    // served as the subdomain root; the old main-domain path 301s there.
+    const SUBS = { 'help.effectdraft.com':'help', 'blog.effectdraft.com':'blog', 'developer.effectdraft.com':'developer', 'status.effectdraft.com':'status', 'community.effectdraft.com':'community' };
+    const subName = SUBS[url.host];
+    if (subName) {
+      if (!path.startsWith('/api/') && !path.startsWith('/assets/')) {
+        const u = new URL(req.url);
+        u.pathname = path === '/' ? `/${subName}/` : path === '/ar' ? `/ar/${subName}/`
+          : path.startsWith('/ar/') ? `/ar/${subName}${path.slice(3)}/`.replace(/\/+$/, '/')
+          : `/${subName}${path}/`.replace(/\/+$/, '/');
+        if (/\.(xml|txt|json)$/.test(path)) u.pathname = `/${subName}${path}`;
+        return env.ASSETS.fetch(new Request(u, req));
+      }
+    } else if (url.host === 'effectdraft.com' || url.host === 'www.effectdraft.com') {
+      const m = path.match(/^\/(ar\/)?(help|blog|developer|status|community)(\/.*)?$/);
+      const moved = { help:'help', blog:'blog', developer:'developer', status:'status', community:'community' };
+      if (m && moved[m[2]]) {
+        const rest = (m[3] || '').replace(/^\/(help|blog|developer|status|community)/, '');
+        return Response.redirect(`https://${moved[m[2]]}.effectdraft.com/${m[1] || ''}${rest.replace(/^\//, '')}` + url.search, 301);
+      }
+      if (path === '/developers' || path === '/ar/developers')
+        return Response.redirect(`https://developer.effectdraft.com/${path.startsWith('/ar') ? 'ar/' : ''}`, 301);
+      if (path === '/news' || path === '/ar/news')
+        return Response.redirect(`https://blog.effectdraft.com/${path.startsWith('/ar') ? 'ar/' : ''}`, 301);
+    }
     if (url.host === 'fonts.effectdraft.com' && (path === '/' || path === '/ar')) {
       const u = new URL(req.url); u.pathname = path === '/ar' ? '/ar/fonts/' : '/fonts/';
       return env.ASSETS.fetch(new Request(u, req));
@@ -993,6 +1034,27 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
 
     try {
 
+      if (path === '/api/help/feedback' && req.method === 'POST') {
+        if (!await verifyTurnstile(env, body.turnstileToken, ip)) return json({ error: 'captcha' }, 403);
+        if (!await rateLimit(env, `help-feedback:${ip}`, 20, 3600)) return json({ error: 'locked' }, 429);
+        const article = String(body.article || '').slice(0, 120);
+        if (!/^[a-z0-9-]+\/[a-z0-9-]+$/.test(article)) return json({ error: 'invalid' }, 400);
+        await env.DB.prepare('INSERT INTO help_feedback(article,lang,helpful,created_at) VALUES(?,?,?,?)')
+          .bind(article, lang, body.helpful ? 1 : 0, nowISO()).run();
+        return json({ ok: true });
+      }
+      if (path === '/api/status' && req.method === 'GET') {
+        const rows = await env.DB.prepare('SELECT service, ok, ms, checked_at FROM status_checks WHERE id IN (SELECT MAX(id) FROM status_checks GROUP BY service)').all().catch(() => ({ results: [] }));
+        const latest = Object.fromEntries((rows.results || []).map(r => [r.service, r]));
+        const services = ['site','account','downloads','email'].map(service => ({
+          service, state: latest[service] ? (latest[service].ok ? 'up' : 'down') : 'unknown',
+          ms: latest[service]?.ms ?? null, checked_at: latest[service]?.checked_at ?? null }));
+        services.push({ service:'payments', state: paddleReady(env) ? 'up' : 'not_enabled', ms:null, checked_at:null });
+        const since = new Date(Date.now() - 90 * 864e5).toISOString();
+        const agg = await env.DB.prepare('SELECT COUNT(*) AS n, SUM(ok) AS ok FROM status_checks WHERE checked_at > ?').bind(since).first().catch(() => null);
+        const uptime90 = agg && agg.n ? Math.round((agg.ok / agg.n) * 10000) / 100 : null;
+        return json({ services, uptime90 });
+      }
       if (path === '/api/billing/status' && req.method === 'GET') {
         const u=await currentUser(req,env);
         return json({provider:'paddle',configured:paddleReady(env),environment:paddleEnv(env),

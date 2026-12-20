@@ -5,6 +5,10 @@ import re
 import json, os, shutil, html, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from content import APP, CAT, W
+from help_content import HELP_ARTICLES
+from blog_content import BLOG_POSTS
+from learn_content import LESSONS
+SUBS = {'help':'help.effectdraft.com','blog':'blog.effectdraft.com','developer':'developer.effectdraft.com','status':'status.effectdraft.com','community':'community.effectdraft.com','fonts':'fonts.effectdraft.com','checkout':'checkout.effectdraft.com'}
 
 SRC = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(SRC, '..', 'out')
 APPS = json.loads(open(os.path.join(SRC, 'assets/js/apps.js')).read().split('= ', 1)[1].rstrip().rstrip(';'))
@@ -27,7 +31,12 @@ class Page:
         s.up = '../' * (s.root + path).count('/')
     def t(s, en, ar): return ar if s.L == 'ar' else en
     def w(s, k): return W[k][1 if s.L == 'ar' else 0]
-    def href(s, path, hash=''): return f'{s.up}{s.root}{path}index.html' + (f'#{hash}' if hash else '')
+    def href(s, path, hash=''):
+        cur = s.path.split('/')[0]
+        if cur in SUBS and path.split('/')[0] != cur:
+            return f'https://effectdraft.com/{s.root}{path}' + (f'#{hash}' if hash else '')
+        return f'{s.up}{s.root}{path}index.html' + (f'#{hash}' if hash else '')
+    def sub(s, name, path=''): return f'https://{SUBS[name]}/{s.root}{path}'
     def account(s, path=''): return 'https://account.effectdraft.com/' + s.root + path
     def fonts(s, hash=''): return 'https://fonts.effectdraft.com/' + s.root + (f'#{hash}' if hash else '')
     def asset(s, p): return f'{s.up}assets/{p}'
@@ -36,9 +45,16 @@ class Page:
 
 # ---------------- shell: the original head, nav and footer ----------------
 def head(p, title, desc, search, css=(), router=False):
-    canon = f'https://fonts.effectdraft.com/{p.root}' if p.path == 'fonts/' else f'https://checkout.effectdraft.com/{p.root}' if p.path == 'checkout/' else f'https://effectdraft.com/{p.root}{p.path}'
-    en_url = 'https://fonts.effectdraft.com/' if p.path == 'fonts/' else 'https://checkout.effectdraft.com/' if p.path == 'checkout/' else f'https://effectdraft.com/{p.path}'
-    ar_url = 'https://fonts.effectdraft.com/ar/' if p.path == 'fonts/' else 'https://checkout.effectdraft.com/ar/' if p.path == 'checkout/' else f'https://effectdraft.com/ar/{p.path}'
+    seg = p.path.split('/')[0]
+    if seg in SUBS:
+        rest = p.path[len(seg) + 1:]
+        canon = f'https://{SUBS[seg]}/{p.root}{rest}'
+        en_url = f'https://{SUBS[seg]}/{rest}'
+        ar_url = f'https://{SUBS[seg]}/ar/{rest}'
+    else:
+        canon = f'https://effectdraft.com/{p.root}{p.path}'
+        en_url = f'https://effectdraft.com/{p.path}'
+        ar_url = f'https://effectdraft.com/ar/{p.path}'
     og_img = 'https://effectdraft.com/assets/brand/og-image.png'
     graph = [
         {"@type": "Organization", "@id": "https://effectdraft.com/#organization", "name": "EffectDraft", "url": "https://effectdraft.com/", "logo": "https://effectdraft.com/assets/brand/email-logo.png", "email": "support@effectdraft.com", "slogan": "Every effect starts as a draft."},
@@ -149,8 +165,8 @@ def foot(p, scripts):
 {col(p.w("apps"), [("FilmDraft Pro", p.href("apps/filmdraft-pro/")), ("MotionDraft Pro", p.href("apps/motiondraft-pro/")), ("FotoDraft", p.href("apps/fotodraft/")), (p.w("all_apps"), p.href("apps/"))])}
 {col("Suite", [("EffectDraft Suite", p.href("suite/")), (p.w("download"), p.href("suite/", "download")), ("Draft AI", p.href("draft-ai/")), (p.w("plans"), p.href("plans/"))])}
 {col(p.w("fonts"), [(p.w("browse_fonts"), p.fonts("browse")), (p.w("packs"), p.fonts("packs")), (p.w("web_projects"), p.fonts("web"))])}
-{col(p.w("resources"), [(p.t("Help", "المساعدة"), p.href("help/")), (p.t("Learn", "تعلّم"), p.href("learn/")), (p.t("What's new", "الجديد"), p.href("news/")), (p.t("Developers", "المطوّرون"), p.href("developers/"))])}
-{col(p.w("company"), [(p.w("engine"), p.href("engine/")), (p.w("overview"), p.href("overview/")), (p.t("العربية", "English"), p.other())])}
+{col(p.t("Resources", "الموارد"), [(p.t("Help", "المساعدة"), p.sub("help")), (p.t("Learn", "تعلّم"), p.href("learn/")), (p.t("Blog", "المدونة"), p.sub("blog")), (p.t("Developers", "المطوّرون"), p.sub("developer")), (p.t("Status", "الحالة"), p.sub("status")), (p.t("Community", "المجتمع"), p.sub("community"))])}
+{col(p.w("company"), [(p.w("engine"), p.href("engine/")), (p.w("overview"), p.href("overview/")), (p.t("About", "عن EffectDraft"), p.href("about/")), (p.t("Contact", "تواصل"), p.href("contact/")), (p.t("Security", "الأمان"), p.href("security/")), (p.t("العربية", "English"), p.other())])}
 </div>
 <div class="base"><span>{p.w("rights")}</span><span class="base-links"><a href="{p.href("privacy/")}">{p.t("Privacy", "الخصوصية")}</a><a href="{p.href("terms/")}">{p.t("Terms", "الشروط")}</a><a href="{p.href("refund/")}">{p.t("Refund Policy", "سياسة الاسترداد")}</a><a href="mailto:support@effectdraft.com" dir="ltr">support@effectdraft.com</a></span></div>
 </div>
@@ -186,8 +202,8 @@ def filters(p):
 
 def plan_data(p):
     t = p.t
-    return [(t('Standard', 'Standard'), t('$3 / month', '3$ / شهريًا'), [t('All 19 apps as each one ships, and EffectDraft Suite', 'التطبيقات الـ 19 فور صدور كل منها، وEffectDraft Suite'), t('100 GB of cloud storage, rolling out from launch', '100 جيجابايت تخزين سحابي، يتوفر تباعًا بدءًا من الإطلاق'), t('The full Draft Fonts library', 'مكتبة Draft Fonts كاملة'), t('Downloads and activation while subscribed', 'التنزيلات والتفعيل أثناء الاشتراك')], False),
-            (t('Pro', 'Pro'), t('$7 / month', '7$ / شهريًا'), [t('Everything in Standard', 'كل ما في Standard'), t('Monthly Draft AI credits, from Draft AI\'s launch', 'رصيد شهري من Draft AI، بدءًا من إطلاقه'), t('Priority support', 'دعم ذو أولوية'), t('Downloads and activation while subscribed', 'التنزيلات والتفعيل أثناء الاشتراك')], True)]
+    return [(t('Standard', 'Standard'), t('$3 / month', '3$ / شهريًا'), [t('All 19 apps and EffectDraft Suite', 'التطبيقات الـ 19 وEffectDraft Suite'), t('100 GB of cloud storage', '100 جيجابايت تخزين سحابي'), t('The full Draft Fonts library', 'مكتبة Draft Fonts كاملة'), t('Downloads and activation while subscribed', 'التنزيلات والتفعيل أثناء الاشتراك')], False),
+            (t('Pro', 'Pro'), t('$7 / month', '7$ / شهريًا'), [t('Everything in Standard', 'كل ما في Standard'), t('Monthly Draft AI credits', 'رصيد شهري من Draft AI'), t('Priority support', 'دعم ذو أولوية'), t('Downloads and activation while subscribed', 'التنزيلات والتفعيل أثناء الاشتراك')], True)]
 def plan_cards(p):
     chk = I('check', 16); keys=['standard','pro']; cards=[]
     for i,(a,b,xs,m) in enumerate(plan_data(p)):
@@ -233,8 +249,8 @@ def home(L):
     spec = [['Every effect starts as a draft.', 'Geist', 'Vercel', t('Sans serif', 'بلا تذييل'), 'ltr'], ['كل أثرٍ يبدأ بمسودة', 'Reem Kufi', 'Khaled Hosny', t('Kufi display', 'كوفي للعناوين'), 'rtl'], ['Every effect starts as a draft.', 'Fraunces', 'Undercase Type', t('Serif', 'بتذييل'), 'ltr'], ['كل أثرٍ يبدأ بمسودة', 'Amiri', 'Khaled Hosny', t('Naskh', 'نسخ'), 'rtl'],
             ['EVERY EFFECT STARTS AS A DRAFT', 'Bebas Neue', 'Dharma Type', t('Display', 'للعناوين'), 'ltr'], ['كل أثرٍ يبدأ بمسودة', 'Lalezar', 'Borna Izadpanah', t('Display', 'للعناوين'), 'rtl'], ['Every effect starts as a draft.', 'Instrument Serif', 'Instrument', t('Serif', 'بتذييل'), 'ltr'], ['كل أثرٍ يبدأ بمسودة', 'Cairo', 'Mohamed Gaber', t('Sans serif', 'بلا تذييل'), 'rtl']]
     if L == 'ar': spec = spec[1:] + spec[:1]
-    feats = [(t('Apps', 'التطبيقات'), t('Install, update and roll back every app, or let them update on their own.', 'ثبّت كل تطبيق وحدّثه وارجع لإصدار سابق، أو اتركها تتحدّث وحدها.')), (t('Files', 'الملفات'), t('100 GB of cloud storage, libraries, review links and version history. Rolling out from launch.', '100 جيجابايت تخزين سحابي، ومكتبات، وروابط مراجعة، وسجل للإصدارات. يتوفر تباعًا بدءًا من الإطلاق.')),
-             (t('Fonts', 'الخطوط'), t('Add a family or a whole pack and it shows up in every app at once.', 'أضف عائلة أو باقة كاملة فتظهر في كل التطبيقات فورًا.')), (t('Marketplace', 'المتجر'), t('Stock photos, video, music and plugins, licensed in a click. Rolling out from launch.', 'صور وفيديو وموسيقى وإضافات مرخصة بنقرة. يتوفر تباعًا بدءًا من الإطلاق.'))]
+    feats = [(t('Apps', 'التطبيقات'), t('Install, update and roll back every app, or let them update on their own.', 'ثبّت كل تطبيق وحدّثه وارجع لإصدار سابق، أو اتركها تتحدّث وحدها.')), (t('Files', 'الملفات'), t('100 GB of cloud storage, libraries, review links and version history.', '100 جيجابايت تخزين سحابي، ومكتبات، وروابط مراجعة، وسجل للإصدارات.')),
+             (t('Fonts', 'الخطوط'), t('Add a family or a whole pack and it shows up in every app at once.', 'أضف عائلة أو باقة كاملة فتظهر في كل التطبيقات فورًا.')), (t('Marketplace', 'المتجر'), t('Stock photos, video, music and plugins, licensed in a click.', 'صور وفيديو وموسيقى وإضافات مرخصة بنقرة.'))]
     body = head(p, t('EffectDraft — Every effect starts as a draft', 'EffectDraft — كل أثرٍ يبدأ بمسودة'), t('EffectDraft makes FilmDraft Pro, MotionDraft Pro, FotoDraft and sixteen more creative apps, on one engine of its own.', 'EffectDraft تصنع FilmDraft Pro وMotionDraft Pro وFotoDraft وستة عشر تطبيقًا إبداعيًا آخر، على محرك واحد من صنعها.'),
                 'The website of EffectDraft, a creative technology studio that makes nineteen creative apps bundled in EffectDraft Suite. A dark, cinematic page whose hero is the EffectDraft logo opening onto a wall of app icons, with real app screenshots, Draft AI, Draft Fonts, an app directory and plans, in English and Arabic.') + nav(p, '') + f'''<main id="main">
 <section class="hero" id="top" aria-label="EffectDraft">
@@ -246,7 +262,7 @@ def home(L):
 <p>{t("EffectDraft makes FilmDraft Pro, MotionDraft Pro, FotoDraft and sixteen more creative apps, all on one engine of our own.", "EffectDraft تصنع FilmDraft Pro وMotionDraft Pro وFotoDraft وستة عشر تطبيقًا إبداعيًا آخر، كلها على محرك واحد صنعناه بأنفسنا.")}</p>
 <div class="row"><a class="btn" href="{p.href("apps/")}">{t("Explore the apps", "اكتشف التطبيقات")}</a><a class="btn ghost" href="{p.fonts()}">{t("Browse Draft Fonts", "تصفح Draft Fonts")}</a></div>
 </div>
-<div class="hero-end"><div class="wrap"><h2>{t("Nineteen apps. One engine. Rolling out from launch.", "تسعة عشر تطبيقًا. محرك واحد. تتوفر تباعًا بدءًا من الإطلاق.")}</h2><p>{t("Video, motion, photo, design, documents and 3D, all made by EffectDraft. FilmDraft Pro comes first.", "فيديو وموشن وصور وتصميم ومستندات وثلاثي الأبعاد، كلها من صنع EffectDraft. وأولها FilmDraft Pro.")}</p></div></div>
+<div class="hero-end"><div class="wrap"><h2>{t("Nineteen apps. One engine.", "تسعة عشر تطبيقًا. محرك واحد.")}</h2><p>{t("Video, motion, photo, design, documents and 3D, all made by EffectDraft.", "فيديو وموشن وصور وتصميم ومستندات وثلاثي الأبعاد، كلها من صنع EffectDraft.")}</p></div></div>
 </div>
 </section>
 
@@ -268,14 +284,14 @@ def home(L):
 <div class="wrap">
 <div class="head">
 <div><p class="kicker reveal">EffectDraft Suite</p><h2 class="reveal" style="margin-top:10px">{t("One place for every app, file and font.", "مكان واحد لكل تطبيق وملف وخط.")}</h2>
-<p class="lead reveal">{t("Install and update all nineteen apps, open your cloud files on any computer, add fonts in one click and ask Draft AI to set things up for you. It all rolls out from launch, starting with FilmDraft Pro.", "ثبّت التطبيقات التسعة عشر وحدّثها، وافتح ملفاتك السحابية على أي جهاز، وأضف الخطوط بنقرة، واطلب من Draft AI أن يجهّز كل شيء لك. وكل ذلك يتوفر تباعًا بدءًا من الإطلاق، وأوله FilmDraft Pro.")}</p></div>
+<p class="lead reveal">{t("Install and update all nineteen apps, open your cloud files on any computer, add fonts in one click and ask Draft AI to set things up for you.", "ثبّت التطبيقات التسعة عشر وحدّثها، وافتح ملفاتك السحابية على أي جهاز، وأضف الخطوط بنقرة، واطلب من Draft AI أن يجهّز كل شيء لك.")}</p></div>
 {SUITE_MARK("mark reveal", 'data-speed=".14"')}
 </div>
 <div class="stage" id="stage"><div class="win"><img src="{p.asset("shots/suite.jpg")}" alt="{t("EffectDraft Suite home screen, with installed apps, shortcuts and recent files", "الشاشة الرئيسية في EffectDraft Suite مع التطبيقات المثبتة والاختصارات والملفات الأخيرة")}" loading="lazy" width="1440" height="900"></div></div>
 <div class="feat">{"".join(f'<div class="reveal"><b>{E(a)}</b><span>{E(b)}</span></div>' for a, b in feats)}</div>
 <div class="splash">
 <img class="reveal" src="{p.asset("shots/suite-splash.jpg")}" alt="{t("The EffectDraft Suite opening screen: the sky blue E lit by a band of light", "شاشة بداية EffectDraft Suite: حرف E الأزرق السماوي يمر عليه شريط من الضوء")}" loading="lazy" width="720" height="440">
-<div class="reveal"><h3 style="font-size:clamp(26px,3vw,38px)">{t("Made for Windows, with macOS to follow.", "مصمم لـ Windows، وmacOS لاحقًا.")}</h3><p class="lead">{t("The Suite runs quietly in the menu bar or the taskbar, keeps your apps and fonts in sync, and tells you when an update is ready.", "يعمل Suite بهدوء من شريط القوائم أو شريط المهام، ويزامن تطبيقاتك وخطوطك، ويخبرك عندما يجهز تحديث.")}</p>
+<div class="reveal"><h3 style="font-size:clamp(26px,3vw,38px)">{t("Made for macOS and Windows.", "مصمم لـ macOS وWindows.")}</h3><p class="lead">{t("The Suite runs quietly in the menu bar or the taskbar, keeps your apps and fonts in sync, and tells you when an update is ready.", "يعمل Suite بهدوء من شريط القوائم أو شريط المهام، ويزامن تطبيقاتك وخطوطك، ويخبرك عندما يجهز تحديث.")}</p>
 <div class="row" style="margin-top:24px"><a class="btn" href="{p.href("suite/", "download")}">{t("Download the Suite", "نزّل Suite")}</a><a class="btn ghost" href="{p.href("suite/")}">{t("Learn more", "اعرف المزيد")}</a></div></div>
 </div>
 </div>
@@ -320,12 +336,12 @@ def home(L):
 <div class="wrap">
 <p class="kicker reveal">{t("Under the hood", "تحت الغطاء")}</p>
 <h2 class="reveal" style="margin-top:10px;max-width:900px">{t("Built on an engine we wrote ourselves.", "مبنية على محرك كتبناه بأنفسنا.")}</h2>
-<p class="lead reveal">{t("A native C++ engine with its own interface, DraftUI, shared by every app. Timelines, colour, audio and effects run on the GPU, in Arabic and in English.", "محرك أصلي مكتوب بـ C++ بواجهته الخاصة DraftUI، يتشاركه كل تطبيق. الخط الزمني والألوان والصوت والمؤثرات تعمل على كرت الشاشة، بالعربية والإنجليزية.")}</p>
+<p class="lead reveal">{t("A native C++ engine with a Qt interface, shared by every app. Timelines, colour, audio and effects run on the GPU, in Arabic and in English.", "محرك أصلي مكتوب بـ C++ بواجهة Qt، يتشاركه كل تطبيق. الخط الزمني والألوان والصوت والمؤثرات تعمل على كرت الشاشة، بالعربية والإنجليزية.")}</p>
 <div class="facts">
 <div class="reveal"><b data-count="19">19</b><span>{t("apps on one engine", "تطبيقًا على محرك واحد")}</span></div>
 <div class="reveal"><b>1</b><span>{t("engine, written in C++", "محرك مكتوب بـ C++")}</span></div>
 <div class="reveal"><b>2</b><span>{t("languages, with right to left built in", "لغتان، مع دعم كامل للكتابة من اليمين")}</span></div>
-<div class="reveal"><b>2</b><span>{t("systems: Windows at launch, then macOS", "نظامان: Windows مع الإطلاق، ثم macOS")}</span></div>
+<div class="reveal"><b>2</b><span>{t("systems: macOS and Windows", "نظامان: macOS وWindows")}</span></div>
 </div>
 <div class="engine shot reveal" data-fluid="{p.asset("shots/filmdraft-color-raw.jpg")}"><img src="{p.asset("shots/filmdraft-color.jpg")}" alt="{t("FilmDraft Pro colour workspace with scopes and colour wheels", "مساحة الألوان في FilmDraft Pro مع المقاييس وعجلات الألوان")}" loading="lazy" width="1440" height="900"></div>
 <div class="row" style="margin-top:40px"><a class="btn ghost" href="{p.href("engine/")}">{t("How the engine works", "كيف يعمل المحرك")}</a><a class="btn ghost" href="{p.href("overview/")}">{t("How everything fits together", "كيف يترابط كل شيء")}</a></div>
@@ -353,7 +369,7 @@ def phero(p, kicker, title, lead, extra='', bg=False):
 def apps_index(L):
     p = Page(L, 'apps/'); t = p.t
     body = head(p, t('All apps — EffectDraft', 'كل التطبيقات — EffectDraft'), t('All nineteen EffectDraft apps for video, motion, photo, design, documents and 3D.', 'تطبيقات EffectDraft التسعة عشر للفيديو والموشن والصور والتصميم والمستندات والثلاثي الأبعاد.'), 'The EffectDraft app directory: nineteen creative apps with filters by category, each linking to its own page.') + nav(p, 'apps') + f'''<main id="main">
-{phero(p, p.w("apps"), t("Nineteen apps, one engine.", "تسعة عشر تطبيقًا، ومحرك واحد."), t("Pick an app to see what it does, how it looks and what it works with. Every one is included in the All Apps plan, and each becomes available as it ships, starting with FilmDraft Pro.", "اختر تطبيقًا لترى ما يفعله وشكله وما يعمل معه. كلها ضمن خطة كل التطبيقات، وكل تطبيق يتوفر فور صدوره، وأولها FilmDraft Pro."))}
+{phero(p, p.w("apps"), t("Nineteen apps, one engine.", "تسعة عشر تطبيقًا، ومحرك واحد."), t("Pick an app to see what it does, how it looks and what it works with. Every one is included in the All Apps plan.", "اختر تطبيقًا لترى ما يفعله وشكله وما يعمل معه. كلها ضمن خطة كل التطبيقات."))}
 <section class="all" style="padding:0 0 clamp(80px,12vw,160px);background:none"><div class="wrap">{filters(p)}<div class="apps" id="appGrid">{app_cards(p, APPS)}</div></div></section>
 </main>
 ''' + foot(p, [])
@@ -383,19 +399,19 @@ def suite(L):
     p = Page(L, 'suite/'); t = p.t
     p.acc = '#74AAFF'  # Suite's own sky blue
     feats = [(t('Apps', 'التطبيقات'), t('Install, update and roll back all nineteen apps, or let them update on their own.', 'ثبّت التطبيقات التسعة عشر وحدّثها وارجع لإصدار سابق، أو اتركها تتحدّث وحدها.')),
-             (t('Files', 'الملفات'), t('100 GB of cloud storage, libraries, review links and version history. Rolling out from launch.', '100 جيجابايت تخزين سحابي، ومكتبات، وروابط مراجعة، وسجل للإصدارات. يتوفر تباعًا بدءًا من الإطلاق.')),
+             (t('Files', 'الملفات'), t('100 GB of cloud storage, libraries, review links and version history.', '100 جيجابايت تخزين سحابي، ومكتبات، وروابط مراجعة، وسجل للإصدارات.')),
              (t('Fonts', 'الخطوط'), t('Add a family or a whole pack and it shows up in every app at once.', 'أضف عائلة خط أو باقة كاملة فتظهر في كل التطبيقات فورًا.')),
-             (t('Marketplace', 'المتجر'), t('Stock photos, video, music and plugins, licensed in a click. Rolling out from launch.', 'صور وفيديو وموسيقى وإضافات مرخصة بنقرة. يتوفر تباعًا بدءًا من الإطلاق.')),
-             ('Draft AI', t('Ask the assistant to install apps, open a project or find a tutorial. Rolling out from launch.', 'اطلب من المساعد تثبيت التطبيقات أو فتح مشروع أو إيجاد درس. يتوفر تباعًا بدءًا من الإطلاق.')),
-             ('Draft Review', t('Share cuts and designs for comments, then bring notes back into the app. Rolling out from launch.', 'شارك المونتاج والتصميمات للتعليق، ثم أعد الملاحظات إلى التطبيق. يتوفر تباعًا بدءًا من الإطلاق.')),
+             (t('Marketplace', 'المتجر'), t('Stock photos, video, music and plugins, licensed in a click.', 'صور وفيديو وموسيقى وإضافات مرخصة بنقرة.')),
+             ('Draft AI', t('Ask the assistant to install apps, open a project or find a tutorial.', 'اطلب من المساعد تثبيت التطبيقات أو فتح مشروع أو إيجاد درس.')),
+             ('Draft Review', t('Share cuts and designs for comments, then bring notes back into the app.', 'شارك المونتاج والتصميمات للتعليق، ثم أعد الملاحظات إلى التطبيق.')),
              (t('Missing fonts, fixed', 'الخطوط الناقصة'), t('Open a project with fonts you do not have and the Suite adds them for you.', 'افتح مشروعًا بخطوط ليست عندك فيضيفها Suite لك.')),
              (t('Quiet in the background', 'هادئ في الخلفية'), t('Lives in the menu bar or the taskbar and tells you when updates are ready.', 'يعمل من شريط القوائم أو شريط المهام ويخبرك عندما تجهز التحديثات.'))]
     gal = [('suite', t('Home', 'الرئيسية')), ('suite-Apps-All', t('All apps', 'كل التطبيقات')), ('suite-Apps-Detail', t('An app page', 'صفحة تطبيق')), ('suite-Fonts-Browse', t('Browse fonts', 'تصفح الخطوط')), ('suite-Fonts-Packs', t('Font packs', 'باقات الخطوط')), ('suite-Win-Home', t('On Windows', 'على Windows')), ('suite-Prefs-General', t('Preferences', 'الإعدادات'))]
-    req = [(t('System', 'النظام'), t('Windows 10 or 11 at launch; macOS 14 or later to follow', 'Windows 10 أو 11 مع الإطلاق، وmacOS 14 أو أحدث لاحقًا')), (t('Processor', 'المعالج'), t('Apple silicon, or Intel 8th gen and later', 'Apple silicon، أو Intel الجيل الثامن وأحدث')), (t('Memory', 'الذاكرة'), t('8 GB, 16 GB for the pro apps', '8 جيجابايت، و16 للتطبيقات الاحترافية')), (t('Disk', 'المساحة'), t('2 GB for the Suite, plus each app', '2 جيجابايت للـ Suite، بالإضافة لكل تطبيق')), (t('Internet', 'الإنترنت'), t('To sign in, install and sync', 'لتسجيل الدخول والتثبيت والمزامنة'))]
-    body = head(p, t('EffectDraft Suite — Download', 'EffectDraft Suite — التنزيل'), t('Download EffectDraft Suite for Windows (macOS to follow): install every EffectDraft app as it ships, sync files and fonts, and use Draft AI.', 'نزّل EffectDraft Suite لـ Windows (وmacOS لاحقًا): ثبّت كل تطبيق من EffectDraft فور صدوره، وزامن الملفات والخطوط، واستخدم Draft AI.'), 'The EffectDraft Suite page: download buttons for macOS and Windows, its features, screenshots of the app, its opening screen and system requirements.') + nav(p, 'suite') + f'''<main id="main">
+    req = [(t('System', 'النظام'), t('macOS 14 or later, or Windows 11', 'macOS 14 أو أحدث، أو Windows 11')), (t('Processor', 'المعالج'), t('Apple silicon, or Intel 8th gen and later', 'Apple silicon، أو Intel الجيل الثامن وأحدث')), (t('Memory', 'الذاكرة'), t('8 GB, 16 GB for the pro apps', '8 جيجابايت، و16 للتطبيقات الاحترافية')), (t('Disk', 'المساحة'), t('2 GB for the Suite, plus each app', '2 جيجابايت للـ Suite، بالإضافة لكل تطبيق')), (t('Internet', 'الإنترنت'), t('To sign in, install and sync', 'لتسجيل الدخول والتثبيت والمزامنة'))]
+    body = head(p, t('EffectDraft Suite — Download', 'EffectDraft Suite — التنزيل'), t('Download EffectDraft Suite for macOS and Windows: install every EffectDraft app, sync files and fonts, and use Draft AI.', 'نزّل EffectDraft Suite لـ macOS وWindows: ثبّت كل تطبيقات EffectDraft، وزامن الملفات والخطوط، واستخدم Draft AI.'), 'The EffectDraft Suite page: download buttons for macOS and Windows, its features, screenshots of the app, its opening screen and system requirements.') + nav(p, 'suite') + f'''<main id="main">
 <section class="phero suite"><div class="wrap"><div class="head">
 <div><p class="kicker">EffectDraft Suite</p><h1>{t("Every app. One place.", "كل التطبيقات. في مكان واحد.")}</h1><p class="lead">{t("The Suite installs and updates every EffectDraft app, keeps your files and fonts in sync, and puts Draft AI one click away.", "Suite يثبّت كل تطبيقات EffectDraft ويحدّثها، ويزامن ملفاتك وخطوطك، ويضع Draft AI على بُعد نقرة.")}</p>
-<div class="row" id="download" style="margin-top:30px"><a class="btn" data-dl="mac" href="/api/download/mac">{I("apple", 18)}{t("macOS — after launch", "macOS — بعد الإطلاق")}</a><a class="btn ghost" data-dl="win" href="/api/download/win">{I("win", 18)}{t("Download for Windows", "تنزيل لـ Windows")}</a></div>
+<div class="row" id="download" style="margin-top:30px"><a class="btn" data-dl="mac" href="/api/download/mac">{I("apple", 18)}{t("Download for macOS", "تنزيل لـ macOS")}</a><a class="btn ghost" data-dl="win" href="/api/download/win">{I("win", 18)}{t("Download for Windows", "تنزيل لـ Windows")}</a></div>
 <p class="dl-note" id="dlNote" data-soon="{E(t("Downloads open at launch. Join the waitlist to hear first.", "التنزيل يفتح مع الإطلاق. انضم لقائمة الانتظار لتعرف أولًا."))}">{t("Version 7.0 · free with any EffectDraft plan", "الإصدار 7.0 · مجاني مع أي خطة EffectDraft")}</p></div>
 {SUITE_MARK("mark", 'data-speed=".14" style="width:clamp(110px,14vw,180px);height:auto"')}
 </div></div></section>
@@ -403,7 +419,7 @@ def suite(L):
 <section class="sec"><div class="wrap"><p class="kicker reveal">{t("Features", "المميزات")}</p><h2 class="reveal" style="margin-top:10px">{t("What the Suite does", "ما الذي يفعله Suite")}</h2><div class="cards4">{"".join(f'<div><b>{E(a)}</b><span>{E(b)}</span></div>' for a, b in feats)}</div></div></section>
 <section class="sec alt"><div class="wrap"><p class="kicker reveal">{t("Screens", "الشاشات")}</p><h2 class="reveal" style="margin-top:10px;margin-bottom:28px">{t("A look inside", "نظرة من الداخل")}</h2>{gallery(p, gal)}</div></section>
 <section class="sec suite"><div class="wrap"><div class="splash" style="margin-top:0"><img src="{p.asset("shots/suite-splash.jpg")}" alt="{t("The EffectDraft Suite opening screen", "شاشة بداية EffectDraft Suite")}" loading="lazy" width="720" height="440">
-<div><h2 class="reveal" style="font-size:clamp(28px,3.4vw,44px)">{t("Made for Windows, with macOS to follow.", "مصمم لـ Windows، وmacOS لاحقًا.")}</h2><table class="req"><tbody>{"".join(f"<tr><td>{E(a)}</td><td>{E(b)}</td></tr>" for a, b in req)}</tbody></table></div></div></div></section>
+<div><h2 class="reveal" style="font-size:clamp(28px,3.4vw,44px)">{t("Made for macOS and Windows.", "مصمم لـ macOS وWindows.")}</h2><table class="req"><tbody>{"".join(f"<tr><td>{E(a)}</td><td>{E(b)}</td></tr>" for a, b in req)}</tbody></table></div></div></div></section>
 <section class="sec plans" style="padding-top:0"><div class="wrap">{waitlist(p)}</div></section>
 </main>
 ''' + foot(p, ['suite.js'])
@@ -417,7 +433,7 @@ def draft_ai(L):
             ('suite', 'EffectDraft Suite', t('The assistant', 'المساعد'), t('Ask the Suite to install the right apps, open a project or find a tutorial.', 'اطلب من Suite تثبيت التطبيقات المناسبة أو فتح مشروع أو إيجاد درس.'))]
     rows = ''.join(f'<section class="sec{" ai" if i % 2 else ""}"><div class="wrap grid2"><div{" style=order:2" if i % 2 else ""}><p class="kicker reveal">{n}</p><h2 class="reveal" style="margin-top:10px">{E(h)}</h2><p class="lead reveal">{E(dsc)}</p></div><div class="shot"><img src="{p.asset("shots/" + s + ".jpg")}" alt="{E(n)} · {E(h)}" loading="lazy" width="1440" height="900"></div></div></section>' for i, (s, n, h, dsc) in enumerate(uses))
     body = head(p, 'Draft AI — EffectDraft', t('Draft AI is the assistant inside every EffectDraft app: generative fill, scene search, captions and more.', 'Draft AI هو المساعد داخل كل تطبيقات EffectDraft: التعبئة التوليدية والبحث في المشاهد والترجمة وغيرها.'), 'The Draft AI page: what the EffectDraft assistant does in FotoDraft, FilmDraft Pro, MotionDraft Pro and EffectDraft Suite, with real screenshots and monthly credits explained.') + nav(p, '') + f'''<main id="main">
-{phero(p, "Draft AI", t("Describe it. Draft AI does the first draft.", "صِفه، وDraft AI يصنع المسودة الأولى."), t("Draft AI lives inside the apps you already use, so the first draft happens where the real work does. It rolls out from launch.", "Draft AI يعيش داخل التطبيقات التي تستخدمها، فالمسودة الأولى تحدث حيث يحدث العمل الحقيقي. ويتوفر تباعًا بدءًا من الإطلاق."))}
+{phero(p, "Draft AI", t("Describe it. Draft AI does the first draft.", "صِفه، وDraft AI يصنع المسودة الأولى."), t("Draft AI lives inside the apps you already use, so the first draft happens where the real work does.", "Draft AI يعيش داخل التطبيقات التي تستخدمها، فالمسودة الأولى تحدث حيث يحدث العمل الحقيقي."))}
 {rows}
 <section class="sec"><div class="wrap"><p class="kicker reveal">Draft AI</p><h2 class="reveal" style="margin-top:10px">{t("How it works with you", "كيف يعمل معك")}</h2><div class="cards3"><div><b>{t("Monthly credits", "رصيد شهري")}</b><span>{t("Every plan includes Draft AI credits each month. The Suite shows what is left.", "كل خطة تتضمن رصيدًا شهريًا من Draft AI، وSuite يعرض المتبقي.")}</span></div><div><b>{t("Arabic and English", "بالعربية والإنجليزية")}</b><span>{t("Prompts and captions work in Arabic as well as English.", "الأوامر والترجمة تعمل بالعربية كما بالإنجليزية.")}</span></div><div><b>{t("You stay in charge", "أنت المتحكم")}</b><span>{t("Every result is a layer or a clip you can change or delete.", "كل نتيجة طبقة أو مقطع يمكنك تعديله أو حذفه.")}</span></div></div>
 <div class="row" style="margin-top:40px"><a class="btn" href="{p.href("plans/")}">{t("See plans", "شاهد الخطط")}</a></div></div></section>
@@ -449,14 +465,14 @@ def engine(L):
     pipe = [(t('Import', 'الاستيراد'), t('Media, projects and fonts come in', 'الوسائط والمشاريع والخطوط')), (t('Decode', 'فك الترميز'), t('Frames and audio, ready to play', 'إطارات وصوت جاهزة للتشغيل')), (t('Timeline', 'الخط الزمني'), t('Edits, layers and keyframes', 'التعديلات والطبقات والإطارات المفتاحية')),
             (t('Effects and colour', 'المؤثرات والألوان'), t('Computed on the GPU', 'تُحسب على كرت الشاشة')), (t('Audio', 'الصوت'), t('Mixed and measured', 'مزج وقياس')), (t('Render', 'التصدير'), t('Encoded by DraftEncoder', 'ترميز عبر DraftEncoder'))]
     layers = [(t('The apps', 'التطبيقات'), t('FilmDraft Pro, MotionDraft Pro, FotoDraft and sixteen more, each with its own tools.', 'FilmDraft Pro وMotionDraft Pro وFotoDraft وستة عشر غيرها، لكل منها أدواته.'), ''),
-              (t('The interface', 'الواجهة'), t('Drawn by DraftUI, our own interface library: the same panels, shortcuts and right-to-left layout in every app.', 'مرسومة بـ DraftUI، مكتبة الواجهة الخاصة بنا: نفس اللوحات والاختصارات والتخطيط من اليمين لليسار في كل تطبيق.'), ''),
+              (t('The interface', 'الواجهة'), t('Built with Qt: the same panels, shortcuts and right-to-left layout in every app.', 'مبنية بـ Qt: نفس اللوحات والاختصارات والتخطيط من اليمين لليسار في كل تطبيق.'), ''),
               (t('Shared services', 'الخدمات المشتركة'), t('Sign-in, cloud files, Draft Fonts, Draft AI and updates, provided once through EffectDraft Suite.', 'تسجيل الدخول والملفات السحابية وDraft Fonts وDraft AI والتحديثات، تُقدَّم مرة واحدة عبر Suite.'), ''),
               (t('The core engine', 'المحرك الأساسي'), t('Written in C++: media, the GPU pipeline, audio and the project format every app reads.', 'مكتوب بـ C++: الوسائط ومسار المعالجة على كرت الشاشة والصوت وصيغة المشروع التي يقرأها كل تطبيق.'), ' class="core"')]
     why = [(t('Learn once', 'تعلّم مرة واحدة'), t('Panels and shortcuts work the same in every app.', 'اللوحات والاختصارات تعمل بالطريقة نفسها في كل تطبيق.')), (t('Move work between apps', 'انقل العمل بين التطبيقات'), t('A composition, a mix or a photo opens in the next app without exporting.', 'التركيبة أو المزج أو الصورة تُفتح في التطبيق التالي دون تصدير.')), (t('Arabic built in', 'العربية في الأساس'), t('Right-to-left text and layout come from the core, not from each app.', 'النص والتخطيط من اليمين لليسار يأتيان من المحرك، لا من كل تطبيق.'))]
-    body = head(p, t('The engine — EffectDraft', 'المحرك — EffectDraft'), t('The EffectDraft engine: a C++ core with its own interface, DraftUI, shared by all nineteen apps.', 'محرك EffectDraft: نواة مكتوبة بـ C++ مع واجهتها الخاصة DraftUI، يتشاركها التطبيقات التسعة عشر.'), 'The EffectDraft engine page: what the shared engine is, how media flows through it from import to render, its layers from the core to the apps, and why one engine helps.') + nav(p, '') + f'''<main id="main">
+    body = head(p, t('The engine — EffectDraft', 'المحرك — EffectDraft'), t('The EffectDraft engine: a C++ core with a Qt interface, shared by all nineteen apps.', 'محرك EffectDraft: نواة مكتوبة بـ C++ مع واجهة Qt، يتشاركها التطبيقات التسعة عشر.'), 'The EffectDraft engine page: what the shared engine is, how media flows through it from import to render, its layers from the core to the apps, and why one engine helps.') + nav(p, '') + f'''<main id="main">
 {phero(p, p.w("engine"), t("One engine under every app.", "محرك واحد تحت كل تطبيق."), t("We wrote our own engine so every EffectDraft app plays, edits and renders the same way, in Arabic and in English.", "كتبنا محركنا بأنفسنا لكي يعرض ويحرّر ويصدّر كل تطبيق من EffectDraft بالطريقة نفسها، بالعربية والإنجليزية."), bg=True)}
 <section class="engine" style="padding-bottom:40px"><div class="wrap"><div class="facts" style="margin-top:0">
-<div><b data-count="19">19</b><span>{t("apps on one engine", "تطبيقًا على محرك واحد")}</span></div><div><b>1</b><span>{t("engine, written in C++", "محرك مكتوب بـ C++")}</span></div><div><b>2</b><span>{t("languages, with right to left built in", "لغتان، مع دعم كامل للكتابة من اليمين")}</span></div><div><b>2</b><span>{t("systems: Windows at launch, then macOS", "نظامان: Windows مع الإطلاق، ثم macOS")}</span></div></div></div></section>
+<div><b data-count="19">19</b><span>{t("apps on one engine", "تطبيقًا على محرك واحد")}</span></div><div><b>1</b><span>{t("engine, written in C++", "محرك مكتوب بـ C++")}</span></div><div><b>2</b><span>{t("languages, with right to left built in", "لغتان، مع دعم كامل للكتابة من اليمين")}</span></div><div><b>2</b><span>{t("systems: macOS and Windows", "نظامان: macOS وWindows")}</span></div></div></div></section>
 <section class="sec"><div class="wrap"><p class="kicker reveal">{t("The pipeline", "مسار المعالجة")}</p><h2 class="reveal" style="margin-top:10px">{t("How a frame travels", "رحلة الإطار")}</h2><p class="lead reveal">{t("From the moment you import a clip to the moment it is exported, the same pipeline runs in every app.", "من لحظة استيراد المقطع حتى تصديره، يعمل المسار نفسه في كل تطبيق.")}</p>
 <div class="pipe">{"".join(f'<div style="--i:{i}"><span class="pulse" aria-hidden="true"></span><span class="num">{i + 1:02d}</span><b>{E(a)}</b><span>{E(b)}</span></div>' for i, (a, b) in enumerate(pipe))}</div></div></section>
 <section class="sec alt"><div class="wrap"><p class="kicker reveal">{t("The layers", "الطبقات")}</p><h2 class="reveal" style="margin-top:10px">{t("What it is made of", "مما يتكوّن")}</h2><div class="layers">{"".join(f"<div{c}><b>{E(a)}</b><span>{E(b)}</span></div>" for a, b, c in layers)}</div></div></section>
@@ -480,8 +496,8 @@ def overview(L):
 <div class="tier"><h4>{t("You", "أنت")}</h4><div class="boxes">{box("account", t("Your account", "حسابك"), t("One sign-in for the Suite, every app and the web.", "تسجيل دخول واحد للـ Suite وكل التطبيقات والويب."), "suite")}</div></div>
 <div class="tier"><h4>{t("On your computer", "على جهازك")}</h4><div class="boxes">{box("suite", f'{sm}<a href="{p.href("suite/")}">EffectDraft Suite</a>', t("Installs and updates apps, syncs files and fonts.", "يثبّت التطبيقات ويحدّثها ويزامن الملفات والخطوط."), "apps cloud fonts ai market review")}</div>
 <div class="boxes">{box("apps", f'<a href="{p.href("apps/")}">{t("19 apps", "19 تطبيقًا")}</a>', t("Video, motion, photo, design, documents and 3D.", "فيديو وموشن وصور وتصميم ومستندات وثلاثي الأبعاد."), "engine cloud fonts ai", tiles, " wide")}</div></div>
-<div class="tier"><h4>{t("Shared services", "خدمات مشتركة")}</h4><div class="boxes">{box("cloud", t("Cloud files", "الملفات السحابية"), t("100 GB, libraries and versions, rolling out from launch.", "100 جيجابايت ومكتبات وإصدارات، تتوفر تباعًا بدءًا من الإطلاق."), "")}{box("fonts", f'<a href="{p.fonts()}">Draft Fonts</a>', t("Fonts in every app and on the web.", "خطوط في كل تطبيق وعلى الويب."), "")}{box("ai", f'<a href="{p.href("draft-ai/")}">Draft AI</a>', t("Generate, search and caption.", "توليد وبحث وترجمة."), "")}{box("market", t("Marketplace", "المتجر"), t("Stock and plugins.", "مواد جاهزة وإضافات."), "")}{box("review", "Draft Review", t("Comments on cuts and designs.", "تعليقات على المونتاج والتصميم."), "cloud")}</div></div>
-<div class="tier"><h4>{t("Underneath", "في الأساس")}</h4><div class="boxes">{box("engine", f'<a href="{p.href("engine/")}">{t("The EffectDraft engine", "محرك EffectDraft")}</a>', t("C++ core and DraftUI interface shared by every app.", "نواة C++ وواجهة DraftUI يتشاركها كل تطبيق."), "", "", " wide")}</div></div>
+<div class="tier"><h4>{t("Shared services", "خدمات مشتركة")}</h4><div class="boxes">{box("cloud", t("Cloud files", "الملفات السحابية"), t("100 GB, libraries and versions.", "100 جيجابايت ومكتبات وإصدارات."), "")}{box("fonts", f'<a href="{p.fonts()}">Draft Fonts</a>', t("Fonts in every app and on the web.", "خطوط في كل تطبيق وعلى الويب."), "")}{box("ai", f'<a href="{p.href("draft-ai/")}">Draft AI</a>', t("Generate, search and caption.", "توليد وبحث وترجمة."), "")}{box("market", t("Marketplace", "المتجر"), t("Stock and plugins.", "مواد جاهزة وإضافات."), "")}{box("review", "Draft Review", t("Comments on cuts and designs.", "تعليقات على المونتاج والتصميم."), "cloud")}</div></div>
+<div class="tier"><h4>{t("Underneath", "في الأساس")}</h4><div class="boxes">{box("engine", f'<a href="{p.href("engine/")}">{t("The EffectDraft engine", "محرك EffectDraft")}</a>', t("C++ core and Qt interface shared by every app.", "نواة C++ وواجهة Qt يتشاركها كل تطبيق."), "", "", " wide")}</div></div>
 </div></div></section>
 </main>
 ''' + foot(p, ['overview.js'])
@@ -734,6 +750,167 @@ def checkout_page(L):
 ''' + foot(p, ['checkout.js']))
     write(p, body)
 
+# ---------------- subdomains + new pages (SUBDOMAINS.md) ----------------
+def cards(p, items):
+    return '<div class="cards3">' + ''.join(f'<div><b><a href="{h}">{E(ti)}</a></b><span>{E(d)}</span></div>' for ti, d, h in items) + '</div>'
+
+def help_home(L):
+    p = Page(L, 'help/'); t = p.t
+    cats = []
+    for a in HELP_ARTICLES:
+        c = t(a[2], a[3])
+        if c not in cats: cats.append(c)
+    items = [(t(a[4], a[5]), t(a[2], a[3]), p.sub('help', f'{a[0]}/{a[1]}/')) for a in HELP_ARTICLES]
+    apps = [(a['n'], t('Help articles roll out from launch.', 'مقالات المساعدة تتوفر تباعًا بدءًا من الإطلاق.'), p.sub('help', a['k'] + '/')) for a in APPS if a['k'] != 'filmdraft-pro']
+    body = head(p, t('Help — EffectDraft', 'المساعدة — EffectDraft'), t('EffectDraft help: getting started, install and update, account and billing, troubleshooting and FilmDraft Pro articles.', 'مساعدة EffectDraft: البداية، والتثبيت والتحديث، والحساب والفواتير، والأعطال، ومقالات FilmDraft Pro.'), 'The EffectDraft help center with search and articles in English and Arabic.') + nav(p, '') + f'''<main id="main">
+{phero(p, t("Help", "المساعدة"), t("How can we help?", "كيف يمكننا مساعدتك؟"), t("This page is the EffectDraft help center: search the articles, or browse by topic and by app.", "هذه الصفحة هي مركز مساعدة EffectDraft: ابحث في المقالات، أو تصفّح حسب الموضوع والتطبيق."))}
+<section class="sec"><div class="wrap">
+<div class="wl"><form data-help-search novalidate><label class="sr" for="helpQ">{t("Search help", "ابحث في المساعدة")}</label><div class="inp"><input id="helpQ" type="search" placeholder="{E(t("Search help articles", "ابحث في مقالات المساعدة"))}" autocomplete="off"></div></form></div>
+<div data-help-results></div>
+<h2 style="margin-top:48px">{t("Articles", "المقالات")}</h2>{cards(p, items)}
+<h2 style="margin-top:48px">{t("Help by app", "المساعدة حسب التطبيق")}</h2>
+<p class="lead">{t("FilmDraft Pro articles are above. Help for the other apps rolls out from launch.", "مقالات FilmDraft Pro أعلاه. مساعدة باقي التطبيقات تتوفر تباعًا بدءًا من الإطلاق.")}</p>{cards(p, apps)}
+</div></section>
+</main>
+''' + foot(p, ['help.js'])
+    write(p, body)
+
+def help_app(L, k):
+    a = AK[k]; p = Page(L, f'help/{k}/'); t = p.t
+    arts = [(t(x[4], x[5]), t(x[2], x[3]), p.sub('help', f'{x[0]}/{x[1]}/')) for x in HELP_ARTICLES if x[0] == k]
+    inner = cards(p, arts) if arts else f'<p class="lead">{t("Help articles for", "مقالات مساعدة")} {a["n"]} {t("roll out from launch.", "تتوفر تباعًا بدءًا من الإطلاق.")}</p>'
+    body = head(p, f'{a["n"]} {t("help", "مساعدة")} — EffectDraft', t(f'Help articles for {a["n"]}.', f'مقالات مساعدة {a["n"]}.'), f'Help for {a["n"]} on the EffectDraft help center.') + nav(p, '') + f'''<main id="main">
+{phero(p, t("Help", "المساعدة"), a["n"], t(f"This page collects the help articles for {a['n']}.", f"تجمع هذه الصفحة مقالات مساعدة {a['n']}."))}
+<section class="sec"><div class="wrap">{inner}</div></section>
+</main>
+''' + foot(p, [])
+    write(p, body)
+
+def help_article(L, a):
+    p = Page(L, f'help/{a[0]}/{a[1]}/'); t = p.t
+    title, paras = t(a[4], a[5]), t(a[6], a[7])
+    secs = ''.join(f'<section class="lg-sec"><p>{E(x)}</p></section>' for x in paras)
+    body = head(p, f'{title} — EffectDraft', paras[0][:150], f'EffectDraft help article: {a[4]}.') + nav(p, '') + f'''<main id="main">
+{phero(p, t(a[2], a[3]), title, paras[0])}
+<section class="sec lg"><div class="wrap lg-grid"><nav class="lg-toc"><ol><li><a href="{p.sub('help')}">{t("All help articles", "كل مقالات المساعدة")}</a></li></ol></nav><div class="lg-body">{secs}
+<div class="lg-sec" data-help-feedback data-article="{a[0]}/{a[1]}"><p><b>{t("Was this article helpful?", "هل ساعدك هذا المقال؟")}</b></p>
+<div class="row"><button type="button" class="btn ghost sm" data-helpful="1">{t("Yes", "نعم")}</button><button type="button" class="btn ghost sm" data-helpful="0">{t("No", "لا")}</button></div>
+<p class="msg" role="status"></p></div>
+</div></div></section>
+</main>
+''' + foot(p, ['help.js'])
+    write(p, body)
+
+def blog_home(L):
+    p = Page(L, 'blog/'); t = p.t
+    items = [(t(x[2], x[3]), x[0], p.sub('blog', f'{x[0][:4]}/{x[1]}/')) for x in BLOG_POSTS]
+    body = head(p, t('Blog — EffectDraft', 'المدونة — EffectDraft'), t('EffectDraft news and development notes, newest first.', 'أخبار EffectDraft وملاحظات التطوير، الأحدث أولًا.'), 'The EffectDraft blog.') + nav(p, '') + f'''<main id="main">
+{phero(p, t("Blog", "المدونة"), t("News and development notes", "الأخبار وملاحظات التطوير"), t("This page lists EffectDraft news and development notes, newest first, with real dates.", "تسرد هذه الصفحة أخبار EffectDraft وملاحظات التطوير، الأحدث أولًا، بتواريخ حقيقية."))}
+<section class="sec"><div class="wrap">{cards(p, items)}
+<p style="margin-top:32px"><a href="{p.sub('blog', 'feed.xml')}">RSS</a></p></div></section>
+</main>
+''' + foot(p, [])
+    write(p, body)
+
+def blog_post(L, x):
+    p = Page(L, f'blog/{x[0][:4]}/{x[1]}/'); t = p.t
+    title, paras = t(x[2], x[3]), t(x[4], x[5])
+    secs = ''.join(f'<section class="lg-sec"><p>{E(y)}</p></section>' for y in paras)
+    body = head(p, f'{title} — EffectDraft', paras[0][:150], f'EffectDraft blog post: {x[2]}.') + nav(p, '') + f'''<main id="main">
+{phero(p, x[0], title, paras[0])}
+<section class="sec lg"><div class="wrap lg-grid"><nav class="lg-toc"><ol><li><a href="{p.sub('blog')}">{t("All posts", "كل المقالات")}</a></li></ol></nav><div class="lg-body">{secs}</div></div></section>
+</main>
+''' + foot(p, [])
+    write(p, body)
+
+def developer(L):
+    p = Page(L, 'developer/'); t = p.t
+    secs_data = [
+      (t('Overview', 'نظرة عامة'), t('This page is the EffectDraft developer portal: the SDK, effect plugins, HTML panels and open formats.', 'هذه الصفحة هي بوابة مطوّري EffectDraft: حزمة التطوير، وإضافات المؤثرات، ولوحات HTML، والصيغ المفتوحة.')),
+      ('Draft Core SDK', t('The public C interface in draft.h is the only surface apps and plugins talk to. The full reference opens to developers after launch.', 'الواجهة العامة بلغة C في draft.h هي السطح الوحيد الذي تتحدث معه التطبيقات والإضافات. المرجع الكامل يفتح للمطوّرين بعد الإطلاق.')),
+      (t('Effect plugins', 'إضافات المؤثرات'), t('Effect plugins roll out from launch, with the same node graph the built-in effects use.', 'إضافات المؤثرات تتوفر تباعًا بدءًا من الإطلاق، برسم العقد نفسه الذي تستخدمه المؤثرات المدمجة.')),
+      (t('HTML panels', 'لوحات HTML'), t('Panels are small web pages inside the apps. A project-insights example panel already exists in the engine repository; the panel kit opens after launch.', 'اللوحات صفحات ويب صغيرة داخل التطبيقات. توجد لوحة مثال لبيانات المشروع في ريبو المحرك؛ وحزمة اللوحات تفتح بعد الإطلاق.')),
+      (t('Open formats', 'الصيغ المفتوحة'), t('Projects exchange with other tools through Premiere XML, FCPXML, EDL and OTIO, rolling out from launch.', 'تتبادل المشاريع مع الأدوات الأخرى عبر Premiere XML وFCPXML وEDL وOTIO، وتتوفر تباعًا بدءًا من الإطلاق.'))]
+    items = [(a, b, '#') for a, b in secs_data]
+    body = head(p, t('Developers — EffectDraft', 'المطوّرون — EffectDraft'), secs_data[0][1], 'The EffectDraft developer portal.') + nav(p, '') + f'''<main id="main">
+{phero(p, t("Developers", "المطوّرون"), t("Build on Draft Core", "ابنِ على Draft Core"), secs_data[0][1])}
+<section class="sec"><div class="wrap">{cards(p, items)}
+<p class="lead" style="margin-top:32px">{t("Every section here opens to developers after launch. Join the waitlist to hear first.", "كل قسم هنا يفتح للمطوّرين بعد الإطلاق. انضم إلى قائمة الانتظار لتعرف أولًا.")}</p>
+{waitlist(p)}</div></section>
+</main>
+''' + foot(p, [])
+    write(p, body)
+
+def learn_home(L):
+    p = Page(L, 'learn/'); t = p.t
+    items = [(t(x[2], x[3]), AK[x[0]]['n'] if x[0] in AK else 'EffectDraft Space', p.href(f'learn/{x[0]}/{x[1]}/')) for x in LESSONS]
+    body = head(p, t('Learn — EffectDraft', 'تعلّم — EffectDraft'), t('Step-by-step EffectDraft lessons in English and Arabic.', 'دروس EffectDraft خطوة بخطوة بالإنجليزية والعربية.'), 'EffectDraft lessons.') + nav(p, '') + f'''<main id="main">
+{phero(p, t("Learn", "تعلّم"), t("Learn EffectDraft, step by step", "تعلّم EffectDraft خطوة بخطوة"), t("This page lists text lessons with numbered steps. Video lessons roll out from launch.", "تسرد هذه الصفحة دروسًا نصية بخطوات مرقّمة. دروس الفيديو تتوفر تباعًا بدءًا من الإطلاق."))}
+<section class="sec"><div class="wrap">{cards(p, items)}</div></section>
+</main>
+''' + foot(p, [])
+    write(p, body)
+
+def learn_lesson(L, x):
+    p = Page(L, f'learn/{x[0]}/{x[1]}/'); t = p.t
+    title, steps = t(x[2], x[3]), t(x[4], x[5])
+    ol = '<ol>' + ''.join(f'<li>{E(s)}</li>' for s in steps) + '</ol>'
+    body = head(p, f'{title} — EffectDraft', steps[0], f'EffectDraft lesson: {x[2]}.') + nav(p, '') + f'''<main id="main">
+{phero(p, t("Learn", "تعلّم"), title, t("This lesson walks through the task in numbered steps.", "يشرح هذا الدرس المهمة في خطوات مرقّمة."))}
+<section class="sec lg"><div class="wrap lg-grid"><nav class="lg-toc"><ol><li><a href="{p.href('learn/')}">{t("All lessons", "كل الدروس")}</a></li></ol></nav><div class="lg-body"><section class="lg-sec">{ol}</section></div></div></section>
+</main>
+''' + foot(p, [])
+    write(p, body)
+
+def simple_page(L, kind):
+    p = Page(L, f'{kind}/'); t = p.t
+    data = {
+     'about': (t('About — EffectDraft', 'عن EffectDraft'), t('About EffectDraft', 'عن EffectDraft'),
+       t('This page is about EffectDraft and the person behind it.', 'هذه الصفحة عن EffectDraft والشخص الذي يقف خلفها.'),
+       [(t('The studio', 'الاستوديو'), t('EffectDraft is a creative technology studio making nineteen apps on one engine of its own, in English and Arabic. Every effect starts as a draft.', 'EffectDraft استوديو تقنية إبداعية يصنع تسعة عشر تطبيقًا على محرك واحد من صنعه، بالإنجليزية والعربية. كل أثرٍ يبدأ بمسودة.')),
+        (t('The owner', 'المالك'), t('EffectDraft is owned and built by Ahmed Qassim. The first app is FilmDraft Pro 2027 on Windows; the rest roll out from launch.', 'EffectDraft مملوكة ويبنيها أحمد قاسم. أول تطبيق هو FilmDraft Pro 2027 على Windows؛ وباقي التطبيقات تتوفر تباعًا بدءًا من الإطلاق.'))]),
+     'contact': (t('Contact — EffectDraft', 'تواصل — EffectDraft'), t('Contact us', 'تواصل معنا'),
+       t('This page tells you how to reach EffectDraft support.', 'تخبرك هذه الصفحة كيف تصل إلى دعم EffectDraft.'),
+       [(t('Support email', 'بريد الدعم'), t('Write to support@effectdraft.com with your account email. We reply within two business days.', 'راسل support@effectdraft.com مع بريد حسابك. نرد خلال يومي عمل.')),
+        (t('Before you write', 'قبل أن تراسلنا'), t('Check the help center and the status page first; many answers are already there.', 'تحقق من مركز المساعدة وصفحة الحالة أولًا؛ فإجابات كثيرة موجودة هناك بالفعل.'))]),
+     'security': (t('Security — EffectDraft', 'الأمان — EffectDraft'), t('Security at EffectDraft', 'الأمان في EffectDraft'),
+       t('This page lists the security measures that are actually in place today.', 'تسرد هذه الصفحة إجراءات الأمان المعمول بها فعلًا اليوم.'),
+       [(t('Transport and headers', 'النقل والهيدرز'), t('The site is served over HTTPS with HSTS and a content security policy that blocks outside scripts.', 'يُقدَّم الموقع عبر HTTPS مع HSTS وسياسة أمان محتوى تمنع السكربتات الخارجية.')),
+        (t('Passwords and sessions', 'كلمات المرور والجلسات'), t('Passwords are hashed with PBKDF2, session tokens are stored hashed, and sign-in forms are protected by Turnstile and rate limits.', 'كلمات المرور مشفّرة بـ PBKDF2، ورموز الجلسات مخزّنة مشفّرة، وفورمز الدخول محمية بـ Turnstile وحدود معدّل.')),
+        (t('Email', 'البريد'), t('Outgoing mail is signed with DKIM and protected by SPF and DMARC, so forged EffectDraft mail is rejected.', 'البريد الصادر موقّع بـ DKIM ومحمي بـ SPF وDMARC، فيُرفض بريد EffectDraft المزوّر.'))]),
+    }[kind]
+    secs = ''.join(f'<section class="lg-sec" id="s{i+1}"><h2>{E(a)}</h2><p>{E(b)}</p></section>' for i, (a, b) in enumerate(data[3]))
+    toc = ''.join(f'<li><a href="#s{i+1}">{E(a)}</a></li>' for i, (a, b) in enumerate(data[3]))
+    body = head(p, data[0], data[2], f'The EffectDraft {kind} page.') + nav(p, '') + f'''<main id="main">
+{phero(p, 'EffectDraft', data[1], data[2])}
+<section class="sec lg"><div class="wrap lg-grid"><nav class="lg-toc"><ol>{toc}</ol></nav><div class="lg-body">{secs}</div></div></section>
+</main>
+''' + foot(p, [])
+    write(p, body)
+
+def status_page(L):
+    p = Page(L, 'status/'); t = p.t
+    rows = ''.join(f'<div class="ac-row"><span class="ac-k">{E(n)}</span><span class="ac-v" data-status="{k}">{t("Checking…", "جارٍ الفحص…")}</span></div>' for k, n in [
+      ('site', t('Website', 'الموقع')), ('account', t('Account API', 'واجهة الحسابات')), ('downloads', t('Downloads', 'التنزيلات')),
+      ('email', t('Email sending', 'إرسال البريد')), ('payments', t('Payments', 'الدفع'))])
+    body = head(p, t('Status — EffectDraft', 'الحالة — EffectDraft'), t('Live status of EffectDraft services, measured by real checks.', 'الحالة المباشرة لخدمات EffectDraft، مقاسة بفحوص حقيقية.'), 'The EffectDraft status page.') + nav(p, '') + f'''<main id="main">
+{phero(p, t("Status", "الحالة"), t("Service status", "حالة الخدمات"), t("This page shows the real state of EffectDraft services, from checks that run every five minutes. Payments show as not yet enabled until they are.", "تعرض هذه الصفحة الحالة الحقيقية لخدمات EffectDraft، من فحوص تعمل كل خمس دقائق. يظهر الدفع على أنه لم يُفعَّل بعد حتى يُفعَّل."))}
+<section class="sec"><div class="wrap"><article class="ac-card">{rows}
+<p class="ac-note" data-status-uptime></p></article></div></section>
+</main>
+''' + foot(p, ['status.js'])
+    write(p, body)
+
+def community_page(L):
+    p = Page(L, 'community/'); t = p.t
+    body = head(p, t('Community — EffectDraft', 'المجتمع — EffectDraft'), t('The EffectDraft community forum opens after launch. Join the waitlist.', 'منتدى مجتمع EffectDraft يفتح بعد الإطلاق. انضم إلى قائمة الانتظار.'), 'The EffectDraft community coming-soon page.') + nav(p, '') + f'''<main id="main">
+{phero(p, t("Community", "المجتمع"), t("The community is coming", "المجتمع قادم"), t("This page is the future home of the EffectDraft community: questions and answers for every app, with your same account. It opens after launch.", "هذه الصفحة هي البيت المستقبلي لمجتمع EffectDraft: أسئلة وإجابات لكل تطبيق، بحسابك نفسه. يفتح بعد الإطلاق."))}
+<section class="sec plans"><div class="wrap">{waitlist(p)}</div></section>
+</main>
+''' + foot(p, [])
+    write(p, body)
+
+
 def notfound():
     p = Page('en', ''); p.up = '/'
     body = head(p, 'Page not found — EffectDraft', 'This page does not exist.', 'The EffectDraft not found page, in English and Arabic, with links home.') + nav(p, '') + '''<main id="main">
@@ -741,95 +918,6 @@ def notfound():
 </main>
 ''' + foot(p, [])
     open(os.path.join(OUT, '404.html'), 'w').write(body)
-
-# ---------------- resources: help, learn, what's new, developers (the Adobe helpx / learn / news / developer set) ----------------
-HELP = [
- ('Getting started', 'البداية', [
-  ('EffectDraft is in pre-release. The site, your account and the waitlist work today; the apps roll out from launch, starting with FilmDraft Pro 2027 for Windows.', 'EffectDraft في مرحلة ما قبل الإطلاق. الموقع وحسابك وقائمة الانتظار تعمل اليوم، والتطبيقات تتوفر تباعًا بدءًا من الإطلاق، وأولها FilmDraft Pro 2027 لـ Windows.'),
-  ('Create an account, verify your email, and join the waitlist to hear the day downloads open.', 'أنشئ حسابًا، ووثّق بريدك، وانضم لقائمة الانتظار لتعرف يوم فتح التنزيل.')]),
- ('Install and update', 'التثبيت والتحديث', [
-  ('At launch, FilmDraft Pro 2027 installs with its own setup on Windows 10 or 11 (64-bit), in its own folder under Program Files, and adds the Visual C++ runtime if your computer lacks it.', 'مع الإطلاق، يُثبَّت FilmDraft Pro 2027 بملف إعداد خاص على Windows 10 أو 11 (64 بت)، في مجلده داخل Program Files، ويضيف Visual C++ runtime إن لم يكن موجودًا.'),
-  ('EffectDraft Suite installs, updates and rolls back every app as each one ships. Every download is checked against its SHA-256 fingerprint before it runs.', 'EffectDraft Suite يثبّت كل تطبيق ويحدّثه ويرجعه لإصدار سابق فور صدوره. وكل تنزيل يُفحص ببصمته SHA-256 قبل تشغيله.'),
-  ('A graphics card with Vulkan support speeds up effects and colour; without one, the engine renders the same picture on the processor.', 'كرت شاشة يدعم Vulkan يسرّع المؤثرات والألوان؛ وبدونه يرسم المحرك الصورة نفسها على المعالج.')]),
- ('Account and billing', 'الحساب والفواتير', [
-  ('Plans renew monthly until you cancel. Cancelling, the trial and refunds work exactly as the Terms and the Refund Policy say.', 'الخطط تتجدد شهريًا حتى الإلغاء. والإلغاء والتجربة والاسترداد تعمل تمامًا كما تقول الشروط وسياسة الاسترداد.'),
-  ('Change your password, sign out of every device, export your data or delete your account from your account page.', 'غيّر كلمة المرور، أو سجّل الخروج من كل الأجهزة، أو صدّر بياناتك، أو احذف حسابك من صفحة حسابك.')]),
- ('FilmDraft Pro: files it opens', 'FilmDraft Pro: الملفات التي يفتحها', [
-  ('Video and audio through FFmpeg, including H.264, H.265, ProRes, AV1 and MXF. Unknown files are opened first in an isolated process, so a damaged file cannot take the program down.', 'الفيديو والصوت عبر FFmpeg، ومنها H.264 وH.265 وProRes وAV1 وMXF. والملفات غير المعروفة تُفتح أولًا في عملية معزولة، فلا يُسقط ملفٌ تالف البرنامج.'),
-  ('Edits from other editors: Premiere Pro XML, Final Cut Pro FCPXML, EDL, OpenTimelineIO and Premiere .prproj projects, with a report of anything that did not carry over. Photoshop PSD files open with their layers.', 'المونتاج من برامج أخرى: Premiere Pro XML وFinal Cut Pro FCPXML وEDL وOpenTimelineIO ومشاريع Premiere ‎.prproj، مع تقرير بما لم يُنقل. وملفات Photoshop PSD تُفتح بطبقاتها.')]),
- ('FilmDraft Pro: exporting', 'FilmDraft Pro: التصدير', [
-  ('36 export formats, each written and read back by a test before release: MP4, QuickTime, MXF, WebM with AV1, CineForm, image sequences, animated GIF and APNG, audio-only files and more.', '36 صيغة تصدير، كل واحدة تُكتب وتُقرأ في اختبار قبل الإصدار: MP4 وQuickTime وMXF وWebM بـ AV1 وCineForm وتسلسلات الصور وGIF وAPNG المتحركة وملفات الصوت وغيرها.'),
-  ('Hardware encoders on NVIDIA, AMD and Intel cards are used when present.', 'مرمّزات كروت NVIDIA وAMD وIntel تُستخدم عند وجودها.')]),
- ('When something goes wrong', 'عندما يحدث خطأ', [
-  ('Projects save in one step, so a power cut never leaves half a file. If the program closes unexpectedly, your unsaved work is offered back the next time it opens.', 'المشاريع تُحفظ في خطوة واحدة، فلا يترك انقطاع الكهرباء نصف ملف. وإذا أُغلق البرنامج فجأة، يعرض عليك عملك غير المحفوظ في المرة التالية التي يُفتح فيها.'),
-  ('A crash writes a report on your computer. Send it to support@effectdraft.com with what you were doing, and we will answer within two working days.', 'العطل يكتب تقريرًا على جهازك. أرسله إلى support@effectdraft.com مع ما كنت تفعله، وسنرد خلال يومي عمل.')]),
-]
-LEARN = [
- ('Your first edit', 'أول مونتاج لك', 'Import clips, place them on the timeline, cut, trim and export an MP4.', 'استورد المقاطع، وضعها على الخط الزمني، وقصّها، واضبط أطرافها، وصدّر ملف MP4.'),
- ('Cuts like a pro', 'قصّ كالمحترفين', 'Ripple, roll, slip and slide edits, and Trim Mode for frame-exact cuts.', 'تعديلات الإزاحة والتدوير والانزلاق، ووضع Trim لقص دقيق حتى الإطار.'),
- ('Transitions and titles', 'الانتقالات والعناوين', 'Cross dissolves and wipes between shots, and Arabic titles that keep their joins.', 'المزج والمسح بين اللقطات، وعناوين عربية تحافظ على اتصال حروفها.'),
- ('Effects and keyframes', 'المؤثرات والإطارات المفتاحية', 'Add an effect from the library, animate it with keyframes and copy it to other clips.', 'أضف مؤثرًا من المكتبة، وحرّكه بإطارات مفتاحية، وانسخه لمقاطع أخرى.'),
- ('Colour with scopes', 'الألوان بالمقاييس', 'Read the waveform, parade and vectorscope, and grade camera log footage with ACES.', 'اقرأ شكل الموجة والـ parade والفيكتورسكوب، ولوّن لقطات الـ log بنظام ACES.'),
- ('Sound that is ready to publish', 'صوت جاهز للنشر', 'Mix tracks, normalise loudness to -23 LUFS or your platform target, and duck music under voice.', 'امزج المسارات، واضبط علو الصوت على ‎-23 LUFS أو هدف منصتك، واخفض الموسيقى تحت الصوت.'),
- ('Multicam', 'التصوير متعدد الكاميرات', 'Cut between camera angles as the edit plays.', 'انتقل بين زوايا الكاميرات أثناء تشغيل المونتاج.'),
- ('Bring a Premiere project', 'افتح مشروع Premiere', 'Open a Premiere .prproj or XML and read the report of what carried over.', 'افتح مشروع Premiere ‎.prproj أو XML، واقرأ تقرير ما انتقل.'),
- ('Export for every platform', 'صدّر لكل منصة', 'Pick a format for YouTube, broadcast or archive, and render only what changed.', 'اختر صيغة لـ YouTube أو البث أو الأرشيف، وصدّر ما تغيّر فقط.'),
-]
-NEWS = [
- ('20 December 2026', '20 ديسمبر 2026', 'FilmDraft Pro 2027 has one interface', 'FilmDraft Pro 2027 بواجهة واحدة', 'The program is drawn by DraftUI, our own interface library, on Windows. Its installer now carries its own name and installs into its own folder, and the setup is built and checked on every change.', 'البرنامج مرسوم بـ DraftUI، مكتبة الواجهة الخاصة بنا، على Windows. ومثبّته يحمل اسمه الآن ويُثبَّت في مجلده، وملف الإعداد يُبنى ويُفحص مع كل تغيير.'),
- ('20 December 2026', '20 ديسمبر 2026', 'Four more export formats', 'أربع صيغ تصدير جديدة', 'AV1 in WebM, CineForm in QuickTime, animated GIF and animated APNG, each written and read back by a test. MP4 can now carry Opus sound.', 'AV1 في WebM، وCineForm في QuickTime، وGIF وAPNG المتحركان، كل واحدة تُكتب وتُقرأ في اختبار. وMP4 يحمل صوت Opus الآن.'),
- ('20 December 2026', '20 ديسمبر 2026', 'Normalize Mix Track and Multicam', 'Normalize Mix Track والتصوير متعدد الكاميرات', 'Normalize Mix Track measures one track and moves it to your loudness target. Each multicam angle is now a full copy of the clip you cut, with its effects, speed and motion.', 'Normalize Mix Track يقيس مسارًا واحدًا ويضبطه على هدف العلو. وكل زاوية في التصوير المتعدد أصبحت نسخة كاملة من المقطع الذي قصصته، بمؤثراته وسرعته وحركته.'),
- ('19 December 2026', '19 ديسمبر 2026', 'Render In to Out, and editing commands', 'التصدير من In إلى Out، وأوامر المونتاج', 'Render In to Out and Render Selection run in the background. Duplicate, Make Subsequence, Add Tracks, and Copy and Paste Attributes work as editors expect.', 'Render In to Out وRender Selection يعملان في الخلفية. وDuplicate وMake Subsequence وAdd Tracks ونسخ الخصائص ولصقها تعمل كما يتوقع المونتير.'),
-]
-DEV = [
- ('Draft Core SDK', 'Draft Core SDK', 'One stable C interface, draft.h, with 191 functions: projects, timelines, effects, playback, export and interchange. C works from C++, C#, Rust, Swift or Python, and stays stable across compiler versions.', 'واجهة C ثابتة واحدة، draft.h، فيها 191 دالة: المشاريع والخط الزمني والمؤثرات والتشغيل والتصدير والتبادل. وC تعمل من C++ وC# وRust وSwift وPython، وتبقى ثابتة بين إصدارات المترجمات.'),
- ('Effect plugins', 'إضافات المؤثرات', 'Video effect plugins built against the plugin interface become effect nodes in every app, rendered by the same engine.', 'إضافات المؤثرات المبنية على واجهة الإضافات تصبح عقد مؤثرات في كل تطبيق، ويرسمها المحرك نفسه.'),
- ('HTML panels', 'لوحات HTML', 'Panels in HTML and JavaScript, described by a panel.json with their permissions, that read and change a project through a JSON bridge.', 'لوحات بـ HTML وJavaScript، يصفها ملف panel.json بصلاحياتها، وتقرأ المشروع وتعدّله عبر جسر JSON.'),
- ('Open formats', 'صيغ مفتوحة', 'Projects exchange with other editors through XML, FCPXML, EDL and OpenTimelineIO, and colour through ACES, ICC and .cube LUTs.', 'المشاريع تتبادل مع برامج المونتاج الأخرى عبر XML وFCPXML وEDL وOpenTimelineIO، والألوان عبر ACES وICC وملفات LUT ‎.cube.'),
-]
-
-def res_cards(p, items, more=None):
-    return '<div class="cards3">' + ''.join(f'<div class="reveal"><b>{E(p.t(a, b))}</b><span>{E(p.t(c, d))}</span></div>' for a, b, c, d in items) + '</div>'
-
-def help_center(L):
-    p = Page(L, 'help/'); t = p.t
-    secs = ''.join(f'<section class="lg-sec" id="h{i + 1}"><h2>{E(t(h, ha))}</h2>' + ''.join(f'<p>{E(t(a, b))}</p>' for a, b in ps) + '</section>' for i, (h, ha, ps) in enumerate(HELP))
-    toc = ''.join(f'<li><a href="#h{i + 1}">{E(t(h, ha))}</a></li>' for i, (h, ha, ps) in enumerate(HELP))
-    body = head(p, t('Help — EffectDraft', 'المساعدة — EffectDraft'), t('EffectDraft help: install, account and billing, the files FilmDraft Pro opens and exports, and what to do when something goes wrong.', 'مساعدة EffectDraft: التثبيت، والحساب والفواتير، والملفات التي يفتحها FilmDraft Pro ويصدّرها، وما تفعله عند حدوث خطأ.'), 'The EffectDraft help centre, in English and Arabic.') + nav(p, '') + f'''<main id="main">
-{phero(p, t("Help", "المساعدة"), t("How can we help?", "كيف نساعدك؟"), t("Answers about installing, your account, and the files the apps open and export. Still stuck? Write to support@effectdraft.com.", "إجابات عن التثبيت وحسابك والملفات التي تفتحها التطبيقات وتصدّرها. لم تجد ما تبحث عنه؟ اكتب إلى support@effectdraft.com."))}
-<section class="sec lg"><div class="wrap lg-grid"><nav class="lg-toc" aria-label="{t("On this page", "في هذه الصفحة")}"><ol>{toc}</ol></nav><div class="lg-body">{secs}</div></div></section>
-</main>
-''' + foot(p, [])
-    write(p, body)
-
-def learn(L):
-    p = Page(L, 'learn/'); t = p.t
-    body = head(p, t('Learn — EffectDraft', 'تعلّم — EffectDraft'), t('Lessons for FilmDraft Pro: your first edit, cuts, transitions, effects, colour, sound, multicam, Premiere projects and export.', 'دروس FilmDraft Pro: أول مونتاج، والقص، والانتقالات، والمؤثرات، والألوان، والصوت، والتصوير المتعدد، ومشاريع Premiere، والتصدير.'), 'The EffectDraft learning page: lessons for FilmDraft Pro.') + nav(p, '') + f'''<main id="main">
-{phero(p, t("Learn", "تعلّم"), t("Lessons that start where you are.", "دروس تبدأ من حيث أنت."), t("Step-by-step lessons for FilmDraft Pro, published with the launch. Lessons for every other app arrive as each one ships.", "دروس خطوة بخطوة لـ FilmDraft Pro، تُنشر مع الإطلاق. ودروس كل تطبيق آخر تصل فور صدوره."))}
-<section class="sec"><div class="wrap"><p class="kicker reveal">FilmDraft Pro</p><h2 class="reveal" style="margin-top:10px">{t("From first cut to final export", "من أول قصّة حتى التصدير النهائي")}</h2>{res_cards(p, LEARN)}</div></section>
-</main>
-''' + foot(p, [])
-    write(p, body)
-
-def news(L):
-    p = Page(L, 'news/'); t = p.t
-    items = ''.join(f'<div class="reveal"><b>{E(t(h, ha))}</b><span class="lg-date" style="margin-top:0">{E(t(d, da))}</span><span>{E(t(b, ba))}</span></div>' for d, da, h, ha, b, ba in NEWS)
-    body = head(p, t("What's new — EffectDraft", 'الجديد — EffectDraft'), t('What changed in the EffectDraft engine and FilmDraft Pro, newest first.', 'ما تغيّر في محرك EffectDraft وFilmDraft Pro، الأحدث أولًا.'), "The EffectDraft what's new page.") + nav(p, '') + f'''<main id="main">
-{phero(p, t("What's new", "الجديد"), t("What changed, newest first.", "ما تغيّر، الأحدث أولًا."), t("Notes from the engine and FilmDraft Pro as they are built. Release notes for each version start with the launch.", "ملاحظات من المحرك وFilmDraft Pro أثناء بنائهما. وملاحظات كل إصدار تبدأ مع الإطلاق."))}
-<section class="sec"><div class="wrap"><div class="cards3" style="margin-top:0">{items}</div></div></section>
-</main>
-''' + foot(p, [])
-    write(p, body)
-
-def developers(L):
-    p = Page(L, 'developers/'); t = p.t
-    body = head(p, t('Developers — EffectDraft', 'المطوّرون — EffectDraft'), t('Build on the EffectDraft engine: the Draft Core C interface, effect plugins and HTML panels.', 'ابنِ على محرك EffectDraft: واجهة Draft Core بلغة C، وإضافات المؤثرات، ولوحات HTML.'), 'The EffectDraft developers page.') + nav(p, '') + f'''<main id="main">
-{phero(p, t("Developers", "المطوّرون"), t("Build on the engine every app uses.", "ابنِ على المحرك الذي يستخدمه كل تطبيق."), t("The SDK, plugin interface and panel bridge open to developers after launch. Join the waitlist to hear first.", "الـ SDK وواجهة الإضافات وجسر اللوحات تُفتح للمطوّرين بعد الإطلاق. انضم لقائمة الانتظار لتعرف أولًا."))}
-<section class="sec"><div class="wrap"><p class="kicker reveal">Draft Core</p><h2 class="reveal" style="margin-top:10px">{t("What you can build", "ما الذي يمكنك بناؤه")}</h2>{res_cards(p, DEV)}</div></section>
-<section class="sec plans" style="padding-top:0"><div class="wrap">{waitlist(p)}</div></section>
-</main>
-''' + foot(p, [])
-    write(p, body)
 
 if __name__ == '__main__':
     if os.path.isdir(OUT): shutil.rmtree(OUT)
@@ -839,11 +927,17 @@ if __name__ == '__main__':
         home(L); apps_index(L); suite(L); draft_ai(L); plans(L); engine(L); overview(L); fonts(L)
         for k in APP: app_page(L, k)
         for k in ('signin', 'signup', 'forgot', 'verify', 'reset'): auth_page(L, k)
-        legal(L, 'privacy'); legal(L, 'terms'); legal(L, 'refund'); help_center(L); learn(L); news(L); developers(L); account_page(L); downloads_page(L); checkout_page(L)
+        legal(L, 'privacy'); legal(L, 'terms'); legal(L, 'refund'); account_page(L); downloads_page(L); checkout_page(L)
+        help_home(L); blog_home(L); developer(L); learn_home(L); status_page(L); community_page(L)
+        for k in AK: help_app(L, k)
+        for a in HELP_ARTICLES: help_article(L, a)
+        for x in BLOG_POSTS: blog_post(L, x)
+        for x in LESSONS: learn_lesson(L, x)
+        for k in ('about','contact','security'): simple_page(L, k)
     notfound()
     # robots.txt and sitemap.xml: every public page in both languages; the account pages stay out of search
     pages = sorted({os.path.relpath(r, OUT).replace(os.sep, '/') for r, _, f in os.walk(OUT) if 'index.html' in f})
-    pub = [x for x in pages if not x.startswith(('ar', 'account', 'assets', 'checkout')) and '/account' not in x]
+    pub = [x for x in pages if not x.startswith(('ar', 'account', 'assets') + tuple(SUBS)) and '/account' not in x]
     loc = lambda x: 'https://fonts.effectdraft.com/' if x == 'fonts' else 'https://effectdraft.com/' + ('' if x == '.' else x + '/')
     aloc = lambda x: 'https://fonts.effectdraft.com/ar/' if x == 'fonts' else loc('ar' if x == '.' else 'ar/' + x)
     import datetime; today = datetime.date.today().isoformat()
@@ -872,4 +966,23 @@ if __name__ == '__main__':
         '## Notes\n\n'
         '- Please cite EffectDraft by name with a link to the page you used.\n'
         '- Support: support@effectdraft.com\n')
+    import xml.etree.ElementTree as ET
+    for name, host in SUBS.items():
+        if name in ('fonts','checkout'): continue
+        sub_pages = sorted(x[len(name)+1:] for x in pages if x.startswith(name + '/') or x == name)
+        su = ''.join(f'<url><loc>https://{host}/{r}{"" if x=="." else x+"/"}</loc><lastmod>{today}</lastmod></url>' for r in ('','ar/') for x in sub_pages)
+        d = os.path.join(OUT, name); os.makedirs(d, exist_ok=True)
+        open(os.path.join(d, 'sitemap.xml'), 'w').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + su + '</urlset>\n')
+        open(os.path.join(d, 'robots.txt'), 'w').write(f'User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: https://{host}/sitemap.xml\n')
+    # help search index (both languages)
+    idx = [{'app':a[0],'slug':a[1],'title_en':a[4],'title_ar':a[5],'cat_en':a[2],'cat_ar':a[3],
+            'text_en':' '.join(a[6]),'text_ar':' '.join(a[7]),
+            'url_en':f'https://help.effectdraft.com/{a[0]}/{a[1]}/','url_ar':f'https://help.effectdraft.com/ar/{a[0]}/{a[1]}/'} for a in HELP_ARTICLES]
+    open(os.path.join(OUT, 'help', 'help-index.json'), 'w').write(json.dumps(idx, ensure_ascii=False))
+    # blog RSS (en + ar)
+    for lang, root in (('en',''),('ar','ar/')):
+        items = ''.join(f'<item><title>{E(x[2] if lang=="en" else x[3])}</title><link>https://blog.effectdraft.com/{root}{x[0][:4]}/{x[1]}/</link><guid>https://blog.effectdraft.com/{root}{x[0][:4]}/{x[1]}/</guid><pubDate>{x[0]}T00:00:00Z</pubDate><description>{E((x[4] if lang=="en" else x[5])[0])}</description></item>' for x in BLOG_POSTS)
+        feed = f'<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>EffectDraft Blog</title><link>https://blog.effectdraft.com/{root}</link><description>EffectDraft news and development notes</description><language>{lang}</language>{items}</channel></rss>\n'
+        dd = os.path.join(OUT, 'blog', root) if root else os.path.join(OUT, 'blog')
+        os.makedirs(dd, exist_ok=True); open(os.path.join(dd, 'feed.xml'), 'w').write(feed)
     print('built', sum(len(f) for _, _, f in os.walk(OUT)), 'files into', os.path.abspath(OUT))
