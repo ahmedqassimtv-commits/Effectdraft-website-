@@ -127,6 +127,42 @@ document.addEventListener('visibilitychange', () => puzzle.tick());
 if (!still && 'requestIdleCallback' in window) requestIdleCallback(() => { puzzle.prebuild(); puzzle.tick(); }, { timeout: 800 });
 addEventListener('resize', () => puzzle.reset());
 
+// the Nineteen-apps strip: same 60s linear marquee as the CSS animation it
+// replaces, but driven here so hovering/selecting eases the speed down to a
+// stop (and back up) instead of pausing dead. Owner note 2026-12-20; no
+// other motion, colour or layout changes. Without JS the CSS marquee runs.
+(() => {
+  const strip = document.querySelector('section.strip'), rows = strip ? [...strip.querySelectorAll('.marq')] : [];
+  if (still || rows.length < 2) return;
+  strip.classList.add('marq-js');
+  const SPEED = .5 / 60; // fraction of the row width per second (60s to -50%, as before)
+  const pos = rows.map((r, i) => i % 2 ? -.5 : 0); // .rev row runs the other way
+  let factor = 1, target = 1, raf = 0, last = 0, visible = false, held = false, hovering = false;
+  const draw = () => rows.forEach((r, i) => { r.style.transform = `translateX(${(pos[i] * r.offsetWidth).toFixed(2)}px)`; });
+  const frame = t => {
+    const dt = Math.min(.05, (t - (last || t)) / 1000); last = t;
+    factor += (target - factor) * (1 - Math.exp(-dt / .45)); // smooth stop/start, ~0.45s time constant
+    if (Math.abs(target - factor) < .001) factor = target;
+    rows.forEach((r, i) => {
+      pos[i] += (i % 2 ? 1 : -1) * SPEED * factor * dt;
+      if (pos[i] <= -.5) pos[i] += .5; else if (pos[i] >= 0) pos[i] -= .5;
+    });
+    draw();
+    raf = visible && (factor > 0 || target > 0) ? requestAnimationFrame(frame) : 0;
+    if (!raf) last = 0;
+  };
+  const go = () => { if (visible && !raf) { last = 0; raf = requestAnimationFrame(frame); } };
+  const setTarget = () => { target = hovering || held ? 0 : 1; go(); };
+  strip.addEventListener('pointerenter', () => { hovering = true; setTarget(); });
+  strip.addEventListener('pointerleave', () => { hovering = false; held = false; setTarget(); });
+  strip.addEventListener('pointerdown', () => { held = true; setTarget(); });
+  addEventListener('pointerup', () => { if (held) { held = false; setTarget(); } });
+  strip.addEventListener('focusin', () => { hovering = true; setTarget(); });
+  strip.addEventListener('focusout', () => { hovering = false; setTarget(); });
+  new IntersectionObserver(es => { visible = es[0].isIntersecting; go(); }).observe(strip);
+  draw();
+})();
+
 // flagships: the screenshot follows the step you are reading
 const flag = $('#apps'), shots = $$('#shots img'), steps = $$('.step'), cap = $('#shotCap');
 const setStep = i => {
