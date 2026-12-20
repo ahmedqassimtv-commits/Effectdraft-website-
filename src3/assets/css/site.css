@@ -233,6 +233,12 @@ a:focus-visible .roll.ch .c,a.tap .roll.ch .c{transform:translateY(-125%)}
 .hero-shade{position:absolute;inset:auto 0 0;height:55%;background:linear-gradient(0deg,rgba(9,9,11,.92),transparent);opacity:calc((var(--p,0) - .7) * 4)}
 
 .strip{padding:72px 0 24px;overflow:hidden}
+/* Owner note 2026-12-20: the hover glow under the bottom row was clipped by
+   the strip's overflow. Extra bottom room inside the strip, pulled back by
+   the same amount, so the glow shows whole and the layout spacing is
+   unchanged. Scoped to the section so the hero wall strips are untouched. */
+section.strip{padding-bottom:44px;margin-bottom:-20px}
+section.strip.marq-js .marq{animation:none}
 .strip p{text-align:center;color:var(--sub);font-size:15px;margin-bottom:28px}
 .marq{display:flex;gap:14px;width:max-content;animation:marq 60s linear infinite;will-change:transform}
 .marq.rev{animation-direction:reverse;margin-top:14px}
@@ -774,3 +780,47 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
 .field textarea::placeholder{color:#52525b}
 .field textarea:hover,.field select:hover{box-shadow:inset 0 0 0 1px rgba(255,255,255,.24)}
 .field textarea:focus,.field select:focus{background:#18181b;box-shadow:inset 0 0 0 1.5px var(--ink),0 0 0 4px rgba(255,255,255,.06)}
+
+/* ---- white theme (visitor choice; black stays default identity) ---- */
+.theme-btn{display:grid;place-items:center;width:34px;height:34px;flex:none;border:0;border-radius:999px;background:transparent;color:var(--sub);cursor:pointer;box-shadow:inset 0 0 0 1px var(--line2);transition:color .3s,box-shadow .3s,background .3s}
+.theme-btn:hover{color:var(--ink);background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+.theme-btn .icon{width:17px;height:17px}
+.theme-btn .th-moon{display:none}
+html[data-theme="light"] .theme-btn .th-sun{display:none}
+html[data-theme="light"] .theme-btn .th-moon{display:block}
+.auth-top .theme-btn{margin-inline-start:auto}
+.auth-top .lang{margin-inline-start:8px}
+@media(max-width:900px){.nav .theme-btn{margin-inline-start:8px}}
+html[data-theme="light"]{color-scheme:light;--bg:#fff;--bg2:#f6f6f8;--card:#f4f4f6;--card2:#ececef;--line:rgba(9,9,11,.09);--line2:rgba(9,9,11,.16);--ink:#131316;--sub:#4b4b55;--dim:#62626e;--sky:#1d5fd6;--acc:#131316}
+html[data-theme="light"] .theme-btn:hover{background:rgba(9,9,11,.05);box-shadow:inset 0 0 0 1px rgba(9,9,11,.35)}
+html[data-theme="light"] .btn{color:#fff}
+html[data-theme="light"] .btn.ghost{color:var(--ink);box-shadow:inset 0 0 0 1px rgba(9,9,11,.28)}
+html[data-theme="light"] .btn.ghost:hover{background:rgba(9,9,11,.05);box-shadow:inset 0 0 0 1px rgba(9,9,11,.55)}
+html[data-theme="light"] .nav.solid{background:rgba(255,255,255,.82);box-shadow:0 12px 40px -18px rgba(9,9,11,.25),inset 0 -1px 0 var(--line)}
+html[data-theme="light"] .nav .lang:hover{background:rgba(9,9,11,.05);box-shadow:inset 0 0 0 1px rgba(9,9,11,.35)}
+html[data-theme="light"] .nav .pill{box-shadow:inset 0 0 0 1px rgba(9,9,11,.12),0 10px 30px -14px rgba(9,9,11,.3)}
+html[data-theme="light"] .logo img,html[data-theme="light"] .foot .brand img{filter:invert(1)}
+html[data-theme="light"] body:has(.hero) .nav:not(.solid) .logo img{filter:none}
+html[data-theme="light"] body:has(.hero) .nav:not(.solid){--ink:#f4f4f5;--sub:#d4d4d8;--line2:rgba(255,255,255,.25)}
+html[data-theme="light"] .text-shine{background-image:linear-gradient(100deg,var(--ink) 42%,#8e8e99 50%,var(--ink) 58%)}
+html[data-theme="light"] .hero .text-shine{background-image:linear-gradient(100deg,#fff 42%,rgba(255,255,255,.55) 50%,#fff 58%)}
+@media(max-width:900px){html[data-theme="light"] .nav ul{background:#fff}html[data-theme="light"] .nav.open{background:#fff}}
+html[data-theme="light"] .skip{color:#fff}
+html[data-theme="light"] input:focus,html[data-theme="light"] textarea:focus,html[data-theme="light"] select:focus{background:#fff}
+html[data-theme="light"] .gbtn{box-shadow:inset 0 0 0 1px var(--line2),0 8px 24px -14px rgba(9,9,11,.35)}
+html[data-theme="light"] .me-btn,html[data-theme="light"] .ac-av{color:#fff}
+html[data-theme="light"] .me-menu a:hover,html[data-theme="light"] .me-menu button:hover{background:rgba(9,9,11,.05)}
+html[data-theme="light"] .ac-pill{background:rgba(9,9,11,.05)}
+html[data-theme="light"] .sw{background:rgba(9,9,11,.14)}
+html[data-theme="light"] .sw::after{box-shadow:0 1px 4px rgba(9,9,11,.3)}
+html[data-theme="light"] .pw-bar{background:rgba(9,9,11,.1)}
+html[data-theme="light"] .pw-eye:hover{background:rgba(9,9,11,.06)}
+html[data-theme="light"] .lg-toc a:hover{background:rgba(9,9,11,.05)}
+html[data-theme="light"] .err,html[data-theme="light"] .ac-err{color:#b42318}
+html[data-theme="light"] .ok{color:#067647}
+html[data-theme="light"] .filters button[aria-pressed="true"],html[data-theme="light"] .sort-btn[aria-expanded="true"]{color:#fff}
+html[data-theme="light"] .hero{background:#09090b;color:#f4f4f5;--ink:#f4f4f5;--sub:#a1a1aa;--dim:#8b8b94;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--card:#151518;--card2:#1c1c20}
+html[data-theme="light"] .hero .btn{color:#0b0b0d}
+html[data-theme="light"] .hero .btn.ghost{color:#f4f4f5;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+html[data-theme="light"] .hero .btn.ghost:hover{background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.6)}
+html[data-theme="light"] .hero-pin{background:#09090b}

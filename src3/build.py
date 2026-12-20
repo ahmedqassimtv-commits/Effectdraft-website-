@@ -91,6 +91,7 @@ def head(p, title, desc, search, css=(), router=False):
 <script type="application/ld+json">{ld}</script>
 <link rel="preload" href="{p.asset("fonts/" + ("ibm-plex-sans-arabic-arabic-400-normal.woff2" if p.L == "ar" else "ibm-plex-sans-latin-400-normal.woff2"))}" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="{p.asset("fonts/geist-latin-600-normal.woff2")}" as="font" type="font/woff2" crossorigin>
+<script src="{p.asset("js/theme.js")}"></script>
 <link rel="stylesheet" href="{p.asset("css/type.css")}">
 <link rel="stylesheet" href="{p.asset("css/site.css")}">
 {"".join(f'<link rel="stylesheet" href="{p.asset(c)}">' for c in css)}
@@ -98,6 +99,12 @@ def head(p, title, desc, search, css=(), router=False):
 <body{' data-router="1"' if router else ''}>
 <a class="skip" href="#main">{p.w("skip")}</a>
 '''
+
+def theme_btn(p):
+    sun = '<svg class="icon th-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'
+    moon = '<svg class="icon th-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13.5A8.5 8.5 0 1 1 10.5 4a7 7 0 0 0 9.5 9.5z"/></svg>'
+    return (f'<button type="button" class="theme-btn" data-theme-toggle aria-pressed="false" '
+            f'aria-label="{p.t("White theme", "الثيم الأبيض")}" title="{p.t("White theme", "الثيم الأبيض")}">{sun}{moon}</button>')
 
 def lang_link(p):
     o = 'ar' if p.L == 'en' else 'en'
@@ -154,6 +161,7 @@ def nav(p, cur):
 <a class="logo split" href="https://effectdraft.com/{p.root}" aria-label="{p.t("EffectDraft home", "الصفحة الرئيسية لـ EffectDraft")}"><span class="lg-a"><img src="{p.asset("brand/effectdraft-logo-white.svg")}" alt="EffectDraft" width="150" height="20"></span><span class="lg-b" aria-hidden="true"><img src="{p.asset("brand/effectdraft-logo-white.svg")}" alt="" width="150" height="20"></span></a>
 <ul id="menu"><li class="pill" aria-hidden="true"></li>{li}<li class="m-only"><a href="{p.account('signin/')}">{roll(p.t("Sign in", "تسجيل الدخول"))}</a></li><li class="m-only m-cta"><a class="btn wlb" data-waitlist-cta href="{p.href("plans/", "waitlist")}">{roll(p.w("waitlist"))}</a></li></ul>
 {lang_link(p)}
+{theme_btn(p)}
 <a class="signin" href="{p.account('signin/')}">{roll(p.t("Sign in", "تسجيل الدخول"))}</a>
 <a class="btn wlb" data-waitlist-cta href="{p.href("plans/", "waitlist")}">{roll(p.w("waitlist"))}</a>
 <button class="menu-btn" id="menuBtn" aria-label="{p.w("menu")}" aria-expanded="false" aria-controls="menu"><i></i><i></i><i></i></button>
@@ -518,6 +526,7 @@ def fonts(L):
 <a href="#" class="fx-brand">{p.w("fonts")}</a>
 <ul id="menu"><li class="pill" aria-hidden="true"></li>{"".join(f'<li><a href="#{h}" data-v="{h}">{roll(n)}</a></li>' for h, n in links)}</ul>
 {lang_link(p)}
+{theme_btn(p)}
 <a class="btn ghost" href="#manage" id="manageBtn">{t("Manage fonts", "خطوطك")} <span class="count" id="addedCount">0</span></a>
 <button class="menu-btn" id="menuBtn" aria-label="{p.w("menu")}" aria-expanded="false" aria-controls="menu"><i></i><i></i><i></i></button>
 </div>
@@ -580,7 +589,7 @@ def auth_page(L, kind):
     plain_lead = re.sub(r'<[^>]+>', '', lead)
     page = (head(p, f'{title} — EffectDraft', plain_lead, f'The EffectDraft account page ({kind}): a dark split page with the form on one side and the EffectDraft mark full of app icons on the other, in English and Arabic.').replace('<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">', '<meta name="robots" content="noindex, nofollow">', 1)
             + f'<header class="auth-top"><div class="wrap"><a class="logo" href="https://effectdraft.com/{p.root}" aria-label="{t("EffectDraft home", "الصفحة الرئيسية لـ EffectDraft")}"><img src="{p.asset("brand/effectdraft-logo-white.svg")}" alt="EffectDraft" width="150" height="20"></a>'
-            + f'<a class="lang" href="{p.other()}" hreflang="{"ar" if L == "en" else "en"}">{roll(p.w("lang"))}</a></div></header>'
+            + theme_btn(p) + f'<a class="lang" href="{p.other()}" hreflang=""{"ar" if L == "en" else "en"}">{roll(p.w("lang"))}</a></div></header>'
             + f'<main id="main" class="auth"><div class="auth-grid"><section class="auth-card"><h1>{title}</h1><p class="sub">{lead}</p>{body}<p class="auth-foot">\u00a9 2027 EffectDraft \u00b7 <a href="mailto:support@effectdraft.com" dir="ltr">support@effectdraft.com</a></p></section>'
             + f'<aside class="auth-art" aria-hidden="true"><canvas id="authCv"></canvas><div class="cap"><b>{t("Nineteen apps. One account.", "تسعة عشر تطبيقًا. حساب واحد.")}</b><span>{t("FilmDraft Pro, MotionDraft Pro, FotoDraft, Draft Fonts and EffectDraft Suite.", "FilmDraft Pro, MotionDraft Pro, FotoDraft, Draft Fonts, EffectDraft Suite.")}</span></div></aside></div>'
             + '</main>'
@@ -893,10 +902,10 @@ def simple_page(L, kind):
        [(t('Support email', 'بريد الدعم'), t('Write to support@effectdraft.com with your account email. We reply within two business days.', 'راسل support@effectdraft.com مع بريد حسابك. نرد خلال يومي عمل.')),
         (t('Before you write', 'قبل أن تراسلنا'), t('Check the help center and the status page first; many answers are already there.', 'تحقق من مركز المساعدة وصفحة الحالة أولًا؛ فإجابات كثيرة موجودة هناك بالفعل.'))]),
      'security': (t('Security — EffectDraft', 'الأمان — EffectDraft'), t('Security at EffectDraft', 'الأمان في EffectDraft'),
-       t('This page lists the security measures that are actually in place today.', 'تسرد هذه الصفحة إجراءات الأمان المعمول بها فعلًا اليوم.'),
-       [(t('Transport and headers', 'النقل والهيدرز'), t('The site is served over HTTPS with HSTS and a content security policy that blocks outside scripts.', 'يُقدَّم الموقع عبر HTTPS مع HSTS وسياسة أمان محتوى تمنع السكربتات الخارجية.')),
-        (t('Passwords and sessions', 'كلمات المرور والجلسات'), t('Passwords are hashed with PBKDF2, session tokens are stored hashed, and sign-in forms are protected by Turnstile and rate limits.', 'كلمات المرور مشفّرة بـ PBKDF2، ورموز الجلسات مخزّنة مشفّرة، وفورمز الدخول محمية بـ Turnstile وحدود معدّل.')),
-        (t('Email', 'البريد'), t('Outgoing mail is signed with DKIM and protected by SPF and DMARC, so forged EffectDraft mail is rejected.', 'البريد الصادر موقّع بـ DKIM ومحمي بـ SPF وDMARC، فيُرفض بريد EffectDraft المزوّر.'))]),
+       t('Your account and your work deserve care. This page says, in plain words, how we look after them.', 'حسابك وشغلك يستحقان العناية. هذه الصفحة تقول بكلمات بسيطة كيف نعتني بهما.'),
+       [(t('Your account', 'حسابك'), t('Your password is yours alone: we never see it, never ask for it, and never store it as you typed it. Sign-in is watched for anything unusual, and we warn you if something looks wrong.', 'كلمة مرورك لك وحدك: لا نراها أبدًا، ولا نطلبها منك أبدًا، ولا نحتفظ بها كما كتبتها. نراقب تسجيل الدخول لأي شيء غير معتاد، ونحذّرك إذا بدا شيء غير سليم.')),
+        (t('Your data', 'بياناتك'), t('We collect only what the service needs, keep it on protected connections, and never sell it. You can download your data or delete your account at any time from your account page.', 'نجمع فقط ما تحتاجه الخدمة، ونحتفظ به عبر اتصالات محمية، ولا نبيعه أبدًا. يمكنك تنزيل بياناتك أو حذف حسابك في أي وقت من صفحة حسابك.')),
+        (t('Something looks wrong?', 'شيء يبدو غير سليم؟'), t('If you get a message that claims to be from EffectDraft and asks for your password or payment outside the site, do not reply — write to support@effectdraft.com and we will check it with you.', 'إذا وصلك بريد يدّعي أنه من EffectDraft ويطلب كلمة مرورك أو دفعًا خارج الموقع، فلا ترد — راسل support@effectdraft.com وسنتحقق منه معك.'))]),
     }[kind]
     secs = ''.join(f'<section class="lg-sec" id="s{i+1}"><h2>{E(a)}</h2><p>{E(b)}</p></section>' for i, (a, b) in enumerate(data[3]))
     toc = ''.join(f'<li><a href="#s{i+1}">{E(a)}</a></li>' for i, (a, b) in enumerate(data[3]))
