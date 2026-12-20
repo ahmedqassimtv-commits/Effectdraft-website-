@@ -897,3 +897,35 @@ html.theme-anim body,html.theme-anim body *,html.theme-anim body *::before,html.
   .theme-btn .th-sun,.theme-btn .th-moon{transition:none}
   ::view-transition-old(root),::view-transition-new(root){animation:none}
 }
+
+/* ---- nav contrast in the white theme over the dark hero (owner report
+   2026-12-20) ---- The hero exception above flips --ink/--sub light so the
+   bar reads over the dark hero, but filled buttons take their background
+   from --ink (now white) while the white-theme rule keeps their label
+   white too: the waitlist button was white-on-white. Filled nav buttons
+   and the account initial get the dark label back; hover surfaces go
+   back to light-on-dark; the account dropdown keeps dark text on its
+   light card. The open mobile menu is a white panel, so inside it the
+   light-theme values return (bar, links, logo, CTA). Identity, layout
+   and motion untouched. */
+html[data-theme="light"] body:has(.hero) .nav:not(.solid){--acc:#f4f4f5}
+html[data-theme="light"] body:has(.hero) .nav:not(.solid) .btn:not(.ghost):not(.wl-joined),
+html[data-theme="light"] body:has(.hero) .nav:not(.solid) .me-btn{color:#0b0b0d}
+html[data-theme="light"] body:has(.hero) .nav:not(.solid) .btn.ghost{color:#f4f4f5;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+html[data-theme="light"] body:has(.hero) .nav:not(.solid) .btn.ghost:hover{background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.6)}
+html[data-theme="light"] body:has(.hero) .nav:not(.solid) .lang:hover,
+html[data-theme="light"] body:has(.hero) .nav:not(.solid) .theme-btn:hover{background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+html[data-theme="light"] body:has(.hero) .nav:not(.solid) .me-menu{--ink:#131316;--sub:#4b4b55;color:#131316}
+/* mobile menu CTA: its label was hardcoded dark for the dark theme's
+   white button; in the white theme the button is dark, so label white */
+html[data-theme="light"] .nav ul .m-only .btn:not(.wl-joined){color:#fff}
+@media(max-width:900px){
+  html[data-theme="light"] body:has(.hero) .nav.open:not(.solid){--ink:#131316;--sub:#4b4b55;--line2:rgba(9,9,11,.16);--acc:#131316}
+  html[data-theme="light"] body:has(.hero) .nav.open:not(.solid) .logo img{filter:invert(1)}
+  html[data-theme="light"] body:has(.hero) .nav.open:not(.solid) .btn:not(.ghost):not(.wl-joined),
+  html[data-theme="light"] body:has(.hero) .nav.open:not(.solid) .me-btn{color:#fff}
+  html[data-theme="light"] body:has(.hero) .nav.open:not(.solid) .lang:hover,
+  html[data-theme="light"] body:has(.hero) .nav.open:not(.solid) .theme-btn:hover{background:rgba(9,9,11,.05);box-shadow:inset 0 0 0 1px rgba(9,9,11,.35)}
+  /* while the white panel fades out, its links keep dark text */
+  html[data-theme="light"] body:has(.hero) .nav.closing:not(.solid) ul{--ink:#131316;--sub:#4b4b55}
+}
