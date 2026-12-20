@@ -870,3 +870,12 @@ a[href]:active,button:not(:disabled):active,[role="button"]:active,summary:activ
   a[href]:active,button:not(:disabled):active,[role="button"]:active,summary:active{scale:none}
   .cards3>div:has(>b>a):hover,.cards4>div:has(>b>a):hover{transform:none}
 }
+
+/* logo in the white theme: every placement uses the white mark, but the
+   light-theme invert rule only covered .logo img (and a .brand class the
+   footer never had), so the footer and waitlist-done logos vanished
+   white-on-white. Invert the white mark wherever it appears; the hero
+   nav exception above keeps it white over the dark hero. The footer
+   base row also reads stronger. */
+html[data-theme="light"] img[src*="effectdraft-logo-white"]{filter:invert(1)}
+html[data-theme="light"] .foot .base{color:var(--sub)}
