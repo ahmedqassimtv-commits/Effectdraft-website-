@@ -183,7 +183,7 @@ a:focus-visible .roll.ch .c,a.tap .roll.ch .c{transform:translateY(-125%)}
 @media (prefers-reduced-motion:reduce){.roll>span,.roll .c{transition:none!important}.nav .pill{transition:none}.nav ul{clip-path:none!important;transition:none!important}}
 /* footer */
 .foot{border-top:1px solid var(--line);padding:48px 0 20px;color:var(--sub);font-size:14.5px}
-.foot .cols{display:grid;grid-template-columns:1.4fr repeat(5,minmax(0,1fr));gap:32px}
+.foot .cols{display:grid;grid-template-columns:1.4fr repeat(4,minmax(0,1fr));gap:32px}
 .foot h4{margin:0 0 12px;color:var(--ink);font:600 14.5px var(--body)}
 .foot ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .foot a:hover{color:var(--ink)}
@@ -427,7 +427,7 @@ a.app{color:inherit}
 .box.wide{max-width:none;flex-basis:100%}
 .box .tiles{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 /* right to left: Arabic type, no tracking on Arabic headings, mirrored arrows, marquee keeps its motion */
-[dir=rtl]{--body:'Thmanyah Sans','IBM Plex Sans Arabic','IBM Plex Sans',system-ui,sans-serif;--head:'Thmanyah Serif Display','Thmanyah Sans','Geist',system-ui,sans-serif}
+[dir=rtl]{--body:'IBM Plex Sans Arabic','IBM Plex Sans',system-ui,sans-serif;--head:'IBM Plex Sans Arabic','Geist',system-ui,sans-serif}
 [dir=rtl] body{font-size:17px;line-height:1.75}
 [dir=rtl] h1,[dir=rtl] h2,[dir=rtl] h3,[dir=rtl] .hero-copy h1{letter-spacing:0;line-height:1.3;font-weight:700}
 [dir=rtl] .kicker,[dir=rtl] .lead{line-height:1.8}
@@ -763,3 +763,7 @@ button:focus-visible .roll>.ra{transform:translateY(-125%)}button:focus-visible 
 .me{display:flex;align-items:center;gap:8px}.owner-badge{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:linear-gradient(100deg,#f5d67b,#fff3c4,#d4a017);color:#211a05;font:700 11px/1.4 var(--head);letter-spacing:.04em;box-shadow:0 0 0 1px rgba(245,214,123,.35),0 6px 18px -8px rgba(245,214,123,.8);vertical-align:middle}
 .me.is-owner .me-btn{box-shadow:0 0 0 2px #f5d67b,0 0 18px -4px rgba(245,214,123,.9)}
 .me-menu .owner-link{font-weight:600}.owner-row{display:flex;align-items:center;gap:12px;margin-top:14px}.owner-row a{font-weight:600;text-decoration:underline;text-underline-offset:4px}
+
+/* Owner order 2026-12-20: no visible scrollbar anywhere; scrolling itself (wheel/touch/keys) is untouched. */
+html,body,*{scrollbar-width:none;-ms-overflow-style:none}
+html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:none;width:0;height:0}
