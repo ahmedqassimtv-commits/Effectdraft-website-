@@ -45,3 +45,12 @@ const ctabs = $$('[data-ctab]');
 ctabs.forEach(b => b.addEventListener('click', () => { press(ctabs, b); const k = b.dataset.ctab;
   $$('[data-cards] [data-tabk]').forEach(c => { c.hidden = k !== 'all' && c.dataset.tabk !== k; }); }));
 })();
+
+// the app launcher in the header
+(() => {
+const b = document.querySelector('[data-launch]'), pop = document.querySelector('[data-pop]'); if (!b || !pop) return;
+const set = open => { pop.hidden = !open; b.setAttribute('aria-expanded', String(open)); };
+b.addEventListener('click', e => { e.stopPropagation(); set(pop.hidden); });
+document.addEventListener('click', e => { if (!pop.hidden && !pop.contains(e.target)) set(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') set(false); });
+})();

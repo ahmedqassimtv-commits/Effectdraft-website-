@@ -786,16 +786,16 @@ def hub_shell(p, active, main, aside='', title=('', ''), desc='', scripts=('suit
     def sw(k, icon):
         href = p.account('home/') if k == 'home' else p.href('create/') if k == 'quickdraft' else p.href('apps/' + k + '/')
         on = (k == 'home' and active in ('home', 'apps', 'files', 'discover')) or (k == 'quickdraft' and active == 'create')
-        return f'<a class="edh-sw{" on" if on else ""}" href="{href}">{suite_app_icon(icon, 24)}<span>{E(names[k])}</span></a>'
+        return f'<a class="edh-sw{" on" if on else ""}" href="{href}">{suite_app_icon(icon, 40)}<span>{E(names[k])}</span></a>'
     rail_item = lambda k, glyph, label, href: f'<a class="edh-ri{" on" if active == k else ""}" href="{href}"{" aria-current=page" if active == k else ""}><span class="edh-rb">{suite_icon(glyph, 20)}</span><span class="edh-rl">{label}</span></a>'
     rail = (rail_item('home', 'home', t('Home', 'الرئيسية'), p.account('home/')) + rail_item('apps', 'apps', t('Apps', 'التطبيقات'), p.account('apps/'))
             + rail_item('files', 'files', t('Files', 'الملفات'), p.account('files/')) + rail_item('create', 'sparkle', t('Create', 'إنشاء'), p.href('create/'))
             + rail_item('discover', 'discover', t('Discover', 'اكتشف'), p.account('discover/')))
     shell = f'''<div class="edh" id="main" data-signin="{p.account('signin/')}">
 <div class="edh-splash" aria-hidden="true">{suite_app_icon("effectdraft-suite", 72)}</div>
-<nav class="edh-switch" aria-label="{t("EffectDraft apps", "تطبيقات EffectDraft")}"><a class="edh-grid" href="{p.account('apps/')}" aria-label="{t("All apps", "كل التطبيقات")}">{suite_icon("grid", 20)}</a>
-<div class="edh-sws">{"".join(sw(k, i) for k, i in HUB_APPS)}<a class="edh-sw edh-more" href="{p.account('apps/')}"><span class="edh-dots">···</span><span>{t("More", "المزيد")}</span></a></div></nav>
-<header class="edh-top"><a class="edh-logo" href="{p.account('home/')}"><img src="{p.asset("brand/effectdraft-logo-white.svg")}" alt="EffectDraft" width="132" height="18"></a>
+<header class="edh-top"><div class="edh-launch"><button type="button" class="edh-ib" data-launch aria-expanded="false" aria-label="{t("EffectDraft apps", "تطبيقات EffectDraft")}">{suite_icon("grid", 20)}</button>
+<div class="edh-pop" data-pop hidden><div class="edh-popg">{"".join(sw(k, i) for k, i in HUB_APPS)}</div><a class="edh-popall" href="{p.account('apps/')}">{t("All 19 apps", "كل الـ 19 تطبيق")}</a></div></div>
+<a class="edh-logo" href="{p.account('home/')}"><img src="{p.asset("brand/effectdraft-logo-white.svg")}" alt="EffectDraft" width="132" height="18"></a>
 <label class="edh-search"><span class="edh-sic">{suite_icon("search", 18)}</span><input type="search" data-search{" data-go=" + chr(34) + p.account("apps/") + chr(34) if active != "apps" else ""} placeholder="{t("Search EffectDraft", "دوّر في EffectDraft")}" aria-label="{t("Search EffectDraft", "دوّر في EffectDraft")}"></label>
 <div class="edh-acts"><a class="edh-pill" href="https://get.effectdraft.com/{p.root}">{t("Desktop apps", "تطبيقات الكمبيوتر")}</a>
 <a class="edh-ib" href="https://help.effectdraft.com/{p.root}" aria-label="{t("Help", "المساعدة")}" title="{t("Help", "المساعدة")}">{suite_icon("help", 20)}</a>
@@ -840,7 +840,7 @@ def suite_home(L):
     tiles = ''.join(f'<a class="edh-mini" href="{p.href("apps/" + a["k"] + "/")}" data-cat="{E(cat_of[a["k"]])}">{suite_app_icon(a["k"], 36)}<span class="nw">{E(a["n"])}</span></a>' for a in APPS)
     cards = ''.join(qd_card(p, *a[:5]) for a in QD_ACTIONS if a[5] == 'quick')
     main = f'''
-<section class="edh-hero"><h1 class="edh-hh">{t("Make. Edit. Share.", "اعمل. عدّل. شارك.")}</h1>
+<section class="edh-hero"><span class="edh-hk">{t("Every effect starts as a draft", "كل أثر بيبدأ بمسودة")}</span><h1 class="edh-hh">{t("Make. Edit. Share.", "اعمل. عدّل. شارك.")}</h1>
 <div class="edh-prompt"><span class="edh-pl">Draft AI</span><textarea disabled placeholder="{t("Describe what you want to make…", "اوصف اللي عايز تعمله…")}" title="{t("Draft AI is coming soon", "Draft AI قادم قريبًا")}"></textarea>
 <button type="button" class="edh-gen" disabled title="{t("Draft AI is coming soon", "Draft AI قادم قريبًا")}">{suite_icon("sparkle", 18)}{t("Generate", "ولّد")}</button></div></section>
 {hub_tabs(tabs)}
