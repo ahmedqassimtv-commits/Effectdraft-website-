@@ -15,8 +15,8 @@ let act = 'resize', img = null, name = 'image', ratio = '1:1';
 const open = a => { act = a; $('[data-tool-title]').textContent = titles[a]; tool.hidden = false;
   $$('[data-opt]').forEach(o => { o.hidden = !(o.dataset.opt === a || o.dataset.opt === 'all'); });
   if (img) render(); tool.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-$$('[data-act]').forEach(b => b.addEventListener('click', () => open(b.dataset.act)));
-if (location.hash === '#photo') open('resize');
+$$('[data-act]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); history.replaceState(null, '', '#' + b.dataset.act); open(b.dataset.act); }));
+{ const h = location.hash.slice(1); if (titles[h]) open(h); else if (h === 'photo') open('resize'); }
 $('[data-close]').addEventListener('click', () => { tool.hidden = true; });
 $('[data-again]').addEventListener('click', () => { img = null; work.hidden = true; drop.hidden = false; file.value = ''; file.click(); });
 
