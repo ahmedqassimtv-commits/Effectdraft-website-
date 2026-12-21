@@ -12,9 +12,10 @@ html[lang=ar] .ab{font-family:'Thmanyah Sans',Barlow,Vazirmatn,system-ui,sans-se
   border:0;background:none;color:#eef2fb!important;font:inherit;font-size:12px;font-weight:500;text-decoration:none!important;cursor:pointer}
 .ab-i span{max-width:90px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ab-i svg,.ab-i .edh-emark{border-radius:6px;overflow:hidden;display:block}
-.ab-i:hover{background:#ffffff10}
-.ab-i.on::after{content:"";position:absolute;bottom:1px;left:50%;width:22px;height:2px;margin-left:-11px;border-radius:2px;background:#fff}
-.ab-i.more{width:52px;justify-content:center;padding-top:0}
+.ab-i::after{content:"";position:absolute;bottom:1px;left:50%;width:22px;height:2px;margin-left:-11px;border-radius:2px;background:#fff;opacity:0;transform:scaleX(.4);transition-property:opacity,transform;transition-duration:.2s;transition-timing-function:cubic-bezier(.2,.7,.2,1)}
+.ab-i:hover::after{opacity:.55;transform:none}
+.ab-i.on::after{opacity:1;transform:none}
+.ab-i.more{width:52px;justify-content:center;padding-top:0}.ab-i.more::after{display:none}
 .ab-dots{font-size:20px;letter-spacing:1px;line-height:1}
 .ab-pop{position:absolute;top:52px;inset-inline-start:8px;width:min(420px,calc(100vw - 16px));max-height:calc(100vh - 72px);overflow:auto;box-sizing:border-box;padding:16px;
   border-radius:16px;background:#1f1f21;color:#e6e6e6;box-shadow:0 22px 60px #000b,inset 0 0 0 1px #ffffff14}
@@ -35,7 +36,7 @@ html[lang=ar] .ab{font-family:'Thmanyah Sans',Barlow,Vazirmatn,system-ui,sans-se
   .ab-g{grid-template-columns:repeat(3,1fr)}
 }
 .ab-morewrap{position:relative;display:flex}
-.ab-i.more{width:52px;justify-content:center;padding-top:0}
+.ab-i.more{width:52px;justify-content:center;padding-top:0}.ab-i.more::after{display:none}
 .ab-i.more .ab-dots{width:30px;height:30px;display:grid;place-items:center;border-radius:7px}
 .ab-i.more[aria-expanded=true] .ab-dots{background:#e8e8e8;color:#111}
 .ab-menu{position:absolute;z-index:70;top:52px;left:0;min-width:220px;padding:8px 0;border-radius:8px;background:#232325;box-shadow:0 16px 44px #000b,inset 0 0 0 1px #ffffff14}
@@ -49,3 +50,4 @@ html[lang=ar] .ab{font-family:'Thmanyah Sans',Barlow,Vazirmatn,system-ui,sans-se
 .ab-ck svg{border-radius:5px}
 .ab-ck input{accent-color:#74AAFF;width:16px;height:16px}
 .ab-i[hidden]{display:none}
+.ab-i:focus-visible{outline:2px solid #A8CBFF;outline-offset:-4px;border-radius:8px}

@@ -590,15 +590,15 @@ button.ai-up{background:none;font:inherit;padding:0}
 .wn{position:fixed;inset:0;z-index:150;display:grid;place-items:center;padding:20px;background:#000b;font-family:Barlow,'Thmanyah Sans',sans-serif}
 .wn[hidden]{display:none}
 .wn-d{position:relative;width:min(1000px,100%);height:min(650px,calc(100vh - 40px));display:grid;grid-template-columns:280px 1fr;border-radius:10px;overflow:hidden;background:#232325;box-shadow:0 30px 80px #000c}
-.wn-x{position:absolute;top:12px;inset-inline-end:12px;z-index:2;width:34px;height:34px;border:0;border-radius:17px;background:none;color:#fff;font-size:18px;cursor:pointer}.wn-x:hover{background:#ffffff1a}
+.wn-x{position:absolute;top:10px;inset-inline-end:10px;z-index:2;width:40px;height:40px;border:0;border-radius:20px;background:none;color:#fff;font-size:17px;cursor:pointer;transition:background .15s}.wn-x:hover{background:#ffffff1a}.wn-x:focus{outline:0}.wn-x:focus-visible{box-shadow:0 0 0 2px #A8CBFF}
 .wn-side{display:flex;flex-direction:column;gap:4px;padding:30px 0 30px 30px;background:#2e2e30}
 html[dir=rtl] .wn-side{padding:30px 30px 30px 0}
 .wn-side h2{margin:0 0 28px;color:#fff;font-size:24px;font-family:inherit}
 .wn-side [data-wn]{padding:10px 14px;border:0;border-inline-start:2px solid transparent;background:none;color:#cfcfcf;font:inherit;font-size:15px;text-align:start;cursor:pointer}
 .wn-side [data-wn].on{border-inline-start-color:#fff;color:#fff;font-weight:600}
 .wn-close{margin-top:auto;align-self:flex-start;height:34px;padding:0 18px;border:0;border-radius:17px;background:none;box-shadow:inset 0 0 0 2px #fff;color:#fff;font:inherit;font-size:14.5px;font-weight:700;cursor:pointer}
-.wn-main{display:flex;flex-direction:column;gap:14px;padding:40px 40px 36px;overflow:auto}
-.wn-main img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:6px}
+.wn-main{display:flex;flex-direction:column;gap:14px;padding:60px 40px 36px;overflow:auto}
+.wn-main img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:6px;outline:1px solid #ffffff14;outline-offset:-1px}
 .wn-main h3{margin:14px 0 0;color:#fff;font-size:21px;font-family:inherit}.wn-main p{margin:0;color:#d6d6d6;font-size:15px;line-height:1.55}
 .wn-go{align-self:flex-start;margin-top:auto;height:36px;padding:0 18px;display:inline-flex;align-items:center;border-radius:18px;background:#4F7BFF;color:#fff!important;font-weight:700;font-size:14.5px;text-decoration:none!important}
 @media (max-width:760px){
@@ -609,3 +609,4 @@ html[dir=rtl] .wn-side{padding:30px 30px 30px 0}
 }
 /* phones: history filters stay on two clean rows */
 @media (max-width:980px){.st-filters>select,.st-filters>.st-date{flex:1 1 calc(50% - 8px)}.st-filters>.st-tog{margin:0}}
+.wn-d:focus{outline:0}
