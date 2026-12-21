@@ -254,9 +254,23 @@ function bannedSubscription(u) {
     message: banMessage(u.lang, u.ban_reason),
     renewUrl: 'https://effectdraft.com' + (ar ? '/ar' : '') + '/plans/' };
 }
+// EffectDraft is free with an account (owner decision, 21 December 2026): a verified, unbanned account has
+// the apps, downloads and activation. Nothing is charged. The paid-plan code below stays for history only;
+// FREE turns it off in one place.
+const FREE = true;
+function freeSubscription(u) {
+  const ar = u.lang === 'ar', ok = !!u.verified_at;
+  return { plan: 'free', status: ok ? 'free' : 'unverified', label: ok ? (ar ? 'مجاني' : 'Free') : (ar ? 'أكّد بريدك عشان تستخدم البرامج' : 'Confirm your email to use the apps'),
+    expiresAt: null, accessEndsAt: null, autoRenew: false, programsActive: ok, isTrial: false,
+    trialDays: 0, trialPlan: null, trialEligible: false, trialNeedsVerification: false, trialStartedAt: null, trialEndsAt: null,
+    inGrace: false, graceDays: 0, graceEndsAt: null, cancelScheduled: false, cancelScheduledAt: null,
+    periodDays: 0, daysRemaining: 0, daysUsed: 0, free: true,
+    renewUrl: 'https://effectdraft.com' + (ar ? '/ar' : '') + '/plans/' };
+}
 async function subscriptionFor(env, u) {
   if (u.banned_at) return bannedSubscription(u);
-  return await isOwnerUser(env, u) ? ownerSubscription(u) : subscription(u);
+  if (await isOwnerUser(env, u)) return ownerSubscription(u);
+  return FREE ? freeSubscription(u) : subscription(u);
 }
 function subscription(u) {
   const ar = u.lang === 'ar', exp = u.plan_expires_at || null, now = Date.now();
@@ -993,6 +1007,9 @@ export default {
     }
     if (url.host === 'checkout.effectdraft.com') {
       const arCheckout = path === '/ar' || path.startsWith('/ar/');
+      // Free with an account: there is no checkout; the old links land on the free plans page.
+      if (FREE && !path.startsWith('/api/') && !path.startsWith('/assets/'))
+        return Response.redirect('https://effectdraft.com' + (arCheckout ? '/ar' : '') + '/plans/', 302);
       if (path === '/' || path === '/ar') { const u = new URL(req.url); u.pathname = arCheckout ? '/ar/checkout/' : '/checkout/'; return env.ASSETS.fetch(new Request(u, req)); }
       if (path === '/checkout' || path === '/plans') return Response.redirect('https://checkout.effectdraft.com/' + url.search, 302);
       if (path === '/ar/checkout' || path === '/ar/plans') return Response.redirect('https://checkout.effectdraft.com/ar/' + url.search, 302);
@@ -1135,6 +1152,7 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
           subscription:u?await subscriptionFor(env,u):null,owner:u?await isOwnerUser(env,u):false});
       }
       if (path === '/api/billing/trial' && req.method === 'POST') {
+        if (FREE) return json({ error: 'free', message: 'EffectDraft is free. There is nothing to buy.' }, 410);
         const u=await currentUser(req,env); if(!u) return json({error:'signin'},401);
         if(await isOwnerUser(env,u)) return json({error:'owner_all_features',subscription:ownerSubscription(u)},409);
         // Adobe-style gate: verified account + explicit confirmation + a
@@ -1163,6 +1181,7 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
         return json({error:'no_resume',message:'Cancellation is immediate and final. Subscribe again from the plans page.'},409);
       }
       if (path === '/api/billing/cancel' && req.method === 'POST') {
+        if (FREE) return json({ error: 'free', message: 'EffectDraft is free. There is nothing to cancel.' }, 410);
         const u=await currentUser(req,env); if(!u) return json({error:'signin'},401);
         if(await isOwnerUser(env,u)) return json({error:'owner_all_features',subscription:ownerSubscription(u)},409);
         if(body.confirm!==true) return json({error:'confirm_required'},400);
@@ -1187,6 +1206,7 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
         return json({ok:true,cancelledImmediate:true,noResume:true,subscription:subscription(fresh)});
       }
       if (path === '/api/billing/checkout' && req.method === 'POST') {
+        if (FREE) return json({ error: 'free', message: 'EffectDraft is free. There is nothing to buy.' }, 410);
         const u=await currentUser(req,env); if(!u) return json({error:'signin'},401);
         if(await isOwnerUser(env,u)) return json({error:'owner_all_features',subscription:ownerSubscription(u)},409);
         const plan=PLAN_PRICE[body.plan]?body.plan:null, price=plan?env[PLAN_PRICE[plan]]:null;
@@ -1201,6 +1221,7 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
         catch(e){ return json({error:'billing_provider',message:e.message},502); }
       }
       if (path === '/api/billing/portal' && req.method === 'POST') {
+        if (FREE) return json({ error: 'free', message: 'EffectDraft is free. There is nothing to buy.' }, 410);
         const u=await currentUser(req,env); if(!u) return json({error:'signin'},401);
         if(await isOwnerUser(env,u)) return json({error:'owner_all_features',subscription:ownerSubscription(u)},409);
         if(!paddleReady(env)) return json({error:'billing_not_configured'},503);
@@ -1232,7 +1253,7 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
             (SELECT COUNT(*) FROM users WHERE verified_at IS NOT NULL AND banned_at IS NULL AND lower(email)<>?) all_users,
             (SELECT COUNT(*) FROM waitlist w LEFT JOIN users u ON u.email=w.email WHERE lower(w.email)<>? AND (u.id IS NULL OR (u.verified_at IS NOT NULL AND u.banned_at IS NULL))) opted_in`)
             .bind(ADMIN_EMAIL, ADMIN_EMAIL).first().catch(() => ({ all_users: 0, opted_in: 0 }))]);
-        counts.devices=devices.results.filter(d=>!d.revoked_at).length; return json({ counts, users: users.results.map(u => ({ ...u, owner: !!u.google_linked && u.email.toLowerCase() === ADMIN_EMAIL, subscription: (!!u.google_linked && u.email.toLowerCase() === ADMIN_EMAIL) ? ownerSubscription(u) : subscription(u), devices:devices.results.filter(d=>d.user_id===u.id), downloads:downloads.results.filter(d=>d.email===u.email).length })), waitlist: waitlist.results, authEvents: authEvents.results, devices:devices.results, downloads:downloads.results, broadcasts: broadcasts.results, audienceCounts });
+        counts.devices=devices.results.filter(d=>!d.revoked_at).length; return json({ counts, users: users.results.map(u => ({ ...u, owner: !!u.google_linked && u.email.toLowerCase() === ADMIN_EMAIL, subscription: (!!u.google_linked && u.email.toLowerCase() === ADMIN_EMAIL) ? ownerSubscription(u) : (FREE ? freeSubscription(u) : subscription(u)), devices:devices.results.filter(d=>d.user_id===u.id), downloads:downloads.results.filter(d=>d.email===u.email).length })), waitlist: waitlist.results, authEvents: authEvents.results, devices:devices.results, downloads:downloads.results, broadcasts: broadcasts.results, audienceCounts });
       }
 
       if (path === '/api/admin/broadcast' && req.method === 'POST') {
@@ -1403,7 +1424,7 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
           // waitlist status is tied to the signed-in account email, so every
           // page can show "you are on the waitlist" for this account
           env.DB.prepare('SELECT created_at FROM waitlist WHERE email = ?').bind(u.email.toLowerCase()).first().catch(() => null)]);
-        const owner = !!g && u.email.toLowerCase() === ADMIN_EMAIL, sub = owner ? ownerSubscription(u) : subscription(u); return json({ user: { ...publicUser(u), google: !!g, owner, allFeatures: owner, sessions: sc.n, plan: sub.label, subscription: sub, downloadsOpen: sub.programsActive, news: !!wl, waitlist: !!wl, waitlistSince: wl ? wl.created_at : null }, downloads: dl.results });
+        const owner = !!g && u.email.toLowerCase() === ADMIN_EMAIL, sub = owner ? ownerSubscription(u) : (u.banned_at ? bannedSubscription(u) : FREE ? freeSubscription(u) : subscription(u)); return json({ user: { ...publicUser(u), google: !!g, owner, allFeatures: owner, sessions: sc.n, plan: sub.label, subscription: sub, downloadsOpen: sub.programsActive, news: !!wl, waitlist: !!wl, waitlistSince: wl ? wl.created_at : null }, downloads: dl.results });
       }
 
       if (path === '/api/auth/signup' && req.method === 'POST') {
