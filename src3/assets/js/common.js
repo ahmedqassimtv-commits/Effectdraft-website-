@@ -105,6 +105,14 @@ if (tapGo) document.addEventListener('click', e => {
     location.href = a.href; setTimeout(() => { a.classList.remove('tap'); if (nav?.classList.contains('open')) toggleMenu(false); }, 300);
   }, 460);
 });
+// the nav logo parts along its slanted cut on press, phones included:
+// touch has no hover, so a tap plays the split first, then navigates
+if (matchMedia('(hover: none)').matches && !still) document.addEventListener('click', e => {
+  const a = e.target.closest?.('.logo.split'); if (!a || a.classList.contains('tap')) return;
+  if (e.metaKey || e.ctrlKey || e.shiftKey || a.target === '_blank') return;
+  e.preventDefault(); a.classList.add('tap');
+  setTimeout(() => { location.href = a.href; setTimeout(() => a.classList.remove('tap'), 300); }, 460);
+});
 addEventListener('keydown', e => { if (e.key === 'Escape' && nav?.classList.contains('open')) { toggleMenu(false); menuBtn.focus(); } });
 matchMedia('(min-width: 901px)').addEventListener?.('change', e => { if (e.matches && nav?.classList.contains('open')) toggleMenu(false); });
 
