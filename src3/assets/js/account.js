@@ -144,6 +144,7 @@ const showAvatar = src => {
     const sib = img.parentElement.querySelector('[data-me=initial]'); if (sib) sib.hidden = !!src; });
   const rm = $('[data-acct=avatar-remove]'); if (rm) rm.hidden = !src;
   const mb = $('.me-btn'); if (mb && src) mb.innerHTML = `<img class="me-img" src="${src}" alt="">`;
+  try { const c = JSON.parse(localStorage.getItem('ed-me') || '{}'); c.avatar = src || null; localStorage.setItem('ed-me', JSON.stringify(c)); } catch {}
 };
 avIn?.addEventListener('change', () => {
   const f = avIn.files[0]; avIn.value = ''; if (!f) return;
@@ -211,4 +212,46 @@ $$('[data-billing-action]').forEach(b => b.addEventListener('click', async () =>
   }
   if (a === 'cancel') { b.disabled = true; cancelPopup(msg, () => { b.disabled = false; }); }
 }));
+// Profile picture: upload your own, or pick one of the ready-made pictures. A pick is drawn to a 256 px JPEG and saved
+// the same way as an upload, so it shows wherever the account picture shows (account, web apps, website header).
+(() => {
+  const dlg = document.getElementById('avDlg'), grid = dlg && dlg.querySelector('[data-av-grid]'); if (!grid) return;
+  const C = ['#74AAFF', '#4F7BFF', '#7C6CFF', '#F2A33A', '#E0453A', '#2DBE7E', '#D65BFF', '#F5D547', '#3CC8D8', '#101114', '#F4F1EA', '#FF7A59'];
+  const svg = inner => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">${inner}</svg>`;
+  const P = [
+    svg(`<rect width="256" height="256" fill="${C[1]}"/><circle cx="128" cy="128" r="74" fill="${C[7]}"/><circle cx="128" cy="128" r="34" fill="${C[1]}"/>`),
+    svg(`<rect width="256" height="256" fill="${C[9]}"/><path d="M0 256A256 256 0 0 1 256 0V256Z" fill="${C[3]}"/><circle cx="182" cy="182" r="40" fill="${C[9]}"/>`),
+    svg(`<rect width="256" height="256" fill="${C[2]}"/><path d="M64 56h128v32H96v24h80v32H96v24h96v32H64z" fill="#fff"/>`),
+    svg(`<rect width="256" height="256" fill="${C[5]}"/><rect x="0" y="0" width="128" height="128" fill="${C[9]}"/><circle cx="192" cy="192" r="64" fill="${C[7]}"/>`),
+    svg(`<rect width="256" height="256" fill="${C[4]}"/>${[0, 1, 2, 3, 4].map(i => `<rect x="0" y="${i * 56 + 12}" width="256" height="24" fill="${C[10]}" opacity="${.25 + i * .15}"/>`).join('')}`),
+    svg(`<rect width="256" height="256" fill="${C[10]}"/><path d="M128 28l100 200H28z" fill="${C[0]}"/><path d="M128 108l46 92H82z" fill="${C[9]}"/>`),
+    svg(`<rect width="256" height="256" fill="${C[6]}"/><circle cx="88" cy="88" r="60" fill="${C[0]}"/><circle cx="168" cy="168" r="60" fill="${C[9]}" opacity=".85"/>`),
+    svg(`<rect width="256" height="256" fill="${C[8]}"/><path d="M0 128h256v128H0z" fill="${C[9]}"/><circle cx="128" cy="128" r="56" fill="${C[3]}"/>`),
+    svg(`<rect width="256" height="256" fill="${C[9]}"/>${[0, 1, 2, 3].map(i => `<circle cx="128" cy="128" r="${110 - i * 26}" fill="none" stroke="${C[[0, 2, 6, 4][i]]}" stroke-width="12"/>`).join('')}`),
+    svg(`<rect width="256" height="256" fill="${C[7]}"/><path d="M0 0h256L0 256z" fill="${C[11]}"/><rect x="96" y="96" width="64" height="64" rx="14" fill="${C[9]}"/>`),
+    svg(`<rect width="256" height="256" fill="${C[0]}"/><path d="M40 176c40-80 136-80 176 0" stroke="${C[9]}" stroke-width="28" fill="none" stroke-linecap="round"/><circle cx="128" cy="86" r="26" fill="${C[9]}"/>`),
+    svg(`<rect width="256" height="256" fill="${C[11]}"/>${[0, 1, 2].map(r => [0, 1, 2].map(c => `<circle cx="${52 + c * 76}" cy="${52 + r * 76}" r="${(r + c) % 2 ? 14 : 26}" fill="${C[(r + c) % 2 ? 10 : 9]}"/>`).join('')).join('')}`),
+  ];
+  const url = s => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
+  grid.innerHTML = P.map((s, i) => `<button type="button" class="av-pick" data-i="${i}" aria-label="${T('Picture', 'صورة')} ${i + 1}"><img src="${url(s)}" alt=""></button>`).join('');
+  const open = () => { dlg.showModal(); };
+  $('[data-acct=avatar-pick]')?.addEventListener('click', open);
+  dlg.querySelector('[data-av-close]').addEventListener('click', () => dlg.close());
+  dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+  avIn?.addEventListener('change', () => dlg.close());
+  grid.addEventListener('click', e => {
+    const b = e.target.closest('.av-pick'); if (!b) return;
+    grid.querySelectorAll('.av-pick').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    const img = new Image();
+    img.onload = async () => {
+      const c = document.createElement('canvas'); c.width = c.height = 256; c.getContext('2d').drawImage(img, 0, 0, 256, 256);
+      const data = c.toDataURL('image/jpeg', 0.9);
+      try { const r = await post('/api/account/avatar', { image: data }); if (!r.ok) throw 0;
+        showAvatar(data); dlg.close(); avMsg(T('Picture saved.', 'تم حفظ الصورة.'));
+      } catch { avMsg(T('Could not save the picture. Try again.', 'الصورة ما اتحفظتش. جرّب تاني.'), true); dlg.close(); }
+    };
+    img.src = url(P[+b.dataset.i]);
+  });
 })();
+})();
+

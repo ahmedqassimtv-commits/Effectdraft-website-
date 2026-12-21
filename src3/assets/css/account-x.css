@@ -2,20 +2,53 @@
    own header and a side list of sections, like the big suites' account site. Cards stay as they are. */
 body:has(.acx) #nav{display:none}
 body:has(.acx) .ab{position:sticky;top:0}
-.acx-top{position:sticky;top:56px;z-index:55;height:60px;display:flex;align-items:center;gap:28px;padding:0 24px;background:#141416;border-bottom:1px solid #ffffff17;font-family:Barlow,'Thmanyah Sans',sans-serif}
+.acx-top{position:sticky;top:56px;z-index:55;height:60px;display:flex;align-items:center;gap:28px;padding:0 24px;background:#141416;border-bottom:1px solid #ffffff17;font-family:'Thmanyah Sans',system-ui,sans-serif}
 .acx-brand{display:flex;align-items:center;gap:10px;color:#fff!important;font-size:16.5px;font-weight:700;text-decoration:none!important}
 .acx-brand svg{border-radius:7px}
 .acx-links{display:flex;gap:22px}.acx-links a{color:#d6d6d6!important;font-size:15px;text-decoration:none!important}.acx-links a:hover{color:#fff!important}
-.acx-side{position:fixed;top:136px;inset-inline-start:0;width:240px;display:flex;flex-direction:column;gap:2px;padding:20px 12px;box-sizing:border-box;font-family:Barlow,'Thmanyah Sans',sans-serif}
-.acx-side a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:8px;color:#d9d9d9!important;font-size:14.5px;text-decoration:none!important}
-.acx-side a:hover{background:#ffffff10}.acx-side a[aria-current]{background:#2f2f31;color:#fff!important;font-weight:600}
-.acx-side svg{color:#A8CBFF}
+.acx-side{position:fixed;top:136px;inset-inline-start:0;width:240px;display:flex;flex-direction:column;gap:2px;padding:20px 12px;box-sizing:border-box;font-family:'Thmanyah Sans',system-ui,sans-serif}
+.acx-side a{display:flex;align-items:center;gap:12px;min-height:40px;padding:0 12px;border-radius:8px;color:var(--ink)!important;font-size:14.5px;text-decoration:none!important;transition:background-color .15s}
+.acx-side a:hover{background:var(--line)}.acx-side a[aria-current]{background:var(--card2);color:var(--ink)!important;font-weight:700;box-shadow:inset 0 0 0 1px var(--line)}
+.acx-side svg{color:var(--sub);flex:none}.acx-side a[aria-current] svg{color:#4F7BFF}
 main.acx{padding-inline-start:240px}
 main.acx .phero{padding-top:40px}
 @media (max-width:900px){
   .acx-links{display:none}
-  .acx-side{position:sticky;top:116px;z-index:50;width:auto;flex-direction:row;overflow-x:auto;padding:10px 12px;background:#0b0b0d;scrollbar-width:none}
-  .acx-side a{flex-shrink:0;padding:8px 12px;background:#1f1f21}.acx-side a span{white-space:nowrap}
+  .acx-side{position:sticky;top:116px;z-index:50;width:auto;flex-direction:row;overflow-x:auto;padding:10px 12px;scrollbar-width:none}
+  .acx-side{background:var(--bg)}.acx-side a{flex-shrink:0;min-height:36px;background:var(--card)}.acx-side a span{white-space:nowrap}
   main.acx{padding-inline-start:0}
 }
 @media (max-width:760px){.acx-top{top:52px;height:54px}.acx-side{top:106px}}
+
+/* page title: the size of a settings page, not a poster */
+main.acx .phero{padding:36px 0 8px}main.acx .phero .wrap,main.acx .ac-wrap .wrap{box-sizing:border-box;width:auto}main.acx .phero .wrap{max-width:1080px;margin-inline:0;padding-inline:40px}
+main.acx .phero h1{font-size:32px;line-height:1.2;letter-spacing:-.01em}
+main.acx .ac-wrap .wrap{max-width:1080px;margin-inline:0;padding-inline:40px}
+main.acx .ac-hero .kicker{display:none}
+/* avatar at the end of the account header */
+.acx-me{margin-inline-start:auto;width:34px;height:34px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#74AAFF;color:#0b0b0d;font-weight:700;font-size:14px;text-decoration:none!important;box-shadow:0 0 0 2px #141416,0 0 0 3px #ffffff2e;transition:box-shadow .15s}
+.acx-me:hover{box-shadow:0 0 0 2px #141416,0 0 0 3px #fff}
+.acx-me img{width:100%;height:100%;object-fit:cover}.acx-me [hidden]{display:none}
+/* downloads */
+.dl-head{display:flex;align-items:center;gap:16px}.dl-head svg{border-radius:13px}
+.dl-t{display:flex;flex-direction:column;gap:2px;min-width:0}.dl-t h2{margin:0}.dl-t .ac-note{margin:0}
+.dl-grp{display:flex;flex-direction:column}
+.dl-grp h3{margin:18px 0 4px;font-size:13px;font-weight:700;color:var(--sub);letter-spacing:0}
+.dl-app{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line)}
+.dl-grp h3+.dl-app{border-top:0}
+.dl-app .tile{border-radius:9px}
+.dl-app b{font-size:15px;font-weight:700}.dl-app .dl-t span{font-size:13.5px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:760px){main.acx .phero .wrap,main.acx .ac-wrap .wrap{padding-inline:16px}main.acx .phero h1{font-size:26px}
+  .dl-app{grid-template-columns:36px minmax(0,1fr)}.dl-app .ac-pill{display:none}.dl-app .dl-t span{white-space:normal}}
+/* profile picture dialog */
+.av-dlg{width:min(460px,94vw)}
+.av-dlg[open]{animation:avIn .22s cubic-bezier(.2,.8,.2,1)}@keyframes avIn{from{opacity:0;transform:translateY(8px) scale(.98)}}
+.av-up{display:flex;align-items:center;justify-content:center;gap:10px;height:52px;border-radius:12px;border:1.5px dashed var(--line2);color:var(--ink);font-weight:600;cursor:pointer;transition:border-color .15s,background-color .15s}
+.av-up:hover{border-color:#4F7BFF;background:color-mix(in srgb,#4F7BFF 8%,transparent)}
+.av-or{margin:16px 0 10px!important;font-size:13px;font-weight:700;color:var(--sub)}
+.av-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+.av-pick{aspect-ratio:1;padding:0;border:0;border-radius:50%;overflow:hidden;cursor:pointer;background:none;box-shadow:0 0 0 1px var(--line);transition:transform .15s,box-shadow .15s}
+.av-pick img{width:100%;height:100%;display:block}
+.av-pick:hover{transform:scale(1.06)}.av-pick:active{transform:scale(.97)}
+.av-pick:focus-visible,.av-pick[aria-pressed=true]{outline:0;box-shadow:0 0 0 2px var(--bg),0 0 0 4px #4F7BFF}
+@media (max-width:480px){.av-grid{grid-template-columns:repeat(4,1fr)}}

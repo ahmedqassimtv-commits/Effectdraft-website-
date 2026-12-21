@@ -89,8 +89,8 @@ def head(p, title, desc, search, css=(), router=False):
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="https://effectdraft.com/assets/brand/email-logo.png">
 <script type="application/ld+json">{ld}</script>
-<link rel="preload" href="{p.asset("fonts/" + ("thmanyah/thmanyahsans-Regular.woff2" if p.L == "ar" else "ibm-plex-sans-latin-400-normal.woff2"))}" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="{p.asset("fonts/geist-latin-600-normal.woff2")}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{p.asset("fonts/thmanyah/thmanyahsans-Regular.woff2")}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{p.asset("fonts/thmanyah/thmanyahsans-Bold.woff2")}" as="font" type="font/woff2" crossorigin>
 <script src="{p.asset("js/theme.js")}"></script>
 <link rel="stylesheet" href="{p.asset("css/type.css")}">
 <link rel="stylesheet" href="{p.asset("css/site.css")}">
@@ -686,7 +686,7 @@ def account_header(p, cur):
         ('downloads', 'download', t('Downloads', 'التنزيلات'), p.account('downloads/')), ('data', 'files', t('Your data', 'بياناتك'), p.account() + '#data')))
     return (f'<link rel="stylesheet" href="{p.asset("css/appbar.css")}"><link rel="stylesheet" href="{p.asset("css/account-x.css")}"><script src="{p.asset("js/appbar.js")}" defer></script>'
             + app_bar(p, 'home') + f'''<header class="acx-top"><a class="acx-brand" href="{p.account()}">{suite_app_icon("effectdraft-suite", 28)}<span>{t("EffectDraft account", "حساب EffectDraft")}</span></a>
-<nav class="acx-links"><a href="{p.account('home/')}">{t("Home", "الرئيسية")}</a><a href="{p.account('apps/')}">{t("Apps", "التطبيقات")}</a><a href="{p.account('files/')}">{t("Files", "الملفات")}</a><a href="https://help.effectdraft.com/{p.root}">{t("Help", "المساعدة")}</a></nav></header>
+<nav class="acx-links"><a href="{p.account('home/')}">{t("Home", "الرئيسية")}</a><a href="{p.account('apps/')}">{t("Apps", "التطبيقات")}</a><a href="{p.account('files/')}">{t("Files", "الملفات")}</a><a href="https://help.effectdraft.com/{p.root}">{t("Help", "المساعدة")}</a></nav><a class="acx-me" href="{p.account()}" aria-label="{t("Your account", "حسابك")}"><img data-me-img="avatar" alt="" hidden><span data-me="initial">E</span></a></header>
 <nav class="acx-side" aria-label="{t("Account", "الحساب")}">{side}</nav>''')
 
 def account_page(L):
@@ -698,7 +698,11 @@ def account_page(L):
 <section class="phero ac-hero"><div class="wrap"><div class="ac-id"><span class="ac-av" data-me="initial">E</span><img class="ac-av ac-av-img" data-me-img="avatar" alt="" hidden><div><p class="kicker">{t("Your account", "حسابك")}</p><h1 data-me="name">{t("Welcome", "أهلًا")}</h1><p class="lead" data-me="email" dir="ltr"></p><p class="owner-row" data-owner hidden><span class="owner-badge">{t("Owner", "المالك")}</span><a href="https://effectdraft.com/admin/">{t("Owner console", "لوحة المالك")}</a></p></div></div></div></section>
 <section class="sec ac-wrap"><div class="wrap ac-grid">
 <article class="ac-card" id="profile"><h2>{t("Profile", "الملف الشخصي")}</h2>
-<div class="ac-row"><span class="ac-k">{t("Profile picture", "الصورة الشخصية")}</span><span class="ac-v"><img class="ac-av ac-av-sm" data-me-img="avatar" alt="" hidden><span class="ac-av ac-av-sm" data-me="initial">E</span></span><label class="btn ghost sm ac-upload">{roll(t("Change", "تغيير"))}<input type="file" accept="image/*" data-acct="avatar" hidden></label><button type="button" class="btn ghost sm" data-acct="avatar-remove" hidden>{roll(t("Remove", "إزالة"))}</button></div>
+<div class="ac-row"><span class="ac-k">{t("Profile picture", "الصورة الشخصية")}</span><span class="ac-v"><img class="ac-av ac-av-sm" data-me-img="avatar" alt="" hidden><span class="ac-av ac-av-sm" data-me="initial">E</span></span><button type="button" class="btn ghost sm" data-acct="avatar-pick">{roll(t("Change", "تغيير"))}</button>
+<dialog class="ac-dlg av-dlg" id="avDlg" aria-labelledby="avTitle"><h3 id="avTitle">{t("Profile picture", "الصورة الشخصية")}</h3><p>{t("It shows on your account, in every web app and on the website.", "بتظهر في حسابك وفي كل برامج الويب وعلى الموقع.")}</p>
+<label class="av-up"><input type="file" accept="image/*" data-acct="avatar" hidden>{suite_icon("upload", 20)}<span>{t("Upload from your device", "ارفع من جهازك")}</span></label>
+<p class="av-or">{t("Or pick one", "أو اختار واحدة")}</p><div class="av-grid" data-av-grid></div>
+<div class="row"><button type="button" class="btn ghost sm" data-av-close>{roll(t("Close", "اقفل"))}</button></div></dialog><button type="button" class="btn ghost sm" data-acct="avatar-remove" hidden>{roll(t("Remove", "إزالة"))}</button></div>
 <form class="ac-form" data-acct="profile" novalidate><div class="field"><label for="a-name">{t("Name", "الاسم")}</label><div class="inp"><input id="a-name" name="name" autocomplete="name" data-me-val="name"></div><span class="hint-err" role="alert"></span></div>
 <div class="field"><label for="a-email">{t("Email", "البريد الإلكتروني")}</label><div class="inp"><input id="a-email" name="email" type="email" dir="ltr" autocomplete="email" data-me-val="email" readonly></div></div>
 <button class="btn sm" type="submit">{roll(t("Save", "احفظ"))}</button><p class="msg" role="status"></p></form></article>
@@ -723,19 +727,27 @@ def account_page(L):
     write(p, body)
 
 def downloads_card(p):
+    """Downloads, arranged like a suite's account downloads page: the installer first (EffectDraft Space, which installs,
+    updates and opens every app), then the apps in the plan, grouped by kind, one aligned row each."""
     t = p.t; L = p.L
-    row = lambda label, val, act='': f'<div class="ac-row"><span class="ac-k">{label}</span><span class="ac-v">{val}</span>{act}</div>'
-    return f'''<article class="ac-card" style="grid-column:1/-1"><h2>{t("Downloads", "التنزيلات")}</h2><p class="ac-note">{t("EffectDraft Suite installs and updates every app.", "EffectDraft Suite يثبّت كل التطبيقات ويحدّثها.")}</p>
-<div class="ac-dl"><a class="btn sm" data-dl="mac" href="/api/download/mac">{I("apple", 18)}{roll("macOS")}</a><a class="btn sm" data-dl="win" href="/api/download/win">{I("win", 18)}{roll("Windows")}</a></div>
+    groups = {}
+    for a in APPS: groups.setdefault(a['cat'], []).append(a)
+    rows = ''.join(f'''<section class="dl-grp"><h3>{t(c, CAT.get(c, c))}</h3>{''.join(
+        f'<div class="dl-app">{tile(a, 40)}<div class="dl-t"><b>{a["n"]}</b><span>{(t(APP[a["k"]]["d"][0], APP[a["k"]]["d"][1]) if a["k"] in APP else a["desc"])}</span></div>'
+        f'<span class="ac-pill">{t("In your plan", "ضمن خطتك")}</span></div>' for a in apps)}</section>''' for c, apps in groups.items())
+    return f'''<article class="ac-card dl-space" style="grid-column:1/-1"><div class="dl-head">{suite_app_icon("effectdraft-suite", 56)}
+<div class="dl-t"><h2>EffectDraft Space</h2><p class="ac-note">{t("Installs, updates and opens every EffectDraft app on your computer.", "بيثبّت كل برامج EffectDraft على جهازك ويحدّثها ويفتحها.")}</p></div></div>
+<div class="ac-dl"><a class="btn sm" data-dl="win" href="/api/download/win">{I("win", 18)}{roll(t("Download for Windows", "نزّل لـ Windows"))}</a><a class="btn ghost sm" data-dl="mac" href="/api/download/mac">{I("apple", 18)}{roll("macOS")}</a></div>
 <p class="ac-note" data-me="downloads">{t("Downloads open at launch.", "التنزيل يفتح مع الإطلاق.")}</p>
 <dialog class="ac-dlg" id="soonDlg" aria-labelledby="soonTitle"><h3 id="soonTitle">{t("Coming soon", "قريبًا")}</h3><p id="soonMsg">{t("Downloads open at launch. Your account is ready — the installers are on their way.", "التنزيل يفتح مع الإطلاق. حسابك جاهز، والمثبّتات في الطريق.")}</p><div class="row"><button type="button" class="btn sm" id="soonOk">{roll(t("Got it", "تمام"))}</button></div></dialog>
-<div class="ac-list">{''.join(row(t(CAT.get(a['cat'], a['cat']), CAT.get(a['cat'], a['cat'])) if L=='ar' else a['cat'], tile(a, 34) + ' ' + a['n'] + ' — ' + (t(APP[a['k']]['d'][0], APP[a['k']]['d'][1]) if a['k'] in APP else a['desc']), f'<span class="ac-pill">{t("In Suite", "في Suite")}</span>') for a in APPS)}</div></article>'''
+</article>
+<article class="ac-card dl-apps" style="grid-column:1/-1"><h2>{t("Apps in your plan", "البرامج في خطتك")}</h2><p class="ac-note">{t("Open EffectDraft Space to install any of them.", "افتح EffectDraft Space عشان تثبّت أي واحد منهم.")}</p>{rows}</article>'''
 
 def downloads_page(L):
     p = Page(L, 'account/downloads/'); t = p.t
     body = (head(p, t('Downloads — EffectDraft', 'التنزيلات — EffectDraft'), t('Your EffectDraft downloads.', 'تنزيلاتك في EffectDraft.'), 'The EffectDraft downloads page, in English and Arabic.').replace('<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">', '<meta name="robots" content="noindex, nofollow">', 1)
             + nav(p, '') + account_header(p, 'overview' if p.path == 'account/' else 'downloads') + f'''<main id="main" class="acct acx" data-signin="{p.account('signin/')}">
-<section class="phero ac-hero"><div class="wrap"><p class="kicker">{t("Downloads", "التنزيلات")}</p><h1>{t("Your downloads", "تنزيلاتك")}</h1></div></section>
+<section class="phero ac-hero"><div class="wrap"><h1>{t("Downloads", "التنزيلات")}</h1></div></section>
 <section class="sec ac-wrap"><div class="wrap ac-grid">
 {downloads_card(p)}
 </div></section>
@@ -770,18 +782,21 @@ HUB_APPS = [  # the app switcher along the top, like the web home of the big sui
 APP_COLORS = [a['c'] for a in APPS]  # the 19 app colours, in app order
 
 def e_mark(size=34, cls='edh-emark'):
-    """The EffectDraft E, black tile, with the app colours moving inside the letter itself.
-    The letter is our own SUITE_E path; an animated gradient (SMIL, no JS) flows through it."""
-    flow = ['#74AAFF', '#D65BFF', '#FF5A4E', '#F0A34A', '#E4F25A', '#2FB983', '#74AAFF']
-    stops = ''.join(f'<stop offset="{i / (len(flow) - 1):.3f}" stop-color="{c}"/>' for i, c in enumerate(flow))
+    """The EffectDraft E on the opening screen, as the Suite design specifies it (HANDOFF.md, Splash): Sky blue only.
+    The letter is filled with the Light Cuts vertical gradient (#74AAFF, #A8CBFF in the middle, #5A93F2) on the
+    splash's dark ground #0A0C11, it breathes softly, and one thin white shine, cut to the letter, passes across it
+    every 4.2 s. No other colours and no heavy glow. SMIL, no JS; reduced motion stops it (CSS)."""
     gid = 'edg' + str(size) + re.sub(r'[^A-Za-z0-9]', '', cls)
     return (f'<span class="{cls}" style="width:{size}px;height:{size}px" aria-hidden="true">'
             f'<svg viewBox="0 0 240 240" width="{size}" height="{size}"><defs>'
-            f'<linearGradient id="{gid}" x1="-1" y1="0" x2="0" y2="1">'
-            f'<animate attributeName="x1" values="-1;0;-1" dur="9s" repeatCount="indefinite"/>'
-            f'<animate attributeName="x2" values="0;1;0" dur="9s" repeatCount="indefinite"/>{stops}</linearGradient></defs>'
-            f'<rect width="240" height="240" rx="54" fill="#000"/>'
-            f'<path d="{SUITE_E}" transform="translate(34 34) scale(0.7167)" fill="url(#{gid})"/></svg></span>')
+            f'<linearGradient id="{gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#74AAFF"/><stop offset=".5" stop-color="#A8CBFF"/><stop offset="1" stop-color="#5A93F2"/></linearGradient>'
+            f'<linearGradient id="{gid}s" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+            f'<clipPath id="{gid}c"><path d="{SUITE_E}" transform="translate(34 34) scale(0.7167)"/></clipPath></defs>'
+            f'<rect width="240" height="240" rx="54" fill="#0A0C11"/>'
+            f'<path d="{SUITE_E}" transform="translate(34 34) scale(0.7167)" fill="url(#{gid})">'
+            f'<animate attributeName="opacity" values="1;.82;1" dur="3.2s" repeatCount="indefinite"/></path>'
+            f'<g clip-path="url(#{gid}c)"><rect class="em-shine" x="-80" y="-20" width="60" height="280" fill="url(#{gid}s)" transform="skewX(-14)">'
+            f'<animate attributeName="x" values="-90;-90;300" keyTimes="0;.45;1" dur="4.2s" repeatCount="indefinite"/></rect></g></svg></span>')
 
 # PDFDraft tools: key, tabs, glyph, en, ar, desc en, desc ar, works in the browser now
 PDF_TOOLS = [
@@ -802,7 +817,7 @@ PDF_TOOLS = [
     ('extract-images', ('tools', 'convert'), 'image', 'Extract images', 'استخرج الصور', 'Save the pictures inside the PDF (ZIP).', 'احفظ الصور اللي جوه الـ PDF (ZIP).', True),
     ('images-to-pdf', ('discover', 'convert'), 'image', 'Images to PDF', 'صور إلى PDF', 'JPG, PNG and WebP into one PDF.', 'JPG وPNG وWebP في PDF واحد.', True),
     ('text-to-pdf', ('convert',), 'note', 'Text to PDF', 'نص إلى PDF', 'Turn plain text into a clean PDF (Latin letters).', 'حوّل نص عادي لـ PDF نضيف (حروف لاتينية).', True),
-    ('pdf-to-images', ('convert',), 'image', 'PDF to images', 'PDF لصور', 'Render every page as a picture. Needs the page renderer.', 'حوّل كل صفحة لصورة. محتاج محرك عرض الصفحات.', False),
+    ('pdf-to-images', ('convert',), 'image', 'PDF to images', 'PDF لصور', 'Every page saved as a picture (PNG).', 'كل صفحة تتحفظ كصورة PNG.', True),
     ('pdf-to-word', ('convert',), 'note', 'PDF to Word', 'PDF لوورد', 'An editable document from the PDF.', 'مستند قابل للتعديل من الـ PDF.', False),
     ('pdf-to-excel', ('convert',), 'grid', 'PDF to Excel', 'PDF لإكسل', 'Tables out of the PDF, into a sheet.', 'الجداول من الـ PDF لجدول بيانات.', False),
     ('ocr', ('tools', 'convert'), 'search', 'OCR — read scans', 'OCR — اقرأ الممسوح', 'Make scanned pages searchable.', 'خلّي الصفحات الممسوحة قابلة للبحث.', False),
@@ -959,7 +974,7 @@ def page_frame(p, title, desc, shell, scripts, icon=''):
     """Every EffectDraft web app page. icon: the app whose icon is the tab's icon (PDFDraft shows PDFDraft's, …)."""
     h = head(p, title, desc, desc, css=('css/draftui.css', 'css/suite-web.css', 'css/appbar.css', 'css/hub.css'))
     if icon: h = h.replace(f'<link rel="icon" href="{p.asset("brand/favicon.svg")}" type="image/svg+xml">', f'<link rel="icon" href="{p.asset("brand/app-" + icon + ".svg")}" type="image/svg+xml">', 1)
-    body = (h
+    body = (re.sub(r'<html ', '<html data-theme-lock="dark" ', h, count=1)
             .replace('<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">', '<meta name="robots" content="noindex, nofollow">', 1)
             .replace('<body>', '<body class="edh-page">', 1)
             + shell + f'<script type="application/json" id="edh-index">{search_index(p)}</script>\n' + whatsnew_json(p, icon)
@@ -1431,6 +1446,26 @@ def pdfdraft_page(L):
         items = [x for x in PDF_TOOLS if k in x[1] and x[0] not in seen]; seen.update(x[0] for x in items)
         allp += f'<section class="edh-sec"><div class="edh-sh"><h2>{label}</h2></div><div class="pt-all">{"".join(pdf_tool_tile(p, x) for x in items)}</div></section>'
     allpane = f'<div class="pd-pane" data-pdfpane="all" hidden><h1 class="eds-h1">{t("All tools", "كل الأدوات")}</h1>{allp}</div>'
+    ic = lambda n, s=18: suite_icon(n, s)
+    vtools = ''.join(f'<button type="button" data-vtool="{k}">{lab}</button>' for k, lab in (('organize', t('Organize pages', 'رتّب الصفحات')), ('sign', t('Sign', 'وقّع')), ('stamp', t('Add text', 'أضف نص')),
+        ('rotate', t('Rotate pages', 'دوّر الصفحات')), ('split', t('Split PDF', 'قسّم PDF')), ('compress', t('Make it smaller', 'صغّر الحجم')), ('page-numbers', t('Page numbers', 'أرقام الصفحات')),
+        ('watermark', t('Watermark', 'علامة مائية')), ('extract-text', t('PDF to text', 'PDF لنص')), ('metadata', t('Title and author', 'العنوان والمؤلف'))))
+    viewer = f'''<section class="pv" data-pdfview hidden aria-label="{t("PDF viewer", "عارض PDF")}">
+<div class="pv-bar"><button type="button" class="hd-ib sm" data-vthumbtog aria-label="{t("Pages panel", "لوحة الصفحات")}" title="{t("Pages panel", "لوحة الصفحات")}">{ic("grid")}</button>
+<b class="pv-name" data-vname></b>
+<span class="pv-nav"><button type="button" class="hd-ib sm" data-vprev aria-label="{t("Previous page", "الصفحة اللي قبل")}">{ic("chevronDown")}</button>
+<input type="number" min="1" value="1" data-vpage aria-label="{t("Page", "الصفحة")}"><span>/ <span data-vcount>1</span></span>
+<button type="button" class="hd-ib sm" data-vnext aria-label="{t("Next page", "الصفحة اللي بعد")}">{ic("chevronDown")}</button></span>
+<span class="pv-zoom"><button type="button" class="hd-ib sm" data-vzout aria-label="{t("Zoom out", "صغّر")}">−</button><button type="button" class="pv-z" data-vfit title="{t("Fit width", "على قد العرض")}" data-vzoom>100%</button><button type="button" class="hd-ib sm" data-vzin aria-label="{t("Zoom in", "كبّر")}">+</button></span>
+<span class="pv-find"><label class="edh-search eds-search sm"><span class="edh-sic">{ic("search")}</span><input type="search" data-vfind placeholder="{t("Find in document", "دوّر في الملف")}" aria-label="{t("Find in document", "دوّر في الملف")}"></label><div class="pv-hits" data-vhits hidden></div></span>
+<span class="pv-acts"><button type="button" class="hd-ib sm" data-vrot aria-label="{t("Rotate view", "دوّر العرض")}" title="{t("Rotate view", "دوّر العرض")}">{ic("refresh")}</button>
+<button type="button" class="hd-ib sm" data-vprint aria-label="{t("Print", "اطبع")}" title="{t("Print", "اطبع")}">{ic("printer")}</button>
+<button type="button" class="hd-ib sm" data-vdl aria-label="{t("Download", "نزّل")}" title="{t("Download", "نزّل")}">{ic("download")}</button>
+<span class="hd-wrap"><button type="button" class="eds-pill blue sm" data-dd="pv-tools" aria-expanded="false">{t("Use a tool", "استخدم أداة")}{ic("chevronDown", 14)}</button>
+<span class="pn-pop pv-tools" data-dd-pop="pv-tools" hidden><button type="button" data-vimg>{t("Save pages as pictures", "احفظ الصفحات كصور")}</button><button type="button" data-vsave>{t("Save to your files", "احفظ في ملفاتك")}</button><hr>{vtools}</span></span>
+<button type="button" class="hd-ib sm" data-vclose aria-label="{t("Close", "اقفل")}" title="{t("Close", "اقفل")}">{ic("close")}</button></span></div>
+<p class="pv-status" data-vstatus role="status"></p>
+<div class="pv-body"><nav class="pv-thumbs" data-vthumbs aria-label="{t("Pages", "الصفحات")}"></nav><div class="pv-scroll" data-vscroll><div class="pv-pages" data-vpages></div></div></div></section>'''
     shell = f'''<div class="edh eds pdfapp" id="main" data-signin="{p.account('signin/')}">
 {SPLASH.format(suite_app_icon("pdfdraft", 100))}
 {app_bar(p, 'pdfdraft')}
@@ -1439,7 +1474,8 @@ def pdfdraft_page(L):
 <nav class="pd-nav" data-pdfmenu-pop aria-label="PDFDraft">{nav}</nav>
 <div class="edh-searchwrap pd-search"><label class="edh-search eds-search sm"><span class="edh-sic">{suite_icon("search", 18)}</span><input type="search" data-search autocomplete="off" placeholder="{t("Search tools", "دوّر في الأدوات")}" aria-label="{t("Search tools", "دوّر في الأدوات")}"></label><div class="edh-searchpop" data-search-pop hidden></div></div>
 <div class="eds-acts">{help_and_bell(p)}{account_menu(p)}</div></header>
-<main class="edh-main pd-main">{work}{home}{docs}{allpane}</main></div>
+<main class="edh-main pd-main">{work}{viewer}{home}{docs}{allpane}</main></div>
+<script type="module" src="{p.asset("js/pdf-viewer.js")}"></script>
 '''
     desc = t('PDFDraft on the web: merge, split, organize, sign and convert PDFs in your browser.', 'PDFDraft على الويب: ادمج وقسّم ورتّب ووقّع وحوّل ملفات PDF في متصفحك.')
     page_frame(p, 'PDFDraft', desc, shell, ('suite-web.js', 'cloud-files.js', 'pdf-core.js', 'pdfdraft.js'), icon='pdfdraft')
@@ -1816,6 +1852,17 @@ if __name__ == '__main__':
                    + f'<url><loc>{aloc(x)}</loc><lastmod>{today}</lastmod><xhtml:link rel="alternate" hreflang="en" href="{loc(x)}"/><xhtml:link rel="alternate" hreflang="ar" href="{aloc(x)}"/></url>' for x in pub)
     open(os.path.join(OUT, 'sitemap.xml'), 'w').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">' + urls + '</urlset>\n')
     open(os.path.join(OUT, '2ab7d6cb39b5110fcb22122fd1796bac.txt'), 'w').write('2ab7d6cb39b5110fcb22122fd1796bac')
+    # PDFDraft installs as its own app and opens PDFs from the computer (file_handlers + launchQueue in pdf-viewer.js).
+    # One manifest per host and language, picked by pdf-viewer.js, since start_url and scope are host paths.
+    for host, base in (('account', '/pdfdraft/'), ('pdf', '/')):
+        for lang, pre in (('en', ''), ('ar', 'ar/')):
+            start = (base + pre) if host == 'pdf' else ('/' + pre + 'pdfdraft/')
+            open(os.path.join(OUT, 'assets', 'pwa', f'pdfdraft-{host}-{lang}.webmanifest'), 'w').write(json.dumps({
+                'id': start, 'name': 'PDFDraft', 'short_name': 'PDFDraft', 'lang': lang, 'dir': 'rtl' if lang == 'ar' else 'ltr',
+                'description': 'Open, read and work on PDFs in your browser.' if lang == 'en' else 'افتح واقرا واشتغل على ملفات PDF في متصفحك.',
+                'start_url': start, 'scope': start, 'display': 'standalone', 'background_color': '#ffffff', 'theme_color': '#1c1c1d',
+                'icons': [{'src': f'/assets/pwa/pdfdraft-{n}.png', 'sizes': f'{n}x{n}', 'type': 'image/png'} for n in (192, 512)] + [{'src': '/assets/brand/app-pdfdraft.svg', 'sizes': 'any', 'type': 'image/svg+xml'}],
+                'file_handlers': [{'action': start, 'accept': {'application/pdf': ['.pdf']}, 'launch_type': 'single-client'}]}, ensure_ascii=False))
     open(os.path.join(OUT, 'manifest.webmanifest'), 'w').write(json.dumps({'name':'EffectDraft','short_name':'EffectDraft','start_url':'/','display':'standalone','background_color':'#09090b','theme_color':'#09090b','icons':[{'src':'/assets/brand/og-image.png','sizes':'1200x630','type':'image/png'}]}))
     # AI search bots may fetch and cite pages; AI training crawlers may not take the content
     ai_allow = ''.join(f'User-agent: {b}\nAllow: /\nDisallow: /account/\nDisallow: /ar/account/\nDisallow: /checkout/\nDisallow: /ar/checkout/\nDisallow: /api/\n\n' for b in ('OAI-SearchBot', 'ChatGPT-User', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot'))

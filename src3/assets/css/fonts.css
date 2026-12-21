@@ -1,7 +1,7 @@
 /* Draft Fonts — effectdraft.com/fonts */
 /* selection in the app colours: --sel/--sel-ink are set per family in fonts.js */
 .fx-main ::selection{background:var(--sel,#d65bff);color:var(--sel-ink,#fff)}
-.fx-brand{gap:10px;font:700 18px var(--head);color:#fff;height:22px;display:flex;align-items:center}
+.fx-brand{gap:10px;font:700 18px var(--head);color:var(--ink);height:22px;display:flex;align-items:center}
 .nav .count{display:inline-flex;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--ink);color:#0b0b0d;font-size:12.5px;align-items:center;justify-content:center}
 .fx-main{padding-top:64px;min-height:80vh;outline:none}
 .fx-hero{padding:clamp(56px,9vw,120px) 0 40px}
@@ -160,7 +160,7 @@ pre.code{margin:0;padding:16px;border-radius:12px;background:#0b0b0d;box-shadow:
 .fx-in{animation:rise .7s var(--ease) var(--d,0ms) backwards}
 .fx-title{font-size:clamp(40px,6vw,72px)}
 /* shelves scroll edge to edge, outside the page wrap, cards never clipped by it */
-.rail{width:100vw;max-width:100vw;margin-inline:calc(50% - 50vw);padding-inline:max(20px,calc(50vw - var(--wrap)/2));scroll-padding-inline:max(20px,calc(50vw - var(--wrap)/2));scroll-snap-type:x proximity;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.rail{box-sizing:border-box;width:100vw;max-width:100vw;margin-inline:calc(50% - 50vw);padding-inline:max(20px,calc(50vw - var(--wrap)/2));scroll-padding-inline:max(20px,calc(50vw - var(--wrap)/2));scroll-snap-type:x proximity;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .rail::-webkit-scrollbar{display:none}
 @media(max-width:700px){
 .rail{grid-auto-columns:min(82vw,340px);padding-inline:20px;scroll-padding-inline:20px}
@@ -205,7 +205,7 @@ html[data-theme="light"] .pill[aria-pressed="true"]{color:#fff}
 .fx-brand svg{border-radius:6px}
 
 /* the EffectDraft app bar sits above Draft Fonts' own header, like every EffectDraft web app */
-.ab{position:fixed;top:0;left:0;right:0}
+body:has(.fx-main)>.ab{position:fixed;top:0;left:0;right:0;z-index:60}
 .ab~.nav{top:56px}
 .ab~main,.ab~.fx-main{margin-top:56px}
 @media (max-width:760px){.ab~.nav{top:52px}.ab~main,.ab~.fx-main{margin-top:52px}}
@@ -252,3 +252,16 @@ html[data-theme="light"] body:has(.ab) .fx-main{background:radial-gradient(70% 5
 .ab~.nav .wrap,.ab~.nav.compact .wrap{height:64px!important}
 html[data-theme="light"] .ab~.nav{background:#fff!important;box-shadow:0 1px 0 #0000001a!important}
 .ab~main,.ab~.fx-main{padding-top:64px}
+/* dialogs: one clean text field per row, matching the dialog's theme (was a dark pill inside a bordered box) */
+.dlg-box .field,.dlg-box .field:focus-within,.dlg-box .field:hover{display:block;min-height:0;padding:0;border:0;border-radius:0;background:none!important;box-shadow:none!important;animation:none}
+.dlg-box .field input,.dlg-box .field select{display:block;width:100%;box-sizing:border-box;min-height:0;height:48px;padding:0 16px;border:0;border-radius:12px;background:#232327;color:#f2f2f2;font:inherit;font-size:16px;box-shadow:inset 0 0 0 1px #ffffff26;outline:0;transition:box-shadow .15s}
+.dlg-box .field input:hover,.dlg-box .field select:hover{box-shadow:inset 0 0 0 1px #ffffff4d}
+.dlg-box .field input:focus,.dlg-box .field select:focus{background:#232327;box-shadow:inset 0 0 0 2px #7C6CFF}
+.dlg-box .field input::selection{background:#7C6CFF;color:#fff}
+.dlg-box .checks{column-gap:16px}
+.dlg-box .checks label{padding:0 4px;border-radius:8px;cursor:pointer}.dlg-box .checks label:hover{background:#ffffff0a}
+.dlg-box input[type=checkbox]{accent-color:#7C6CFF}
+html[data-theme="light"] .dlg-box .field input,html[data-theme="light"] .dlg-box .field select{background:#f4f4f6;color:#111;box-shadow:inset 0 0 0 1px #0000001f}
+html[data-theme="light"] .dlg-box .field input:focus,html[data-theme="light"] .dlg-box .field select:focus{background:#fff;box-shadow:inset 0 0 0 2px #7C6CFF}
+html[data-theme="light"] .dlg-box .checks label:hover{background:#0000000a}
+html[data-theme="light"] .dlg-box label{color:#3a3a40}

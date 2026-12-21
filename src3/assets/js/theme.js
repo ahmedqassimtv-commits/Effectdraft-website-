@@ -13,6 +13,8 @@
     return 'dark';
   };
   var apply = function (v) {
+    // the web apps are dark in both themes (they carry data-theme-lock); the saved choice is kept for the rest of the site
+    if (document.documentElement.getAttribute('data-theme-lock')) v = document.documentElement.getAttribute('data-theme-lock');
     document.documentElement.dataset.theme = v;
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', v === 'light' ? '#ffffff' : '#09090b');
