@@ -473,11 +473,15 @@ function open(key, keepFiles) {
   tool = key; if (!keepFiles) { files = []; images = []; }
   titleEl.textContent = TOOLS[key].t; descEl.textContent = TOOLS[key].d;
   work.hidden = false; status(''); renderBody();
+  document.body.classList.add('pdf-tool-open');
   history.replaceState(null, '', '#' + key);
   work.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 $$('[data-pdf-tool]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); open(a.dataset.pdfTool); }));
-$('[data-pdf-close]').addEventListener('click', () => { work.hidden = true; history.replaceState(null, '', location.pathname); });
+const closeTool = () => { work.hidden = true; document.body.classList.remove('pdf-tool-open'); history.replaceState(null, '', location.pathname); };
+$('[data-pdf-close]').addEventListener('click', closeTool);
+// the rail switches panes inside the app; picking one leaves an open tool
+$$('[data-pdftab]').forEach(b => b.addEventListener('click', () => { if (!work.hidden) closeTool(); }));
 const hero = $('[data-pdf-hero-upload]');
 if (hero) hero.addEventListener('change', async () => {
   const list = [...hero.files]; if (!list.length) return;

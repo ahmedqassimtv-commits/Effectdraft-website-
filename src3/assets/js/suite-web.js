@@ -108,11 +108,38 @@ chips.forEach(b => b.addEventListener('click', () => { cat = b.dataset.filter; p
 
 // tabs: Home kinds, Create kinds, PDFDraft panes, Files panes
 const homeTabs = $$('[data-tab]');
+const ccBtn = $('[data-cc-toggle]'), minis = $('[data-minis]');
+const openMinis = on => { if (!ccBtn || !minis) return; minis.hidden = !on; ccBtn.setAttribute('aria-expanded', String(on)); };
+if (ccBtn) ccBtn.addEventListener('click', () => openMinis(minis.hidden));
 homeTabs.forEach(b => b.addEventListener('click', () => { press(homeTabs, b); const k = b.dataset.tab;
-  $$('[data-minis] [data-cat]').forEach(m => { m.hidden = k !== 'all' && m.dataset.cat !== k; }); }));
+  $$('[data-minis] [data-cat]').forEach(m => { m.hidden = k !== 'all' && m.dataset.cat !== k; });
+  if (k !== 'all') openMinis(true); }));
+
+// Home promo card: closing it is remembered on this browser
+const promo = $('[data-promo]');
+try { if (promo && localStorage.getItem('ed-promo-closed') === '1') promo.hidden = true; } catch (e) {}
+$$('[data-promo-close]').forEach(b => b.addEventListener('click', () => { if (promo) promo.hidden = true;
+  try { localStorage.setItem('ed-promo-closed', '1'); } catch (e) {} }));
+
+// rows of cards that scroll sideways, with arrows that hide at each end
+$$('.eds-rowwrap').forEach(w => { const row = $('[data-row]', w), prev = $('[data-row-prev]', w), next = $('[data-row-next]', w);
+  if (!row) return; const rtl = getComputedStyle(row).direction === 'rtl';
+  const upd = () => { const x = Math.abs(row.scrollLeft), max = row.scrollWidth - row.clientWidth - 2;
+    if (prev) prev.hidden = x <= 2; if (next) next.hidden = x >= max; };
+  const go = d => row.scrollBy({ left: d * (rtl ? -1 : 1) * row.clientWidth * .8, behavior: 'smooth' });
+  if (prev) prev.addEventListener('click', () => go(-1)); if (next) next.addEventListener('click', () => go(1));
+  row.addEventListener('scroll', upd, { passive: true }); addEventListener('resize', upd); upd(); });
+
+// Benefits pills
+const bpills = $$('[data-bpill]');
+bpills.forEach(b => b.addEventListener('click', () => { press(bpills, b); const k = b.dataset.bpill;
+  $$('[data-bpane]').forEach(c => { c.hidden = k !== 'foryou' && !c.dataset.bpane.split(' ').includes(k)
+    || k === 'foryou' && !c.dataset.bpane.split(' ').includes('foryou'); });
+  $$('.edh-sec').forEach(sec => { const items = $$('[data-bpane]', sec); if (items.length) sec.hidden = items.every(i => i.hidden); }); }));
 const ctabs = $$('[data-ctab]');
 ctabs.forEach(b => b.addEventListener('click', () => { press(ctabs, b); const k = b.dataset.ctab;
-  $$('[data-cards] [data-tabk]').forEach(c => { c.hidden = k !== 'all' && c.dataset.tabk !== k; }); }));
+  $$('[data-cards] [data-tabk]').forEach(c => { c.hidden = k !== 'all' && c.dataset.tabk !== k; });
+  $$('[data-ctabk]').forEach(c => { c.hidden = k !== 'all' && c.dataset.ctabk !== k; }); }));
 const pdfTabs = $$('[data-pdftab]');
 const showPdfPane = k => { pdfTabs.forEach(b => { const on = b.dataset.pdftab === k;
     b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
@@ -127,7 +154,7 @@ fileTabs.forEach(b => b.addEventListener('click', () => { press(fileTabs, b);
 (() => {
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 const main = $('.edh-main'); if (!main) return;
-const els = [...main.querySelectorAll(':scope > *, .edh-cards > *, .edh-apps > *, .edh-minis > *, .edh-feats > *, .edh-tiles > *')];
+const els = [...main.querySelectorAll(':scope > *, .edh-cards > *, .edh-apps > *, .edh-minis > *, .edh-feats > *, .edh-tiles > *, .eds-apps > *, .eds-esss > *, .eds-feats > *')];
 const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }),
   { root: main, threshold: 0, rootMargin: '0px 0px -6% 0px' });
 els.forEach((el, i) => { el.classList.add('fx'); el.style.setProperty('--d', (i % 8) * 70 + 'ms'); io.observe(el); });
