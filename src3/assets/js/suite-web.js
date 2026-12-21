@@ -12,8 +12,13 @@ const T = (en, ar) => AR ? ar : en;
 const ready = () => root.classList.add('ready');
 setTimeout(ready, 1500);
 
+const appNext = () => {
+  const k = { 'pdf.effectdraft.com': 'pdf', 'ai.effectdraft.com': 'ai', 'quick.effectdraft.com': 'quick', 'foto.effectdraft.com': 'foto' }[location.host];
+  if (!k) return location.pathname;
+  return k === 'quick' && /\/editor\/?$/.test(location.pathname) ? 'quick-editor' : k;
+};
 fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' }).then(r => {
-  if (r.status === 401) { location.href = root.dataset.signin + '?next=' + encodeURIComponent(location.pathname); return null; }
+  if (r.status === 401) { location.href = root.dataset.signin + '?next=' + encodeURIComponent(appNext()); return null; }
   return r.ok ? r.json() : null;
 }).then(j => {
   const u = j && j.user; ready(); if (!u) return;

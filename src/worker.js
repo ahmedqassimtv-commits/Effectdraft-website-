@@ -2328,8 +2328,12 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
         const destHost = /^\/(admin|activate)(\/|\?|$)/.test(dest) ? 'https://effectdraft.com' : 'https://account.effectdraft.com';
         // Exact sentinel only: Google sign-in that started on the exchange
         // returns to the exchange home (never a caller-supplied URL).
+        const APP_DEST = { '/app-pdf': 'pdf', '/app-ai': 'ai', '/app-quick': 'quick', '/app-quick-editor': 'quick', '/app-foto': 'foto' };
         const destUrl = dest === '/exchange-home'
-          ? 'https://exchange.effectdraft.com/' + (st.lang === 'ar' ? 'ar/' : '') : destHost + dest;
+          ? 'https://exchange.effectdraft.com/' + (st.lang === 'ar' ? 'ar/' : '')
+          : Object.hasOwn(APP_DEST, dest)
+            ? 'https://' + APP_DEST[dest] + '.effectdraft.com/' + (st.lang === 'ar' ? 'ar/' : '') + (dest === '/app-quick-editor' ? 'editor' : '')
+            : destHost + dest;
         const oh = new Headers({ Location: destUrl, 'Cache-Control': 'no-store' });
         await recordAuthEvent(env, req, userId, ou.isNew ? 'signup' : 'signin', p);
         oh.append('Set-Cookie', sessionCookie(await createSession(env, userId)));
