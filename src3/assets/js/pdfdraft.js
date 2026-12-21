@@ -225,7 +225,7 @@ async function initOrganize() {
       '<button type="button" class="edh-ib" data-protate="' + i + '" aria-label="' + T('Rotate', 'دوّر') + '">⟳</button>' +
       '<button type="button" class="edh-ib" data-pdelete="' + i + '" aria-label="' + T('Delete', 'احذف') + '">' + (s.deleted ? '↩' : '✕') + '</button>' +
       '</span></article>').join('') + '</div>' +
-      '<p class="edh-muted">' + T('Previews are the real pages, shown by your browser. Large files preview the first 48 pages.',
+      '<p class="edh-muted">' + T('Previews are the real pages, shown by your browser. Large files show the first 200 pages.',
         'المعاينات هي الصفحات الحقيقية، والمتصفح بيعرضها. الملفات الكبيرة بتعاين أول 48 صفحة.') + '</p>';
     $$('[data-pmove]', box).forEach(b => b.addEventListener('click', () => {
       const i = +b.dataset.i, j = i + (+b.dataset.pmove);
@@ -238,8 +238,11 @@ async function initOrganize() {
   };
   const thumbCache = {};
   const thumbs = async () => {
-    for (const el of $$('[data-thumb]', box).slice(0, 48)) {
+    for (const el of $$("[data-thumb]", box).slice(0, 200)) {
       const i = +el.dataset.thumb;
+      if (!thumbCache[i] && window.EDPDFView && window.EDPDFView.thumb && files[0]) { // the real page, drawn by the page renderer
+        try { const url = await window.EDPDFView.thumb(files[0].file, i, 240); thumbCache[i] = url; el.innerHTML = '<img alt="' + T('Page ', 'صفحة ') + (i + 1) + '" src="' + url + '">'; continue; } catch {} }
+      if (thumbCache[i] && thumbCache[i].startsWith('data:')) { if (!el.querySelector('img')) el.innerHTML = '<img alt="" src="' + thumbCache[i] + '">'; continue; }
       if (!thumbCache[i]) {
         try { const bytes = await P.build(P.pagesOf(doc, [i]));
           thumbCache[i] = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })); }
