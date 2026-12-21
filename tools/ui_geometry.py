@@ -27,7 +27,7 @@ PAGES = ['', 'apps/', 'plans/', 'suite/', 'learn/', 'about/', 'contact/', 'help/
 # pages where every menu, panel and dialog is also opened and measured
 OPEN = ['', 'fonts/', 'fonts/#browse', 'fonts/#family-cairo', 'fonts/#projects', 'quickdraft/', 'quickdraft/editor/', 'fotodraft/', 'create/', 'account/', 'account/profile/', 'account/privacy/', 'account/downloads/', 'account/home/', 'account/files/', 'account/pdfdraft/', 'account/ai/']
 OPEN_SIZES = {('en', 390), ('ar', 390), ('ar', 768), ('ar', 1280), ('en', 1440)}
-SIZES = [('en', 320), ('en', 390), ('ar', 390), ('en', 600), ('ar', 768), ('en', 1024), ('ar', 1280), ('en', 1440), ('en', 1920)]
+SIZES = [('en', 320), ('en', 390), ('ar', 390), ('en', 600), ('ar', 768), ('en', 920), ('en', 1024), ('en', 1040), ('ar', 1280), ('en', 1440), ('en', 1920)]
 JS = r"""(MIN)=>{
  const out=[],name=e=>{const c=typeof e.className=='string'?e.className.trim().split(/\s+/).slice(0,2).join('.'):'';return e.tagName.toLowerCase()+(e.id?'#'+e.id:'')+(c?'.'+c:'')};
  const root=[...document.querySelectorAll('dialog[open]')].pop()||document.body;
