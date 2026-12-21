@@ -32,7 +32,7 @@ PAGES = ['', 'apps/', 'plans/', 'suite/', 'learn/', 'about/', 'contact/', 'help/
 # pages where every menu, panel and dialog is also opened and measured
 OPEN = ['', 'fonts/', 'fonts/#browse', 'fonts/#family-cairo', 'fonts/#projects', 'quickdraft/', 'quickdraft/editor/', 'fotodraft/', 'create/', 'account/', 'account/profile/', 'account/privacy/', 'account/downloads/', 'account/home/', 'account/files/', 'account/pdfdraft/', 'account/ai/']
 OPEN_SIZES = {('en', 390), ('ar', 390), ('ar', 770), ('ar', 1280), ('en', 1440)}
-SIZES = [('en', 320), ('en', 390), ('ar', 390), ('en', 600), ('ar', 770), ('en', 770), ('en', 920), ('en', 1024), ('en', 1040), ('ar', 1280), ('en', 1440), ('en', 1920)]
+SIZES = [('en', 320), ('en', 390), ('ar', 390), ('en', 600), ('ar', 770), ('en', 770), ('en', 920), ('ar', 910), ('en', 1024), ('en', 1040), ('ar', 1280), ('en', 1440), ('en', 1920)]
 JS = r"""(MIN)=>{
  const out=[],name=e=>{const c=typeof e.className=='string'?e.className.trim().split(/\s+/).slice(0,2).join('.'):'';return e.tagName.toLowerCase()+(e.id?'#'+e.id:'')+(c?'.'+c:'')};
  const root=[...document.querySelectorAll('dialog[open]')].pop()||document.body;
@@ -48,7 +48,7 @@ JS = r"""(MIN)=>{
   const rad=parseFloat(s.borderTopLeftRadius)||0,painted=s.backgroundColor!='rgba(0, 0, 0, 0)'||s.backgroundImage!='none'||s.boxShadow!='none'||parseFloat(s.borderTopWidth)>0;
   const ctl=e.matches('button,input:not([type=hidden]),select,textarea,[role=button],[role=switch]');
   const v=clipR(e,r); if(v.right-v.left<6||v.bottom-v.top<6)continue;
-  if(ctl&&(v.right>innerWidth+1.5||v.left<-1.5)&&v.left<innerWidth&&v.right>0)out.push(['off',name(e),v.left.toFixed(0)+'..'+v.right.toFixed(0)]);
+  if((ctl||painted&&rad>=8&&e.matches('a:not(.skip)'))&&(v.right>innerWidth+1.5||v.left<-1.5)&&v.left<innerWidth&&v.right>0)out.push(['off',name(e),v.left.toFixed(0)+'..'+v.right.toFixed(0)]);
   if((painted&&rad>=4)||ctl)box.push({e,r:v,full:r,rad,l:layer(e),painted,ctl,s});
   const own=[...e.childNodes].some(n=>n.nodeType==3&&n.data.trim());
   if(own&&!e.closest('.poster,.spec')){const g=document.createRange();for(const n of e.childNodes)if(n.nodeType==3&&n.data.trim()){g.selectNodeContents(n);for(const q of g.getClientRects()){const cut=s.overflowX!='visible';if(cut&&s.textOverflow!='ellipsis'&&s.webkitLineClamp=='none'&&(q.left<r.left-1||q.right>r.right+1))out.push(['clip',name(e),e.textContent.trim().slice(0,30)]);
