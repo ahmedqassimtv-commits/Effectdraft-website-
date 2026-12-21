@@ -38,8 +38,8 @@ and PDFDraft), not a detached list:
 | Nemotron 3.5 Super VL | PDFDraft | Your documents and files |
 | Gemma 4 31B | FotoDraft | Arabic captions and text |
 | Nemotron 3.5 Lightning | QuickDraft | Fast ideas and titles |
-| Flint 1.0 | InterfaceDraft | Code and interfaces |
-| Dots 3 Note | DocumentDraft | Notes and summaries |
+| Flint 1.1 | InterfaceDraft | Code and interfaces |
+| GLM 5.3 | DocumentDraft | Notes and summaries |
 
 The list is `AI_MODELS` in `src/worker.js`; free models rotate upstream, so
 expect to edit it.
@@ -48,8 +48,10 @@ Every request sends the chosen model first and the rest of the chain after it
 in OpenRouter's `models` array: if the chosen model is rate-limited, busy or
 gone, OpenRouter switches to the next free model in the same request. The
 response names the model that actually answered (`fellBack: true` when it is
-not the pick), and the page shows that. An empty/failed answer is retried
-once with the chain rotated before giving up.
+not the pick), and the page shows that. If the chain request itself fails
+(one rotated id can do that), the Worker walks the models one by one until
+one answers. Model ids were checked against OpenRouter's live catalogue on
+2026-12-21 (Flint had already moved v1.0 → v1.1).
 
 ## Daily limit
 
