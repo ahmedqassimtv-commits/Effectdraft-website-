@@ -1654,7 +1654,7 @@ export default {
     // pdf.effectdraft.com = PDFDraft, ai.effectdraft.com = Draft AI, quickdraft.effectdraft.com = QuickDraft.
     // The pages are the same files as under account.effectdraft.com; /api and /assets pass through.
     const APP_HOSTS = { 'pdf.effectdraft.com': { '': '/account/pdfdraft/' }, 'ai.effectdraft.com': { '': '/account/ai/' },
-      'quickdraft.effectdraft.com': { '': '/quickdraft/', '/editor': '/quickdraft/editor/' } };
+      'quick.effectdraft.com': { '': '/quickdraft/', '/editor': '/quickdraft/editor/' } };
     if (APP_HOSTS[url.host]) {
       const a = APP_HOSTS[url.host], ar = path === '/ar' || path.startsWith('/ar/');
       const rest = (ar ? path.slice(3) : path).replace(/\/$/, '');
