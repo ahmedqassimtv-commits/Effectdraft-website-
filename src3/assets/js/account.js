@@ -268,10 +268,10 @@ function barSwitches() { if (!window.EDBar) return; const h = window.EDBar.hidde
 barSwitches();
 $$('[data-clear]').forEach(b => { const keys = b.dataset.clear.split(','), has = () => keys.some(k => { try { return localStorage.getItem(k) != null; } catch { return false; } });
   const sync = () => { b.disabled = !has(); if (b.disabled) b.textContent = T('Nothing saved', 'مفيش حاجة محفوظة'); }; sync();
-  b.addEventListener('click', () => { keys.forEach(k => { try { localStorage.removeItem(k); } catch {} }); sync(); }); });
+  b.addEventListener('click', () => { keys.forEach(k => { try { localStorage.removeItem(k); } catch {} }); if (keys.includes('ed-recent-files')) try { indexedDB.deleteDatabase('ed-files'); } catch {} sync(); }); });
 const store = $('[data-ax-store]');
 if (store) fetch('/api/cloud/files', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(j => { if (!j) return;
-  const used = j.usedBytes ?? j.used ?? 0, all = j.quotaBytes ?? j.quota ?? 524288000, mb = n => n < 1048576 ? Math.ceil(n / 1024) + T(' KB', ' كيلوبايت') : Math.round(n / 1048576) + T(' MB', ' ميجابايت');
+  const z = j.usage || j, used = z.usedBytes ?? z.used ?? 0, all = z.quotaBytes ?? z.quota ?? 524288000, mb = n => n < 1048576 ? Math.ceil(n / 1024) + T(' KB', ' كيلوبايت') : Math.round(n / 1048576) + T(' MB', ' ميجابايت');
   store.querySelector('i').style.width = Math.min(100, 100 * used / all) + '%'; store.querySelector('[data-ax-used]').textContent = T(`${mb(used)} of ${mb(all)} used`, `مستخدم ${mb(used)} من ${mb(all)}`); }).catch(() => {});
 })();
 

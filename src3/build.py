@@ -156,11 +156,20 @@ def roll(text):
 def nav(p, cur):
     links = [('apps/', 'apps'), ('quickdraft/', 'web'), ('suite/', 'suite'), ('draft-ai/', 'ai'), ('fonts/', 'fonts'), ('plans/', 'plans')]
     label = lambda k: p.t('Web apps', 'تطبيقات الويب') if k == 'web' else p.w(k)
-    li = ''.join(f'<li><a href="{p.fonts() if k == 'fonts' else p.href(h)}"{" aria-current=page" if cur == k else ""}>{roll(label(k))}</a></li>' for h, k in links)
+    # on phones the menu is three groups: the web apps with their icons, then the site, then the account
+    head_ = lambda s_: f'<li class="m-only m-h" aria-hidden="true">{s_}</li>'
+    tiles = ''.join(f'<a class="m-app" href="{h}">{suite_app_icon(k, 44)}<span>{n}</span></a>' for k, n, h in (
+        ('draftai', 'Draft AI', p.account('ai/')), ('quickdraft', 'QuickDraft', p.href('quickdraft/')), ('fotodraft', 'FotoDraft', p.href('fotodraft/')),
+        ('pdfdraft', 'PDFDraft', p.account('pdfdraft/')), ('draftfonts', p.t('Draft Fonts', 'الخطوط'), p.fonts()), ('effectdraft-suite', p.t('All your apps', 'كل تطبيقاتك'), p.account('apps/'))))
+    mtop = head_(p.t('On the web', 'على الويب')) + f'<li class="m-only m-apps">{tiles}</li>' + head_('EffectDraft')
+    space = f'<li class="m-only"><a href="{p.href("suite/")}">{roll("EffectDraft Space")}</a></li>'
+    mend = space + ''.join(f'<li class="m-only"><a href="{h}">{roll(n)}</a></li>' for n, h in ((p.t('Learn', 'تعلّم'), p.href('learn/')), (p.t('Help', 'المساعدة'), p.sub('help')))) + head_(p.t('Your account', 'حسابك'))
+    label = lambda k: p.t('Web apps', 'تطبيقات الويب') if k == 'web' else p.w(k)
+    li = ''.join(f'<li{" class=d-only" if k in ("web", "ai", "fonts", "suite") else ""}><a href="{p.fonts() if k == 'fonts' else p.href(h)}"{" aria-current=page" if cur == k else ""}>{roll(label(k))}</a></li>' for h, k in links)
     return f'''<header class="nav" id="nav">
 <div class="wrap">
 <a class="logo split" href="https://effectdraft.com/{p.root}" aria-label="{p.t("EffectDraft home", "الصفحة الرئيسية لـ EffectDraft")}"><span class="lg-a"><img src="{p.asset("brand/effectdraft-logo-white.svg")}" alt="EffectDraft" width="150" height="20"></span><span class="lg-b" aria-hidden="true"><img src="{p.asset("brand/effectdraft-logo-white.svg")}" alt="" width="150" height="20"></span></a>
-<ul id="menu"><li class="pill" aria-hidden="true"></li>{li}<li class="m-only"><a href="{p.account('signin/')}">{roll(p.t("Sign in", "تسجيل الدخول"))}</a></li><li class="m-only m-cta"><a class="btn wlb" data-start-cta data-home="{p.account("home/")}" data-label-in="{E(p.t("Open EffectDraft", "افتح EffectDraft"))}" href="{p.account("signup/")}">{roll(p.t("Start free", "ابدأ مجانًا"))}</a></li></ul>
+<ul id="menu"><li class="pill" aria-hidden="true"></li>{mtop}{li}{mend}<li class="m-only"><a href="{p.account('signin/')}">{roll(p.t("Sign in", "تسجيل الدخول"))}</a></li><li class="m-only m-cta"><a class="btn wlb" data-start-cta data-home="{p.account("home/")}" data-label-in="{E(p.t("Open EffectDraft", "افتح EffectDraft"))}" href="{p.account("signup/")}">{roll(p.t("Start free", "ابدأ مجانًا"))}</a></li></ul>
 {lang_link(p)}
 {theme_btn(p)}
 <a class="signin" href="{p.account('signin/')}">{roll(p.t("Sign in", "تسجيل الدخول"))}</a>
@@ -759,7 +768,7 @@ def account_page(L, path=''):
         body += card(t('Kept in this browser', 'محفوظ في المتصفح ده'), t('Some work stays on your computer and never reaches us. Clear it here if you share this computer.', 'فيه شغل بيفضل على جهازك وما بيوصلناش. امسحه من هنا لو الجهاز مشترك.'),
                      clear('ed-pdf-sig', t('Your PDFDraft signature', 'توقيعك في PDFDraft'), t('Saved for Fill and sign.', 'محفوظ لأداة املأ ووقّع.'))
                      + clear('ed-ai-hist,ed-ai-cols', t('Draft AI history', 'سجل Draft AI'), t('Your questions, answers and collections.', 'أسئلتك والردود والمجموعات.'))
-                     + clear('ed-recent-files', t('Recent files list', 'قايمة الملفات الأخيرة'), t('Names only. Your files are not deleted.', 'الأسامي بس. ملفاتك مش هتتمسح.')))
+                     + clear('ed-recent-files', t('Recent PDFs', 'ملفات PDF الأخيرة'), t('The list, and the copies kept here so you can open them again. Your stored files are not deleted.', 'القايمة، والنسخ المحفوظة هنا عشان تفتحها تاني. ملفاتك المخزنة مش هتتمسح.')))
         body += card(t('Delete account', 'حذف الحساب'), t('Your account, files and settings are deleted for good within 30 days. This cannot be undone.', 'حسابك وملفاتك وإعداداتك بيتحذفوا نهائيًا خلال 30 يوم. مفيش رجوع بعد كده.'),
                      btn(t('Delete my account', 'احذف حسابي'), 'data-acct="delete"', 'btn danger sm') + f'<p class="ax-links"><a href="{p.href("privacy/")}">{t("Privacy policy", "سياسة الخصوصية")}</a><a href="{p.href("terms/")}">{t("Terms of use", "شروط الاستخدام")}</a></p>'
                      + f"""<dialog class="ac-dlg" id="delDlg"><form method="dialog"><h3>{t("Delete your account?", "تحذف حسابك؟")}</h3><p>{t("Type DELETE to confirm.", "اكتب DELETE للتأكيد.")}</p><div class="field"><div class="inp"><input name="confirm" dir="ltr" autocomplete="off" aria-label="DELETE"></div></div>
@@ -886,7 +895,7 @@ PDF_TOOLS = [
     ('ocr', ('tools', 'convert'), 'search', 'OCR — read scans', 'OCR — اقرأ الممسوح', 'Make scanned pages searchable.', 'خلّي الصفحات الممسوحة قابلة للبحث.', False),
     ('protect', ('tools',), 'link', 'Password protect', 'احمِ بكلمة مرور', 'Lock the file, or unlock one you own.', 'اقفل الملف، أو افتح ملف بتاعك.', False),
     ('edit-text', ('edit',), 'type', 'Edit the text', 'عدّل النص', 'Change words already on the page.', 'غيّر كلام موجود أصلًا في الصفحة.', False),
-    ('forms', ('discover', 'edit'), 'list', 'Fill and sign', 'املأ ووقّع', 'Type on any form, tick boxes, add the date and your signature.', 'اكتب على أي نموذج، وعلّم الخانات، وضيف التاريخ وتوقيعك.', True),
+    ('forms', ('discover', 'edit'), 'pen', 'Fill and sign', 'املأ ووقّع', 'Type on any form, tick boxes, add the date and your signature.', 'اكتب على أي نموذج، وعلّم الخانات، وضيف التاريخ وتوقيعك.', True),
 ]
 PDF_TOOL = {x[0]: x for x in PDF_TOOLS}
 
@@ -1483,7 +1492,7 @@ def fotodraft_web(L):
     def m(key, label, items):
         return (f'<span class="hd-wrap"><button type="button" class="qe-tb" data-dd="fd-{key}" aria-expanded="false">{label}{suite_icon("chevronDown", 14)}</button>'
                 f'<span class="qe-pop" data-dd-pop="fd-{key}" hidden>{"".join(item(*x) for x in items)}</span></span>')
-    menus = (m('file', t('File', 'ملف'), [('new', t('New or open…', 'جديد أو فتح…'), ''), ('open', t('Open a photo or .fdraft', 'افتح صورة أو ملف .fdraft'), ''), ('-', '', ''),
+    menus = (m('file', t('File', 'ملف'), [('new', t('New or open…', 'جديد أو فتح…'), ''), ('open', t('Open…', 'افتح…'), t('Pictures, PSD, PSB, AI, PDF and .fdraft', 'صور وPSD وPSB وAI وPDF و.fdraft')), ('-', '', ''),
               ('save-cloud', t('Save to EffectDraft Files', 'احفظ في ملفات EffectDraft'), t('The picture and the editable file, Ctrl S', 'الصورة والملف اللي يتعدّل، Ctrl S')),
               ('save-fd', t('Download the editable .fdraft', 'نزّل ملف .fdraft اللي يتعدّل'), t('Layers, text and adjustments stay editable', 'الطبقات والنص والتعديلات بتفضل تتعدّل'))])
              + m('image', t('Image', 'الصورة'), [('img-size', t('Image size…', 'مقاس الصورة…'), ''), ('canvas-size', t('Canvas size…', 'مقاس اللوحة…'), ''), ('-', '', ''),
@@ -1506,7 +1515,7 @@ def fotodraft_web(L):
              f'<button type="button" class="hd-ib sm" data-zin aria-label="{t("Zoom in", "تكبير")}">+</button></span>')
     dl = (f'<span class="hd-wrap"><button type="button" class="eds-pill blue sm" data-dd="fd-dl" aria-expanded="false">{suite_icon("download", 16)}{t("Download", "نزّل")}</button>'
           f'<span class="qe-pop" data-dd-pop="fd-dl" hidden><button type="button" data-dl="png"><b>PNG</b><small>{t("Best quality, keeps transparency", "أعلى جودة، وبيحافظ على الشفافية")}</small></button>'
-          f'<button type="button" data-dl="jpg"><b>JPG</b><small>{t("Smaller file, for sharing", "ملف أصغر، للمشاركة")}</small></button><button type="button" data-dl="webp"><b>WebP</b><small>{t("Smallest, for the web", "الأصغر، للمواقع")}</small></button>'
+          f'<button type="button" data-dl="jpg"><b>JPG</b><small>{t("Smaller file, for sharing", "ملف أصغر، للمشاركة")}</small></button><button type="button" data-dl="webp"><b>WebP</b><small>{t("Smallest, for the web", "الأصغر، للمواقع")}</small></button><button type="button" data-dl="psd"><b>PSD</b><small>{t("With its layers, for other photo editors", "بالطبقات، لبرامج الصور التانية")}</small></button>'
           f'<label class="fd-q">{t("Quality", "الجودة")} <input type="range" min="40" max="100" value="92" data-q></label></span></span>')
     colors = (f'<span class="fd-colors"><label class="fd-c1" title="{t("Colour", "اللون")}"><span data-swatch></span><input type="color" data-color aria-label="{t("Colour", "اللون")}"></label>'
               f'<input type="color" class="fd-c2" data-color2 value="#ffffff" aria-label="{t("Second colour", "اللون التاني")}"><button type="button" class="fd-swap" data-swap aria-label="{t("Swap colours (X)", "بدّل الألوان (X)")}">\u21c4</button></span>')
@@ -1531,7 +1540,7 @@ def fotodraft_web(L):
              + f'<label class="fd-lop"><span>{t("Opacity", "الشفافية")} <output data-lopv>100%</output></span><input type="range" min="0" max="100" value="100" data-lopacity></label></div>'
              + f'<div class="fd-layers" data-layers></div><div class="fd-lacts">{lacts}</div></section></aside></div>\n'
              + start + f'<div class="fd-drop" data-drop hidden><div><b>{t("Drop to open", "سيبها عشان تتفتح")}</b><span>{t("Over an open photo, it comes in as a new layer.", "فوق صورة مفتوحة، بتدخل كطبقة جديدة.")}</span></div></div>'
-             + dlg + '</div>\n')
+             + dlg + f'<dialog class="ac-dlg fd-dlg" data-lost-dlg><h3>{t("The file is open", "الملف اتفتح")}</h3><p>{t("These parts are not editable here yet, so they may look different:", "الأجزاء دي لسه مش بتتعدّل هنا، فممكن تبان مختلفة:")}</p><ul class="fd-lost"></ul><form method="dialog" class="row"><button class="eds-pill blue">{t("Continue", "كمّل")}</button></form></dialog></div>\n')
     desc = t('FotoDraft on the web: edit photos with layers, adjustments, selections and crop in your browser, free with an EffectDraft account.', 'FotoDraft على الويب: عدّل الصور بالطبقات والتعديلات والتحديد والقص في متصفحك، مجانًا بحساب EffectDraft.')
     page_frame(p, 'FotoDraft', desc, shell, ('suite-web.js', 'cloud-files.js', 'fd-editor.js'), icon='fotodraft')
 
@@ -1572,7 +1581,7 @@ def pdfdraft_page(L):
 <div class="pd-bt"><span class="pd-hi">{t("Hi", "أهلًا")}<span data-me-name-comma></span> <span data-me-name></span></span>
 <h1>{t("Every PDF tool, right in your browser", "كل أدوات PDF، جوه متصفحك")}</h1><p>{t("Merge, organize, sign and convert. Your file stays on your computer while a tool works.", "ادمج ورتّب ووقّع وحوّل. ملفك بيفضل على جهازك والأداة شغالة.")}</p></div>
 <div class="pd-bb"><button type="button" class="eds-pill line" data-pdfnav="all">{t("View all tools", "شوف كل الأدوات")}</button>
-<label class="eds-pill blue"><input type="file" accept="application/pdf,.pdf" multiple data-pdf-hero-upload hidden>{t("Open a PDF", "افتح PDF")}</label></div>
+<button type="button" class="eds-pill blue" data-open-pdf>{t("Open a PDF", "افتح PDF")}</button></div>
 <button type="button" class="hd-ib sm pd-bx" data-pdf-banner-close aria-label="{t("Hide", "اخفي")}">{suite_icon("chevronDown", 18)}</button></section>
 <p class="edh-muted" data-pdf-hero-note role="status"></p>
 <div class="pd-tabsrow">{hub_tabs([("discover", t("Discover", "اكتشف")), ("tools", t("Tools", "أدوات")), ("edit", t("Edit", "تعديل")), ("convert", t("Convert", "تحويل"))], "data-pdftab")}
@@ -1623,8 +1632,12 @@ def pdfdraft_page(L):
 <button type="button" class="pd-burger" data-pdfmenu aria-expanded="false" aria-label="{t("Menu", "القائمة")}">{suite_icon("list", 22)}</button>
 <nav class="pd-nav" data-pdfmenu-pop aria-label="PDFDraft">{nav}</nav>
 <div class="edh-searchwrap pd-search"><label class="edh-search eds-search sm"><span class="edh-sic">{suite_icon("search", 18)}</span><input type="search" data-search autocomplete="off" placeholder="{t("Search tools", "دوّر في الأدوات")}" aria-label="{t("Search tools", "دوّر في الأدوات")}"></label><div class="edh-searchpop" data-search-pop hidden></div></div>
-<div class="eds-acts">{help_and_bell(p)}{account_menu(p)}</div></header>
+<div class="eds-acts"><button type="button" class="eds-pill blue sm pd-openbtn" data-open-pdf>{suite_icon("files", 16)}<span>{t("Open", "افتح")}</span></button>{help_and_bell(p)}{account_menu(p)}</div></header>
 <main class="edh-main pd-main">{work}{viewer}{home}{docs}{allpane}</main></div>
+<dialog class="ac-dlg pd-opendlg" data-opendlg aria-labelledby="openT"><div class="pd-oh"><h3 id="openT">{t("Open a PDF", "افتح PDF")}</h3><button type="button" class="hd-ib" data-open-x aria-label="{t("Close", "اقفل")}">{suite_icon("close", 18)}</button></div>
+<label class="pd-odev">{suite_icon("laptop", 24)}<span><b>{t("From this computer", "من جهازك")}</b><small>{t("Choose a file, or drop it anywhere on the page. It stays on your computer.", "اختار ملف، أو اسحبه على أي مكان في الصفحة. بيفضل على جهازك.")}</small></span><input type="file" accept="application/pdf,.pdf" multiple data-pdf-hero-upload hidden></label>
+<p class="pd-onote" data-open-note role="status"></p>
+<h4>{t("From your EffectDraft files", "من ملفاتك في EffectDraft")}</h4><div class="pd-olist"><div data-cloud-list="all" data-view="table" data-type="pdf"></div></div></dialog>
 <script type="module" src="{p.asset("js/pdf-viewer.js")}"></script>
 '''
     desc = t('PDFDraft on the web: merge, split, organize, sign and convert PDFs in your browser.', 'PDFDraft على الويب: ادمج وقسّم ورتّب ووقّع وحوّل ملفات PDF في متصفحك.')

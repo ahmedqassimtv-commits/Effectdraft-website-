@@ -22,9 +22,10 @@ const done = new WeakSet();
 
 function show(on) { document.body.classList.toggle('pdf-viewing', on); root.hidden = !on; }
 function setCur(n) { cur = n; $('[data-vpage]').value = n; $$('.vt', thumbs).forEach(t => t.classList.toggle('on', +t.dataset.p === n)); }
-async function open(blob, fname) {
+async function open(blob, fname, fromCloud = false) {
   file = blob instanceof File ? blob : new File([blob], fname || 'document.pdf', { type: 'application/pdf' }); name = file.name;
   if (window.EDPdfClose) window.EDPdfClose();
+  { const d = document.querySelector('[data-opendlg]'); if (d && d.open) d.close(); }
   show(true); $('[data-vname]').textContent = name; pagesEl.innerHTML = '<div class="v-wait"><span class="ai-spin"></span></div>'; thumbs.innerHTML = '';
   try {
     if (doc) doc.destroy();
@@ -32,7 +33,7 @@ async function open(blob, fname) {
   } catch (err) { pagesEl.innerHTML = `<div class="edh-empty"><b>${T('This PDF could not be opened.', 'الـ PDF ده ما اتفتحش.')}</b><span>${T('It may be damaged or locked with a password.', 'ممكن يكون بايظ أو مقفول بكلمة سر.')}</span></div>`; return; }
   marks = {}; markSel = null;
   $('[data-vcount]').textContent = doc.numPages; $('[data-vpage]').max = doc.numPages; rot = 0; fitW = true; await layout(); history.replaceState(null, '', location.pathname + '#view');
-  window.EDCloud && window.EDCloud.remember(name, file.size, 'pdf');
+  if (window.EDCloud && !fromCloud) { window.EDCloud.remember(name, file.size, 'pdf'); window.EDCloud.keep(name, file); }
 }
 async function layout() {
   const first = await doc.getPage(1), vw = $('[data-vscroll]').clientWidth - 48, base = first.getViewport({ scale: 1, rotation: rot });
@@ -131,9 +132,24 @@ addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].f
 if ('launchQueue' in window) window.launchQueue.setConsumer(async p => { if (p.files && p.files.length) { const f = await p.files[0].getFile(); open(f); } });
 // a link: ?open=<a file from EffectDraft Files>
 const q = new URLSearchParams(location.search).get('open');
-if (q && q.startsWith('/api/cloud/files/')) fetch(q, { credentials: 'same-origin' }).then(r => r.ok ? r.blob() : null).then(b => { if (b) open(b, new URLSearchParams(location.search).get('name') || 'document.pdf'); });
+if (q && q.startsWith('/api/cloud/files/')) openStored(q, new URLSearchParams(location.search).get('name') || 'document.pdf');
 // rows in Recent / Documents open in the viewer
-document.addEventListener('click', async e => { const r = e.target.closest('.pd-tr[data-url]'); if (!r) return; const b = await (await fetch(r.dataset.url, { credentials: 'same-origin' })).blob(); open(b, r.dataset.name); });
+document.addEventListener('click', async e => { const r = e.target.closest('.pd-tr[data-url],.pd-tr[data-local]'); if (!r) return; odlg && odlg.open && odlg.close();
+  if (r.dataset.url) return openStored(r.dataset.url, r.dataset.name);
+  const b = window.EDCloud && await window.EDCloud.kept(r.dataset.local); if (b) return open(b, r.dataset.local);
+  note(T('This browser no longer has "', 'المتصفح ده ما بقاش عنده "') + r.dataset.local + T('". Choose it from your computer.', '". اختاره من جهازك.')); odlg && showOpen(); });
+async function openStored(url, fname) {
+  show(true); $('[data-vname]').textContent = fname; pagesEl.innerHTML = '<div class="v-wait"><span class="ai-spin"></span></div>'; thumbs.innerHTML = '';
+  let r = null; try { r = await fetch(url, { credentials: 'same-origin', cache: 'no-store' }); } catch (err) {}
+  if (r && r.ok) return open(await r.blob(), fname, true);
+  pagesEl.innerHTML = `<div class="edh-empty"><b>${T('This file did not open.', 'الملف ده ما اتفتحش.')}</b><span>${!r ? T('Check your connection and try again.', 'اتأكد من النت وجرّب تاني.') : r.status === 401 ? T('Sign in again, then open it.', 'سجّل دخولك تاني وبعدين افتحه.') : r.status === 404 ? T('It is no longer in your files.', 'ما بقاش موجود في ملفاتك.') : T('Storage did not answer. Try again in a minute.', 'التخزين ما ردّش. جرّب تاني بعد دقيقة.')}</span></div>`;
+}
+// "Open a PDF": from this computer, or from the files kept with your account
+const odlg = document.querySelector('[data-opendlg]'), note = m => { const n = document.querySelector('[data-open-note]'); if (n) n.textContent = m || ''; };
+function showOpen() { if (!odlg.open) odlg.showModal(); window.EDCloud && window.EDCloud.render(odlg); }
+document.querySelectorAll('[data-open-pdf]').forEach(b => b.addEventListener('click', () => { note(''); showOpen(); }));
+odlg && odlg.addEventListener('click', e => { if (e.target === odlg || e.target.closest('[data-open-x]')) odlg.close(); });
+odlg && odlg.querySelector('input[type=file]').addEventListener('change', () => odlg.close());
 
 // ---------- Fill and sign: put text, a signature, ticks, dates, highlights, notes, drawings and white-out on the pages ----------
 // Marks are kept per page in page fractions (so zoom and rotation of the view never move them) and are written into the

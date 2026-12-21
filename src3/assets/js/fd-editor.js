@@ -146,7 +146,8 @@ function showCursor(e, p) { const on = doc && (tool === 'brush' || tool === 'era
 // ---------- selection ----------
 function setRectSel(r) { const m = mkCanvas(doc.w, doc.h), x = m.getContext('2d'); x.fillStyle = '#000'; x.fillRect(...r.map(Math.round)); m._v = Math.random(); sel = { mask: m, rect: r }; drawOver(); }
 function selectAll() { setRectSel([0, 0, doc.w, doc.h]); }
-function deselect() { sel = null; drawOver(); }
+let lastSel = null;
+function deselect() { if (sel) lastSel = sel; sel = null; drawOver(); }
 function invertSel() { if (!sel) return selectAll(); const m = mkCanvas(doc.w, doc.h), x = m.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, doc.w, doc.h);
   x.globalCompositeOperation = 'destination-out'; x.drawImage(sel.mask, 0, 0); m._v = Math.random(); sel = { mask: m }; drawOver(); }
 // magic wand: picks the pixels close in colour to the one clicked (tolerance), touching it or anywhere in the picture
@@ -350,7 +351,7 @@ function download(blob, name) { const a = document.createElement('a'); a.href = 
 function flatBlob(type, q) { draw(); const c = mkCanvas(doc.w, doc.h), x = c.getContext('2d'); if (type === 'image/jpeg') { x.fillStyle = '#fff'; x.fillRect(0, 0, doc.w, doc.h); }
   x.drawImage(view, 0, 0); return new Promise(r => c.toBlob(r, type, q)); }
 $$('[data-dl]').forEach(b => b.addEventListener('click', async () => { window.EDClosePops && window.EDClosePops(); if (!doc) return;
-  const k = b.dataset.dl, q = +$('[data-q]').value / 100, type = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' }[k];
+  const k = b.dataset.dl; if (k === 'psd') return savePsd().catch(() => say(T('The PSD could not be written.', 'ملف PSD ما اتكتبش.'), true)); const q = +$('[data-q]').value / 100, type = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' }[k];
   download(await flatBlob(type, q), base() + '.' + k); dirty = false; say(T('Downloaded.', 'اتنزّل.')); }));
 function serialize() { return { app: 'FotoDraft', v: 1, w: doc.w, h: doc.h, name: doc.name, layers: doc.layers.map(l => ({ name: l.name, visible: l.visible, opacity: l.opacity, blend: l.blend, adj: l.adj, text: l.text, png: l.canvas.toDataURL('image/png') })) }; }
 async function load(j) { newDoc(j.w, j.h, null, j.name); doc.layers = [];
@@ -363,12 +364,100 @@ async function saveCloud() { if (!window.EDCloud) return; say(T('Saving to your 
     dirty = false; say(T('Saved to your files: the picture and the editable .fdraft.', 'اتحفظ في ملفاتك: الصورة وملف .fdraft اللي يتعدّل.'));
   } catch (e) { say(e.message === 'unavailable' ? T('Cloud files are not switched on yet. Download instead.', 'ملفات السحابة لسه ما اتفعّلتش. نزّل الملف بدالها.') : T('Could not save. Try again.', 'الحفظ ما نجحش. جرّب تاني.'), true); } }
 
+// ---------- Photoshop and Illustrator files ----------
+// PSD / PSB: read and written with ag-psd (MIT). Each layer comes in as a layer: name, place, opacity, blend, visibility,
+// folder, mask, clipping and editable text. What this editor cannot draw yet is named, never dropped in silence, and the
+// picture as its own program saved it comes in as a hidden layer at the bottom to compare with.
+// AI and PDF: the PDF part of the file is drawn by pdf.js, one layer for each layer named in it.
+const VENDOR = new URL('../vendor/', document.currentScript ? document.currentScript.src : location.href).href;
+const FROM_PSD = { normal: 'source-over', 'pass through': 'source-over', multiply: 'multiply', screen: 'screen', overlay: 'overlay', darken: 'darken', lighten: 'lighten', 'color dodge': 'color-dodge', 'color burn': 'color-burn', 'soft light': 'soft-light', 'hard light': 'hard-light', difference: 'difference', hue: 'hue', saturation: 'saturation', color: 'color', luminosity: 'luminosity',
+  'linear dodge': 'screen', 'linear burn': 'multiply', 'vivid light': 'hard-light', 'linear light': 'hard-light', 'pin light': 'hard-light', 'hard mix': 'hard-light', exclusion: 'difference', 'darker color': 'darken', 'lighter color': 'lighten', dissolve: 'source-over', subtract: 'difference', divide: 'color-dodge' };
+const EXACT = new Set(['normal', 'pass through', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color dodge', 'color burn', 'soft light', 'hard light', 'difference', 'hue', 'saturation', 'color', 'luminosity']);
+const TO_PSD = Object.fromEntries(Object.entries(FROM_PSD).filter(([k]) => EXACT.has(k) && k !== 'pass through').map(([a, b]) => [b, a]));
+const FX_NAMES = { dropShadow: T('drop shadow', 'ظل'), innerShadow: T('inner shadow', 'ظل داخلي'), outerGlow: T('outer glow', 'توهج خارجي'), innerGlow: T('inner glow', 'توهج داخلي'), bevel: T('bevel', 'بروز'), stroke: T('stroke', 'حد'), solidFill: T('colour overlay', 'لون فوق الطبقة'), gradientOverlay: T('gradient overlay', 'تدرّج فوق الطبقة'), patternOverlay: T('pattern overlay', 'نقش فوق الطبقة'), satin: T('satin', 'ساتان') };
+const hex = c => c && c.r != null ? '#' + [c.r, c.g, c.b].map(v => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('') : '#000000';
+const pathOf = (vm, k) => { const p = new Path2D(); for (const q of vm.paths || []) { const n = q.knots; if (!n || !n.length) continue; const at = i => n[(i + n.length) % n.length].points.map(v => v * k);
+  p.moveTo(at(0)[2], at(0)[3]); for (let i = 1; i <= n.length - (q.open ? 1 : 0); i++) { const a = at(i - 1), b = at(i); p.bezierCurveTo(a[4], a[5], b[0], b[1], b[2], b[3]); } p.closePath(); } return p; };
+const cutOf = vm => (vm.paths || []).some(p => p.operation && p.operation !== 'combine') ? 'evenodd' : 'nonzero';
+const yieldUi = () => new Promise(r => setTimeout(r, 0));
+async function openPsd(f) {
+  say(T('Opening the layers…', 'بنفتح الطبقات…'));
+  const { readPsd } = await import(VENDOR + 'ag-psd/psd.min.mjs'), psd = readPsd(await f.arrayBuffer(), { skipThumbnail: true, skipLinkedFilesData: true });
+  let lostG = false; const flat = []; (function walk(list, path, op, vis) { for (const l of list || []) { const o = op * (l.opacity ?? 1), v = vis && !l.hidden;
+    if (l.children) { if (l.artboard && l.artboard.color && l.artboard.backgroundType !== 3) { const r = l.artboard.rect; flat.push({ l: { name: T('Artboard', 'لوحة'), artboard: r, vectorFill: { type: 'color', color: l.artboard.backgroundType === 2 ? { r: 0, g: 0, b: 0 } : l.artboard.backgroundType === 1 ? { r: 255, g: 255, b: 255 } : l.artboard.color } }, path: path.concat(l.name), o, v }); }
+      if (l.mask || l.vectorMask) lostG = true; walk(l.children, path.concat(l.name || T('Group', 'مجموعة')), o, v); } else flat.push({ l, path, o, v }); } })(psd.children, [], 1, true);
+  // every layer is a full canvas here, so a very large file is brought in smaller instead of taking the tab down
+  const need = psd.width * psd.height * 4 * (flat.length + 1), k = Math.min(1, 6000 / Math.max(psd.width, psd.height), Math.sqrt(1.1e9 / need));
+  const lost = new Set(); if (psd.colorMode != null && psd.colorMode !== 3) lost.add(T('its colour mode (opened as RGB)', 'نظام الألوان بتاعه (اتفتح RGB)')); if ((psd.bitsPerChannel || 8) > 8) lost.add(T('more than 8 bits of colour', 'عمق ألوان أكتر من 8 بت'));
+  newDoc(Math.max(1, Math.round(psd.width * k)), Math.max(1, Math.round(psd.height * k)), null, f.name.replace(/\.[^.]+$/, '')); doc.layers = [];
+  let clipBase = null; if (lostG) lost.add(T('masks on a whole group', 'الماسك على مجموعة كاملة'));
+  if (psd.canvas) { const c = layer({ name: T('Saved picture, to compare', 'الصورة المحفوظة، للمقارنة'), visible: false }); c.canvas.getContext('2d').drawImage(psd.canvas, 0, 0, doc.w, doc.h); doc.layers.push(c); }
+  for (const { l, path, o, v } of flat) {
+    const name = path.concat(l.name || T('Layer', 'طبقة')).join(' / ');
+    if (l.adjustment) lost.add(T('adjustment layers', 'طبقات التعديل (Adjustment)'));
+    const solid = !l.canvas && !l.adjustment && l.vectorFill && l.vectorFill.type === 'color';
+    if (!l.canvas && !solid) { if (!l.adjustment && (l.vectorFill || l.vectorMask)) lost.add(T('shapes without pixels', 'أشكال من غير بكسلات')); if (!l.clipping) clipBase = null; continue; }
+    const n = layer({ name, visible: v, opacity: o * (l.fillOpacity ?? 1), blend: FROM_PSD[l.blendMode] || 'source-over' }), x = n.canvas.getContext('2d');
+    if (l.blendMode && !EXACT.has(l.blendMode)) lost.add(T('blend mode ', 'طريقة الدمج ') + l.blendMode);
+    if (l.effects && !l.effects.disabled) for (const [e, val] of Object.entries(l.effects)) if (FX_NAMES[e] && [].concat(val).some(q => q && q.enabled !== false)) lost.add(FX_NAMES[e]);
+    if (l.placedLayer) lost.add(T('smart objects (opened as pixels)', 'Smart Objects (اتفتحت بكسلات)'));
+    x.imageSmoothingQuality = 'high'; if (solid) { x.fillStyle = hex(l.vectorFill.color); const r = l.artboard; r ? x.fillRect(r.left * k, r.top * k, (r.right - r.left) * k, (r.bottom - r.top) * k) : x.fillRect(0, 0, doc.w, doc.h); }
+    else x.drawImage(l.canvas, (l.left || 0) * k, (l.top || 0) * k, l.canvas.width * k, l.canvas.height * k);
+    if (l.vectorMask && !l.vectorMask.disable && (l.vectorMask.paths || []).length && !l.vectorMask.invert) { const p = pathOf(l.vectorMask, k);
+      if ((l.vectorMask.paths || []).every(q => !q.operation || q.operation === 'combine') || solid) { x.globalCompositeOperation = 'destination-in'; x.fillStyle = '#000'; x.fill(p, cutOf(l.vectorMask)); x.globalCompositeOperation = 'source-over'; } lost.add(T('shape outlines (they are applied)', 'حدود الأشكال المتجهة (متطبّقة)')); }
+    if (l.mask && l.mask.canvas && !l.mask.disabled) { // a mask is grey: white shows, black hides
+      const m = mkCanvas(doc.w, doc.h), mx = m.getContext('2d'), d0 = l.mask.defaultColor ?? 0, dens = l.mask.userMaskDensity ?? 1; mx.fillStyle = `rgb(${d0},${d0},${d0})`; mx.fillRect(0, 0, doc.w, doc.h);
+      mx.drawImage(l.mask.canvas, (l.mask.left || 0) * k, (l.mask.top || 0) * k, l.mask.canvas.width * k, l.mask.canvas.height * k);
+      const d = mx.getImageData(0, 0, doc.w, doc.h); for (let i = 0; i < d.data.length; i += 4) d.data[i + 3] = 255 - (255 - d.data[i]) * dens; mx.putImageData(d, 0, 0);
+      x.globalCompositeOperation = 'destination-in'; x.drawImage(m, 0, 0); x.globalCompositeOperation = 'source-over'; lost.add(T('masks as separate parts (they are applied)', 'الماسكات كجزء منفصل (متطبّقة على الطبقة)')); }
+    if (l.clipping && clipBase) { x.globalCompositeOperation = 'destination-in'; x.drawImage(clipBase, 0, 0); x.globalCompositeOperation = 'source-over'; } else clipBase = n.canvas;
+    if (l.text && l.text.text) { const s = l.text.style || {}, tr = l.text.transform || [1, 0, 0, 1, 0, 0], size = Math.max(6, Math.round((s.fontSize || 24) * Math.hypot(tr[2], tr[3]) * k));
+      n.text = { value: l.text.text.replace(/\r/g, '\n'), x: Math.round((l.left || 0) * k), y: Math.round((l.top || 0) * k), wbox: Math.round((l.canvas.width + (s.fontSize || 24)) * k), size, font: 'Thmanyah Sans', weight: s.fauxBold || /bold|black|heavy/i.test(s.font?.name || '') ? 700 : 400, italic: !!s.fauxItalic || /italic|oblique/i.test(s.font?.name || ''), color: hex(s.fillColor), shadow: false };
+      lost.add(T('fonts, once you edit a text (', 'الخط، أول ما تعدّل النص (') + (s.font?.name || '?') + ')'); }
+    doc.layers.push(n); if (doc.layers.length % 6 === 0) await yieldUi();
+  }
+  if (!doc.layers.some(l => l.visible) && doc.layers[0]) doc.layers[0].visible = true;
+  finishOpen(flat.length, k, lost);
+}
+async function openPdfArt(f) {
+  say(T('Opening the layers…', 'بنفتح الطبقات…'));
+  const data = new Uint8Array(await f.arrayBuffer()), head = String.fromCharCode(...data.slice(0, 1024));
+  if (!head.includes('%PDF')) { const e = new Error('nopdf'); e.nopdf = 1; throw e; }
+  const pdfjs = await import(VENDOR + 'pdfjs/pdf.min.mjs'); pdfjs.GlobalWorkerOptions.workerSrc = VENDOR + 'pdfjs/pdf.worker.min.mjs';
+  const pdf = await pdfjs.getDocument({ data, isEvalSupported: false }).promise, page = await pdf.getPage(1), v1 = page.getViewport({ scale: 1 }), k = clamp(3000 / Math.max(v1.width, v1.height), .2, 4), vp = page.getViewport({ scale: k });
+  const cfg = await pdf.getOptionalContentConfig(), groups = Object.entries(cfg.getGroups?.() || Object.fromEntries(cfg) || {}).filter(([, g]) => g && g.name);
+  newDoc(Math.round(vp.width), Math.round(vp.height), null, f.name.replace(/\.[^.]+$/, '')); doc.layers = [];
+  const paint = async (only) => { const c = mkCanvas(doc.w, doc.h), oc = await pdf.getOptionalContentConfig(); groups.forEach(([id]) => oc.setVisibility(id, only.has(id), false));
+    await page.render({ canvasContext: c.getContext('2d'), viewport: vp, background: 'rgba(0,0,0,0)', optionalContentConfigPromise: Promise.resolve(oc) }).promise; return c; };
+  const inked = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) return true; return false; };
+  if (!groups.length || groups.length > 60) doc.layers.push(layer({ name: T('Artwork', 'التصميم'), canvas: await paint(new Set(groups.map(g => g[0]))) }));
+  else { const rest = await paint(new Set()); if (inked(rest)) doc.layers.push(layer({ name: T('Outside any layer', 'برّه الطبقات'), canvas: rest }));
+    for (const [id, g] of groups) { const c = await paint(new Set([id])); // what is outside every layer is drawn each time: take it off again
+      if (doc.layers[0] && doc.layers[0].canvas === rest) { const x = c.getContext('2d'), a = x.getImageData(0, 0, doc.w, doc.h), b = rest.getContext('2d').getImageData(0, 0, doc.w, doc.h).data; for (let i = 0; i < b.length; i += 4) if (b[i + 3] && a.data[i] === b[i] && a.data[i + 1] === b[i + 1] && a.data[i + 2] === b[i + 2] && a.data[i + 3] === b[i + 3]) a.data[i + 3] = 0; x.putImageData(a, 0, 0); }
+      if (inked(c)) doc.layers.push(layer({ name: g.name, canvas: c, visible: cfg.isVisible ? g.visible !== false : true })); await yieldUi(); } }
+  if (!doc.layers.length) doc.layers.push(layer({ name: T('Artwork', 'التصميم') }));
+  const n = doc.layers.length, lost = new Set([T('vector shapes and text (opened as pixels)', 'الأشكال المتجهة والنصوص (اتفتحت بكسلات)')]); if (pdf.numPages > 1) lost.add(T('the other pages or artboards', 'باقي الصفحات أو الـ Artboards'));
+  finishOpen(n, 1, lost);
+}
+function finishOpen(n, k, lost) {
+  active = doc.layers.filter(l => l.visible).at(-1) || doc.layers.at(-1); hideStart(); fit(); render(); panels(); say(T(n + ' layers opened.', 'اتفتح ' + n + ' طبقة.'));
+  if (k < 1) lost.add(T('full size (opened at ', 'المقاس الكامل (اتفتح بـ ') + Math.round(k * 100) + '%)');
+  if (!lost.size) return; const d = $('[data-lost-dlg]'); d.querySelector('ul').innerHTML = [...lost].map(x => '<li>' + String(x).replace(/[&<>]/g, '') + '</li>').join(''); d.showModal();
+}
+async function savePsd() { say(T('Writing the PSD…', 'بنكتب ملف PSD…')); draw(); const { writePsd } = await import(VENDOR + 'ag-psd/psd.min.mjs');
+  const baked = l => { const c = mkCanvas(doc.w, doc.h), x = c.getContext('2d'); x.filter = filterOf(l.adj); x.drawImage(l.canvas, 0, 0); return c; };
+  const out = writePsd({ width: doc.w, height: doc.h, canvas: copyCanvas(view), children: doc.layers.map(l => ({ name: l.name, opacity: l.opacity, hidden: !l.visible, blendMode: TO_PSD[l.blend] || 'normal', top: 0, left: 0, canvas: baked(l) })) }, { trimImageData: true });
+  download(new Blob([out], { type: 'image/vnd.adobe.photoshop' }), base() + '.psd'); dirty = false; say(T('Downloaded.', 'اتنزّل.')); }
+
 // ---------- ways in ----------
-const pick = document.createElement('input'); pick.type = 'file'; pick.accept = 'image/*,.fdraft'; pick.hidden = true; document.body.appendChild(pick);
+const pick = document.createElement('input'); pick.type = 'file'; pick.accept = 'image/*,.fdraft,.psd,.psb,.ai,.pdf'; pick.hidden = true; document.body.appendChild(pick);
 pick.addEventListener('change', () => { const f = pick.files[0]; pick.value = ''; if (f) openFile(f); });
 function openFile(f) {
   if (/\.fdraft$/i.test(f.name)) { f.text().then(t => load(JSON.parse(t))).catch(() => say(T('That .fdraft file could not be read.', 'ملف .fdraft ده ما اتقريش.'), true)); hideStart(); return; }
-  if (!/^image\//.test(f.type)) return say(T('That is not a picture.', 'ده مش صورة.'), true);
+  const sorry = err => { console.error(err); say(err && err.nopdf ? T('This AI file was saved without its PDF part. In Illustrator, save it with "Create PDF Compatible File" on.', 'ملف AI ده محفوظ من غير جزء الـ PDF. احفظه من Illustrator وفعّل Create PDF Compatible File.') : T('This file could not be opened.', 'الملف ده ما اتفتحش.'), true); };
+  if (/\.(psd|psb)$/i.test(f.name)) return openPsd(f).catch(sorry);
+  if (/\.(ai|ait|pdf)$/i.test(f.name)) return openPdfArt(f).catch(sorry);
+  if (!/^image\//.test(f.type)) return say(T('FotoDraft opens pictures, PSD, PSB, AI, PDF and .fdraft.', 'FotoDraft بيفتح الصور وPSD وPSB وAI وPDF و‎.fdraft.'), true);
   const img = new Image(); img.onload = () => { openImage(img, f.name); URL.revokeObjectURL(img.src); hideStart(); }; img.onerror = () => say(T('This picture could not be opened.', 'الصورة دي ما اتفتحتش.'), true);
   const rd = new FileReader(); rd.onload = () => img.src = rd.result; rd.readAsDataURL(f);
 }
@@ -384,7 +473,7 @@ addEventListener('dragenter', e => { if (![...(e.dataTransfer?.types || [])].inc
 addEventListener('dragleave', () => { if (--dragN <= 0) { dragN = 0; drop.hidden = true; } });
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); dragN = 0; drop.hidden = true; const f = e.dataTransfer.files[0]; if (!f) return;
-  if (doc && /^image\//.test(f.type)) { const img = new Image(); img.onload = () => { commit(); const l = layer({ name: f.name.replace(/\.[^.]+$/, '') }), k = Math.min(1, doc.w / img.width, doc.h / img.height);
+  if (doc && /^image\//.test(f.type) && !/\.(psd|psb)$/i.test(f.name)) { const img = new Image(); img.onload = () => { commit(); const l = layer({ name: f.name.replace(/\.[^.]+$/, '') }), k = Math.min(1, doc.w / img.width, doc.h / img.height);
     l.canvas.getContext('2d').drawImage(img, (doc.w - img.width * k) / 2, (doc.h - img.height * k) / 2, img.width * k, img.height * k); doc.layers.push(l); active = l; render(); panels(); };
     const rd = new FileReader(); rd.onload = () => img.src = rd.result; rd.readAsDataURL(f); } else openFile(f); });
 addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].find(x => /^image\//.test(x.type)); if (!f) return;
@@ -400,6 +489,24 @@ addEventListener('keydown', e => {
   if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && k === 'y') { e.preventDefault(); redo(); return; }
   if (!doc) return;
+  const go = f => { e.preventDefault(); f(); }, lay = a => go(() => { LACT[a](); render(); panels(); }), code = e.code, sh = e.shiftKey, alt = e.altKey;
+  if (mod && alt && k === 'a') return go(() => {}); // every layer is not a thing here yet
+  if (mod && sh && k === 'd') return go(() => { if (lastSel) { sel = lastSel; drawOver(); } });
+  if (mod && sh && k === 'j') return go(() => selToLayer(true));
+  if (mod && sh && alt && code === 'KeyN') return lay('add');
+  if (mod && sh && alt && code === 'KeyW') return go(() => $('[data-dd=fd-dl]').click());
+  if (mod && alt && code === 'KeyI' && !sh) return go(MENU['img-size']);
+  if (mod && alt && code === 'KeyC') return go(MENU['canvas-size']);
+  if (mod && k === 'i' && !sh && !alt) return go(() => { commit(); active.adj.invert = active.adj.invert ? 0 : 100; render(); panels(); });
+  if (mod && k === 'e') return lay(sh ? 'flat' : 'merge');
+  if (mod && code === 'BracketRight') { if (alt || sh) while (doc.layers.at(-1) !== active) LACT.up(); else LACT.up(); return go(() => { render(); panels(); }); }
+  if (mod && code === 'BracketLeft') { if (alt || sh) while (doc.layers[0] !== active) LACT.down(); else LACT.down(); return go(() => { render(); panels(); }); }
+  if (mod && (k === ',' || code === 'Comma')) return go(() => { commit(); active.visible = !active.visible; render(); panels(); });
+  if (mod && k === '1') return go(() => { zoom = 1; applyZoom(); });
+  if (mod && k === '2') return go(() => { zoom = 2; applyZoom(); });
+  if (!mod && alt && (code === 'Period' || code === 'Comma')) return go(() => { active = code === 'Period' ? doc.layers.at(-1) : doc.layers[0]; panels(); });
+  if (!mod && !alt && /^Digit\d$/.test(code) && !sh) return go(() => { commit(); const n = +code[5]; active.opacity = n ? n / 10 : 1; render(); panels(); });
+  if (!mod && k === 'd') return go(() => { $('[data-color2]').value = '#ffffff'; setColor('#000000'); });
   if (mod && k === 'a') { e.preventDefault(); selectAll(); return; }
   if (mod && k === 'd') { e.preventDefault(); deselect(); return; }
   if (mod && e.shiftKey && k === 'i') { e.preventDefault(); invertSel(); return; }
@@ -415,7 +522,8 @@ addEventListener('keydown', e => {
   if (k === '[') { brush.size = Math.max(1, Math.round(brush.size * .85)); panels(); return; }
   if (k === ']') { brush.size = Math.min(400, Math.round(brush.size * 1.18) + 1); panels(); return; }
   if (k === 'x') { $('[data-swap]').click(); return; }
-  if (KEYS[k]) setTool(KEYS[k]);
+  const byKey = KEYS[k] || KEYS[(e.code.match(/^Key([A-Z])$/) || [])[1]?.toLowerCase()]; // also on an Arabic keyboard
+  if (byKey) setTool(byKey);
 });
 addEventListener('keyup', e => { if (e.code === 'Space') { space = false; root.classList.remove('panning'); } });
 
