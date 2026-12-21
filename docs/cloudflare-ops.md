@@ -127,3 +127,82 @@ Open and clean, not merged as of 2026-12-21; live /suite still shows the
 old line. After the owner merges it, the deploy workflow (section 1) or a
 manual `npm run deploy` publishes it; then verify https://effectdraft.com/suite/
 contains "Included with every EffectDraft plan · opens at launch".
+
+## Appendix: workflow files (owner pastes once)
+
+The Muse GitHub App has no `workflows` permission (403 on push, verified
+2026-12-21), so these two files cannot be pushed by the agent. Owner:
+GitHub repo → Add file → Create new file → paste each path and content
+below on branch `ops/cloudflare-deploy` (or `main` after merging the PR).
+
+### `.github/workflows/deploy.yml`
+
+```yaml
+name: deploy
+
+on:
+  push:
+    branches: [main]
+
+# One deploy at a time: queued runs wait instead of racing on dist/
+# (the 17 Dec dist corruption came from overlapping builds).
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm ci
+      - run: npm run build
+      - run: node --check src/worker.js
+      - name: Deploy to Cloudflare
+        run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+```
+
+### `.github/workflows/pr-check.yml`
+
+```yaml
+name: pr-check
+
+on:
+  pull_request:
+
+concurrency:
+  group: pr-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm ci
+      - run: npm run build
+      - run: node --check src/worker.js
+```
