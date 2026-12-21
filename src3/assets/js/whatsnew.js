@@ -17,7 +17,7 @@ const show = i => { const it = W.items[i]; box.querySelectorAll('[data-wn]').for
   main.innerHTML = `<img src="${esc(it.img)}" alt=""><h3>${esc(it.h)}</h3><p>${esc(it.p)}</p>${it.href ? `<a class="wn-go" href="${esc(it.href)}">${esc(it.cta)}</a>` : ''}`;
   const go = main.querySelector('.wn-go'); if (go) go.addEventListener('click', close); };
 const open = () => { show(0); box.hidden = false; box.querySelector('.wn-d').focus({ preventScroll: true }); };
-const close = () => { box.hidden = true; try { localStorage.setItem(KEY, '1'); } catch (e) {} };
+const close = () => { if (box.hidden || box.classList.contains('closing')) return; box.classList.add('closing'); setTimeout(() => { box.hidden = true; box.classList.remove('closing'); }, 220); try { localStorage.setItem(KEY, '1'); } catch (e) {} };
 box.querySelectorAll('[data-wn]').forEach(b => b.addEventListener('click', () => show(+b.dataset.wn)));
 box.querySelector('.wn-x').addEventListener('click', close); box.querySelector('.wn-close').addEventListener('click', close);
 box.addEventListener('click', e => { if (e.target === box) close(); });

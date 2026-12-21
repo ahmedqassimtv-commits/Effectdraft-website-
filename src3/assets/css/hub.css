@@ -610,3 +610,9 @@ html[dir=rtl] .wn-side{padding:30px 30px 30px 0}
 /* phones: history filters stay on two clean rows */
 @media (max-width:980px){.st-filters>select,.st-filters>.st-date{flex:1 1 calc(50% - 8px)}.st-filters>.st-tog{margin:0}}
 .wn-d:focus{outline:0}
+@keyframes wnIn{from{opacity:0}to{opacity:1}}@keyframes wnDIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes wnOut{to{opacity:0}}@keyframes wnDOut{to{opacity:0;transform:translateY(8px) scale(.985)}}
+.wn:not([hidden]){animation:wnIn .22s ease-out}.wn:not([hidden]) .wn-d{animation:wnDIn .32s cubic-bezier(.2,.7,.2,1)}
+.wn.closing{animation:wnOut .22s ease-in forwards}.wn.closing .wn-d{animation:wnDOut .22s ease-in forwards}
+.wn-main>*{animation:wnDIn .3s cubic-bezier(.2,.7,.2,1) both}.wn-main>h3{animation-delay:.05s}.wn-main>p{animation-delay:.1s}.wn-main>a{animation-delay:.15s}
+@media (prefers-reduced-motion:reduce){.wn,.wn .wn-d,.wn-main>*{animation:none!important}}

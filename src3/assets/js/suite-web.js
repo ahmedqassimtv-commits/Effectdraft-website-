@@ -39,7 +39,7 @@ const pops = [];
 function popup(btnSel, popSel) { popupEl($(btnSel), $(popSel)); }
 function popupEl(b, pop) {
   if (!b || !pop) return;
-  const set = open => { pop.hidden = !open; b.setAttribute('aria-expanded', String(open));
+  const set = open => { window.EDAnimHide ? window.EDAnimHide(pop, !open) : (pop.hidden = !open); b.setAttribute('aria-expanded', String(open));
     if (open) { pops.forEach(p => { if (p.pop !== pop) p.set(false); }); const sp = $('[data-search-pop]'); if (sp) sp.hidden = true; } };
   pops.push({ pop, set });
   b.addEventListener('click', e => { e.stopPropagation(); set(pop.hidden); });
