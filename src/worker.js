@@ -1647,14 +1647,17 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
+    if (url.host === 'www.effectdraft.com' && !path.startsWith('/api/') && ['GET', 'HEAD'].includes(req.method))
+      return Response.redirect('https://effectdraft.com' + url.pathname + url.search, 301);
     const legacyDl = path.match(/^\/(ar\/)?(?:account\/)?downloads(?:\/(win|mac))?(?:\/.*)?$/);
     if (legacyDl && url.host !== 'get.effectdraft.com') return Response.redirect('https://get.effectdraft.com/' + (legacyDl[2] || (legacyDl[1] ? 'ar/' : '')), 302);
     if (legacyDl && url.host === 'get.effectdraft.com') return Response.redirect('https://get.effectdraft.com/' + (legacyDl[2] || (legacyDl[1] ? 'ar/' : '')), 302);
     // Each web app on its own address, like the big suites (owner decision 21 Dec 2026):
-    // pdf.effectdraft.com = PDFDraft, ai.effectdraft.com = Draft AI, quickdraft.effectdraft.com = QuickDraft.
+    // pdf.effectdraft.com = PDFDraft, ai.effectdraft.com = Draft AI, quick.effectdraft.com = QuickDraft.
     // The pages are the same files as under account.effectdraft.com; /api and /assets pass through.
     const APP_HOSTS = { 'pdf.effectdraft.com': { '': '/account/pdfdraft/' }, 'ai.effectdraft.com': { '': '/account/ai/' },
-      'quick.effectdraft.com': { '': '/quickdraft/', '/editor': '/quickdraft/editor/' } };
+      'quick.effectdraft.com': { '': '/quickdraft/', '/editor': '/quickdraft/editor/' },
+      'foto.effectdraft.com': { '': '/fotodraft/' } };
     if (APP_HOSTS[url.host]) {
       const a = APP_HOSTS[url.host], ar = path === '/ar' || path.startsWith('/ar/');
       const rest = (ar ? path.slice(3) : path).replace(/\/$/, '');
@@ -2325,8 +2328,12 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
         const destHost = /^\/(admin|activate)(\/|\?|$)/.test(dest) ? 'https://effectdraft.com' : 'https://account.effectdraft.com';
         // Exact sentinel only: Google sign-in that started on the exchange
         // returns to the exchange home (never a caller-supplied URL).
+        const APP_DEST = { '/app-pdf': 'pdf', '/app-ai': 'ai', '/app-quick': 'quick', '/app-quick-editor': 'quick', '/app-foto': 'foto' };
         const destUrl = dest === '/exchange-home'
-          ? 'https://exchange.effectdraft.com/' + (st.lang === 'ar' ? 'ar/' : '') : destHost + dest;
+          ? 'https://exchange.effectdraft.com/' + (st.lang === 'ar' ? 'ar/' : '')
+          : Object.hasOwn(APP_DEST, dest)
+            ? 'https://' + APP_DEST[dest] + '.effectdraft.com/' + (st.lang === 'ar' ? 'ar/' : '') + (dest === '/app-quick-editor' ? 'editor' : '')
+            : destHost + dest;
         const oh = new Headers({ Location: destUrl, 'Cache-Control': 'no-store' });
         await recordAuthEvent(env, req, userId, ou.isNew ? 'signup' : 'signin', p);
         oh.append('Set-Cookie', sessionCookie(await createSession(env, userId)));
