@@ -1650,8 +1650,20 @@ export default {
     const legacyDl = path.match(/^\/(ar\/)?(?:account\/)?downloads(?:\/(win|mac))?(?:\/.*)?$/);
     if (legacyDl && url.host !== 'get.effectdraft.com') return Response.redirect('https://get.effectdraft.com/' + (legacyDl[2] || (legacyDl[1] ? 'ar/' : '')), 302);
     if (legacyDl && url.host === 'get.effectdraft.com') return Response.redirect('https://get.effectdraft.com/' + (legacyDl[2] || (legacyDl[1] ? 'ar/' : '')), 302);
+    // Each web app on its own address, like the big suites (owner decision 21 Dec 2026):
+    // pdf.effectdraft.com = PDFDraft, ai.effectdraft.com = Draft AI, quickdraft.effectdraft.com = QuickDraft.
+    // The pages are the same files as under account.effectdraft.com; /api and /assets pass through.
+    const APP_HOSTS = { 'pdf.effectdraft.com': { '': '/account/pdfdraft/' }, 'ai.effectdraft.com': { '': '/account/ai/' },
+      'quickdraft.effectdraft.com': { '': '/quickdraft/', '/editor': '/quickdraft/editor/' } };
+    if (APP_HOSTS[url.host]) {
+      const a = APP_HOSTS[url.host], ar = path === '/ar' || path.startsWith('/ar/');
+      const rest = (ar ? path.slice(3) : path).replace(/\/$/, '');
+      if (a[rest] !== undefined) { const u = new URL(req.url); u.pathname = (ar ? '/ar' : '') + a[rest]; return env.ASSETS.fetch(new Request(u, req)); }
+      if (!path.startsWith('/api/') && !path.startsWith('/assets/'))
+        return Response.redirect('https://effectdraft.com' + url.pathname + url.search, 302);
+    }
     if (url.host === 'account.effectdraft.com') {
-      const map = { '/':'/account/', '/ar':'/ar/account/', '/apps':'/account/apps/', '/ar/apps':'/ar/account/apps/', '/home':'/account/home/', '/ar/home':'/ar/account/home/', '/files':'/account/files/', '/ar/files':'/ar/account/files/', '/pdfdraft':'/account/pdfdraft/', '/ar/pdfdraft':'/ar/account/pdfdraft/', '/discover':'/account/discover/', '/ar/discover':'/ar/account/discover/', '/benefits':'/account/benefits/', '/ar/benefits':'/ar/account/benefits/', '/fonts':'/account/fonts/', '/ar/fonts':'/ar/account/fonts/', '/signin':'/account/signin/', '/signup':'/account/signup/', '/verify':'/account/verify/', '/forgot':'/account/forgot/', '/reset':'/account/reset/',
+      const map = { '/':'/account/', '/ar':'/ar/account/', '/apps':'/account/apps/', '/ar/apps':'/ar/account/apps/', '/home':'/account/home/', '/ar/home':'/ar/account/home/', '/files':'/account/files/', '/ar/files':'/ar/account/files/', '/pdfdraft':'/account/pdfdraft/', '/ar/pdfdraft':'/ar/account/pdfdraft/', '/discover':'/account/discover/', '/ar/discover':'/ar/account/discover/', '/benefits':'/account/benefits/', '/ar/benefits':'/ar/account/benefits/', '/ai':'/account/ai/', '/ar/ai':'/ar/account/ai/', '/signin':'/account/signin/', '/signup':'/account/signup/', '/verify':'/account/verify/', '/forgot':'/account/forgot/', '/reset':'/account/reset/',
         '/ar/signin':'/ar/account/signin/', '/ar/signup':'/ar/account/signup/', '/ar/verify':'/ar/account/verify/', '/ar/forgot':'/ar/account/forgot/', '/ar/reset':'/ar/account/reset/' };
       if (map[path]) { const u = new URL(req.url); u.pathname = map[path]; return env.ASSETS.fetch(new Request(u, req)); }
       if (path === '/downloads' || path === '/account/downloads') return Response.redirect('https://get.effectdraft.com/', 302);

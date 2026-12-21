@@ -247,3 +247,8 @@ html[data-theme="light"] body:has(.ab) .fx-main{background:radial-gradient(70% 5
 
 .ps-name{-webkit-line-clamp:2;display:-webkit-box;-webkit-box-orient:vertical}
 .ps-duo .ps-name{white-space:normal}
+/* app bar + Draft Fonts header behave as one block: solid, fixed height, no shrink on scroll */
+.ab~.nav,.ab~.nav.solid,.ab~.nav.compact{background:#141416!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:0 1px 0 #ffffff17!important;transform:none!important}
+.ab~.nav .wrap,.ab~.nav.compact .wrap{height:64px!important}
+html[data-theme="light"] .ab~.nav{background:#fff!important;box-shadow:0 1px 0 #0000001a!important}
+.ab~main,.ab~.fx-main{padding-top:64px}

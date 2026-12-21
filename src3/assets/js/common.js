@@ -314,6 +314,9 @@ const hideOwnerBilling = () => {
   }
 };
 const renderMe = u => {
+  // signed in: the header's "Start free" becomes "Open EffectDraft" and leads to the web home
+  document.querySelectorAll('[data-start-cta]').forEach(a => { if (a.dataset.signed) return; a.dataset.signed = '1';
+    a.href = a.dataset.home; a.replaceChildren(rollLabel(a.dataset.labelIn)); });
   if (!u) return;
   applyWaitlistState(u); // waitlist status follows the signed-in email, sitewide
   if (u.subscription) { const sb = u.subscription, showTrial = !u.owner && (sb.trialEligible || sb.trialNeedsVerification);

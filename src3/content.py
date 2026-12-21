@@ -70,5 +70,5 @@ W = {
  'company': ('Company', 'الشركة'), 'resources': ('Resources', 'المصادر'), 'web_projects': ('Web projects', 'مشاريع الويب'), 'packs': ('Font packs', 'باقات الخطوط'),
  'browse_fonts': ('Browse fonts', 'تصفح الخطوط'), 'waitlist': ('Join the waitlist', 'انضم لقائمة الانتظار'), 'get_suite': ('Get EffectDraft Suite', 'احصل على EffectDraft Suite'),
  'open_in_suite': ('Install it from EffectDraft Suite', 'ثبّته من EffectDraft Suite'), 'works_with': ('Works with', 'يعمل مع'), 'features': ('What it does', 'ما الذي يفعله'),
- 'included': ('Included in All Apps', 'ضمن خطة كل التطبيقات'), 'back_apps': ('All apps', 'كل التطبيقات'), 'skip': ('Skip to content', 'انتقل إلى المحتوى'),
+ 'included': ('Free with your account', 'مجاني بحسابك'), 'back_apps': ('All apps', 'كل التطبيقات'), 'skip': ('Skip to content', 'انتقل إلى المحتوى'),
 }

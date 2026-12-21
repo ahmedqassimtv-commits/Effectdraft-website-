@@ -296,8 +296,9 @@ pbox.addEventListener('click', ev => { const b = ev.target.closest('button'); if
   if (b.dataset.align) { e.align = b.dataset.align; commit(); } });
 
 // ---------- top bar ----------
+let scaleContent = true;
 function resize(w, h) { const sx = w / doc.w, sy = h / doc.h, s = Math.min(sx, sy);
-  doc.els.forEach(e => { e.x = Math.round(e.x * sx); e.y = Math.round(e.y * sy); e.w = Math.round(e.w * s); e.h = Math.round(e.h * s); if (e.size) e.size = Math.round(e.size * s); });
+  if (scaleContent) doc.els.forEach(e => { e.x = Math.round(e.x * sx); e.y = Math.round(e.y * sy); e.w = Math.round(e.w * s); e.h = Math.round(e.h * s); if (e.size) e.size = Math.round(e.size * s); });
   doc.w = Math.round(w); doc.h = Math.round(h); commit(); fit(); }
 $('[data-undo]').addEventListener('click', undo); $('[data-redo]').addEventListener('click', redo);
 $('[data-zin]').addEventListener('click', () => { zoom = clamp(zoom * 1.2, .05, 4); paint(); });
@@ -306,7 +307,9 @@ $('[data-zfit]').addEventListener('click', fit);
 $('[data-name]').addEventListener('change', ev => { name = ev.target.value.trim() || name; commit(); });
 $('[data-new]').addEventListener('click', () => { if (!confirm(T('Start a new blank design? This one stays in Undo.', 'تبدأ تصميم فاضي جديد؟ ده هيفضل في التراجع.'))) return; doc = { w: doc.w, h: doc.h, bg: '#FFFFFF', els: [] }; name = T('Untitled design', 'تصميم بدون اسم'); sel = null; commit(); });
 const rsPop = $('[data-rspop]');
-rsPop.innerHTML = SIZES.map(([k, n, w, h]) => `<button type="button" data-rs="${w}x${h}"><b>${esc(n)}</b><small>${w} × ${h}</small></button>`).join('');
+rsPop.innerHTML = `<label class="qe-scale"><input type="checkbox" data-scale checked> ${T('Scale the design with the page', 'كبّر وصغّر التصميم مع الصفحة')}<small>${T('Off: only the page changes, nothing moves or stretches', 'لو مقفول: الصفحة بس اللي بتتغير، ومفيش حاجة بتتحرك أو تتمط')}</small></label>`
+  + SIZES.map(([k, n, w, h]) => `<button type="button" data-rs="${w}x${h}"><b>${esc(n)}</b><small>${w} × ${h}</small></button>`).join('');
+rsPop.querySelector('[data-scale]').addEventListener('change', ev => { scaleContent = ev.target.checked; });
 rsPop.addEventListener('click', ev => { const b = ev.target.closest('[data-rs]'); if (!b) return; const [w, h] = b.dataset.rs.split('x').map(Number); resize(w, h); window.EDClosePops && window.EDClosePops(); });
 
 // ---------- export: draw the design again, full size ----------
