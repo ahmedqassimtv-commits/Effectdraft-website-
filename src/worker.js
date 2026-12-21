@@ -1,6 +1,7 @@
 // effectdraft.com — API on the same domain: accounts, waitlist, downloads.
 // Static site is served from Workers Static Assets (dist/). Secrets via wrangler secret:
 //   RESEND_API_KEY (optional; without it email tokens are created but not sent)
+//   OPENROUTER_API_KEY (Draft AI only; Worker secret, never in the repo or the browser)
 //   TURNSTILE_SECRET (optional; enforced only when set and a token is supplied/required by config)
 import { EMAILS } from './email-templates.js';
 const COOKIE = 'ed_session';
@@ -21,7 +22,10 @@ const SEC_HEADERS = {
   'X-Permitted-Cross-Domain-Policies': 'none',
   'Origin-Agent-Cluster': '?1',
 };
-const PAGE_CSP = "default-src 'self'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests";
+// frame-src blob: + img-src blob: are for PDFDraft's in-browser previews
+// (a blob: PDF in an iframe, extracted page images) — the file never leaves
+// the device for a preview, so blob: is the whole allowance.
+const PAGE_CSP = "default-src 'self'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; frame-src blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests";
 const json = (obj, status = 200, extra = {}) => {
   const h = new Headers({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...SEC_HEADERS,
     'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" });
@@ -380,6 +384,643 @@ const exchangeOut = (r, withStatus = false) => ({
   price: null, buyingOpen: false,
   ...(withStatus ? { status: r.status } : {}) });
 
+
+// ---- Per-user cloud storage + PDFDraft documents (owner decision 2026-12-21) ----
+// Metadata in D1 (migration 0018, user_files), bytes in R2 under
+// users/<user_id>/<file_id>/... in the CLOUD bucket when that binding exists,
+// otherwise the existing DOWNLOADS bucket (no new bucket needed to launch;
+// pick one before launch, files do not move between buckets by themselves).
+// Every route needs a session for a verified, unbanned account (the owner
+// bypasses only the verified check, like the forum). Rows are always scoped
+// by user_id, so another user's file id is indistinguishable from missing.
+// Quota: 500 MB per user, 100 MB per file, 1000 files. The metadata row is
+// inserted atomically against the quota BEFORE the upload streams to R2, so
+// concurrent uploads cannot overshoot the quota; a failed upload removes
+// both the row and any partial object. PDFDraft uses the same store through
+// /api/pdf/documents (PDF-only upload/list/download/replace). There is no
+// server-side PDF processing (merge/compress/edit): the Worker has no PDF
+// library and none was added; editing happens in the app, saving the result
+// back through PUT .../content.
+const CLOUD_QUOTA_BYTES = 500 * 1024 * 1024;
+const CLOUD_MAX_FILE_BYTES = 100 * 1024 * 1024;
+const CLOUD_MAX_FILES = 1000;
+// Extension allowlist -> accepted MIME types (first entry is canonical and is
+// what gets stored/served). Executables, scripts and HTML are absent on
+// purpose; anything not listed is rejected 415 before a byte is stored.
+const CLOUD_TYPES = {
+  pdf: ['application/pdf'], txt: ['text/plain'], md: ['text/markdown', 'text/plain'],
+  rtf: ['application/rtf', 'text/rtf'], csv: ['text/csv', 'application/vnd.ms-excel', 'text/plain'],
+  json: ['application/json', 'text/plain'], epub: ['application/epub+zip'],
+  doc: ['application/msword'], docx: ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+  odt: ['application/vnd.oasis.opendocument.text'],
+  xls: ['application/vnd.ms-excel'], xlsx: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+  ods: ['application/vnd.oasis.opendocument.spreadsheet'],
+  ppt: ['application/vnd.ms-powerpoint'], pptx: ['application/vnd.openxmlformats-officedocument.presentationml.presentation'],
+  odp: ['application/vnd.oasis.opendocument.presentation'],
+  png: ['image/png'], jpg: ['image/jpeg', 'image/jpg'], jpeg: ['image/jpeg', 'image/jpg'],
+  gif: ['image/gif'], webp: ['image/webp'], avif: ['image/avif'], bmp: ['image/bmp', 'image/x-ms-bmp'],
+  tif: ['image/tiff'], tiff: ['image/tiff'], svg: ['image/svg+xml'], ico: ['image/x-icon', 'image/vnd.microsoft.icon'],
+  heic: ['image/heic'], heif: ['image/heif'],
+  mp3: ['audio/mpeg', 'audio/mp3'], wav: ['audio/wav', 'audio/x-wav', 'audio/wave'],
+  ogg: ['audio/ogg', 'application/ogg'], oga: ['audio/ogg'], flac: ['audio/flac', 'audio/x-flac'],
+  aac: ['audio/aac', 'audio/x-aac'], m4a: ['audio/mp4', 'audio/x-m4a'],
+  mp4: ['video/mp4'], mov: ['video/quicktime'], webm: ['video/webm'], mkv: ['video/x-matroska'],
+  avi: ['video/x-msvideo', 'video/avi'], m4v: ['video/x-m4v', 'video/mp4'], ogv: ['video/ogg'],
+  zip: ['application/zip', 'application/x-zip-compressed'], rar: ['application/vnd.rar', 'application/x-rar-compressed'],
+  '7z': ['application/x-7z-compressed'], tar: ['application/x-tar'], gz: ['application/gzip', 'application/x-gzip'],
+  ttf: ['font/ttf', 'application/x-font-ttf'], otf: ['font/otf', 'application/x-font-otf'],
+  woff: ['font/woff', 'application/font-woff'], woff2: ['font/woff2'],
+  psd: ['image/vnd.adobe.photoshop', 'application/octet-stream'], ai: ['application/postscript', 'application/pdf'],
+  indd: ['application/x-indesign', 'application/octet-stream'], sketch: ['application/octet-stream'],
+  xd: ['application/octet-stream'], blend: ['application/octet-stream'], obj: ['text/plain', 'model/obj'],
+  fbx: ['application/octet-stream'], gltf: ['model/gltf+json', 'application/json'], glb: ['model/gltf-binary'],
+  stl: ['model/stl', 'application/octet-stream'], dwg: ['image/vnd.dwg', 'application/octet-stream'],
+  dxf: ['image/vnd.dxf', 'text/plain', 'application/octet-stream'],
+};
+const cloudBucket = env => env.CLOUD || env.DOWNLOADS || null;
+const isCloudUpload = (path, method) =>
+  (method === 'POST' && (path === '/api/cloud/files' || path === '/api/pdf/documents')) ||
+  (method === 'PUT' && /^\/api\/(?:cloud\/files|pdf\/documents)\/[^/]+\/content$/.test(path));
+const cloudExt = name => { const i = String(name || '').lastIndexOf('.');
+  return i > 0 ? String(name).slice(i + 1).toLowerCase() : ''; };
+function cleanFileName(raw) {
+  let name = String(raw || '').replace(/\\/g, '/').split('/').pop() || '';
+  name = name.replace(/[\u0000-\u001f\u007f]/g, '').trim().replace(/^\.+/, '').replace(/[. ]+$/, '');
+  const ext = cloudExt(name);
+  if (!name || !ext || !CLOUD_TYPES[ext]) return null;
+  if (name.length > 180) name = name.slice(0, 180 - ext.length - 1).trim() + '.' + ext;
+  return name;
+}
+// Returns { ext, mime } or { error } — extension must be allowlisted and a
+// declared MIME (when it is a real one, not a generic binary type) must agree.
+function cloudType(name, declared) {
+  const ext = cloudExt(name), allowed = CLOUD_TYPES[ext];
+  if (!allowed) return { error: 'unsupported_type', ext };
+  const mime = String(declared || '').split(';')[0].trim().toLowerCase();
+  if (mime && mime !== 'application/octet-stream' && mime !== 'binary/octet-stream' && !allowed.includes(mime))
+    return { error: 'type_mismatch', ext };
+  return { ext, mime: allowed[0] };
+}
+const headAscii = (head, a, b) => String.fromCharCode(...head.slice(a, b));
+const headBytes = (head, bytes, off = 0) => bytes.every((v, i) => head[off + i] === v);
+// Magic-byte check on the first bytes actually received (not the claimed
+// type). Executable magic is rejected whatever the extension says.
+function cloudMagicOk(ext, head, size) {
+  if (size === 0) return ['txt', 'md', 'csv', 'json'].includes(ext);
+  if (headBytes(head, [0x4d, 0x5a]) || headBytes(head, [0x7f, 0x45, 0x4c, 0x46]) ||
+      headAscii(head, 0, 2) === '#!') return false; // MZ / ELF / shebang
+  const ftyp = headAscii(head, 4, 8) === 'ftyp';
+  switch (ext) {
+    case 'pdf': case 'ai': return headAscii(head, 0, 5) === '%PDF-' || headAscii(head, 0, 4) === '%!PS';
+    case 'png': return headBytes(head, [137, 80, 78, 71, 13, 10, 26, 10]);
+    case 'jpg': case 'jpeg': return headBytes(head, [0xff, 0xd8, 0xff]);
+    case 'gif': return headAscii(head, 0, 4) === 'GIF8';
+    case 'webp': return headAscii(head, 0, 4) === 'RIFF' && headAscii(head, 8, 12) === 'WEBP';
+    case 'bmp': return headAscii(head, 0, 2) === 'BM';
+    case 'ico': return headBytes(head, [0, 0, 1, 0]);
+    case 'tif': case 'tiff': return headBytes(head, [0x49, 0x49, 0x2a, 0]) || headBytes(head, [0x4d, 0x4d, 0, 0x2a]);
+    case 'avif': case 'heic': case 'heif':
+      return ftyp && ['avif', 'avis', 'mif1', 'mif2', 'heic', 'heix', 'hevc', 'heim'].includes(headAscii(head, 8, 12));
+    case 'svg': { const t = headAscii(head, 0, 512).trimStart().toLowerCase();
+      return t.startsWith('<') && t.includes('<svg'); }
+    case 'mp3': return headAscii(head, 0, 3) === 'ID3' ||
+      (head[0] === 0xff && (head[1] & 0xe0) === 0xe0);
+    case 'wav': return headAscii(head, 0, 4) === 'RIFF' && headAscii(head, 8, 12) === 'WAVE';
+    case 'avi': return headAscii(head, 0, 4) === 'RIFF' && headAscii(head, 8, 12) === 'AVI ';
+    case 'ogg': case 'oga': case 'ogv': return headAscii(head, 0, 4) === 'OggS';
+    case 'flac': return headAscii(head, 0, 4) === 'fLaC';
+    case 'aac': return ftyp || (head[0] === 0xff && (head[1] & 0xf6) === 0xf0);
+    case 'mp4': case 'm4v': case 'm4a': return ftyp;
+    case 'mov': return ftyp || ['moov', 'mdat', 'wide', 'free', 'skip'].includes(headAscii(head, 4, 8));
+    case 'webm': case 'mkv': return headBytes(head, [0x1a, 0x45, 0xdf, 0xa3]);
+    case 'zip': case 'docx': case 'xlsx': case 'pptx': case 'odt': case 'ods': case 'odp':
+    case 'epub': case 'sketch': case 'xd':
+      return headBytes(head, [0x50, 0x4b, 0x03, 0x04]) || headBytes(head, [0x50, 0x4b, 0x05, 0x06]) ||
+        headBytes(head, [0x50, 0x4b, 0x07, 0x08]);
+    case 'rar': return headBytes(head, [0x52, 0x61, 0x72, 0x21, 0x1a, 0x07]);
+    case '7z': return headBytes(head, [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c]);
+    case 'gz': return headBytes(head, [0x1f, 0x8b]);
+    case 'tar': return headAscii(head, 257, 262) === 'ustar';
+    case 'doc': case 'xls': case 'ppt': return headBytes(head, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+    case 'rtf': return headAscii(head, 0, 5) === '{\\rtf';
+    case 'psd': return headAscii(head, 0, 4) === '8BPS';
+    case 'indd': return headBytes(head, [0x06, 0x06, 0xed, 0xf5]);
+    case 'blend': return headAscii(head, 0, 7) === 'BLENDER';
+    case 'glb': return headAscii(head, 0, 4) === 'glTF';
+    case 'dwg': return headAscii(head, 0, 4) === 'AC10';
+    case 'ttf': return headBytes(head, [0, 1, 0, 0]) || ['true', 'typ1'].includes(headAscii(head, 0, 4));
+    case 'otf': return headAscii(head, 0, 4) === 'OTTO';
+    case 'woff': return headAscii(head, 0, 4) === 'wOFF';
+    case 'woff2': return headAscii(head, 0, 4) === 'wOF2';
+    case 'txt': case 'md': case 'csv': case 'json': case 'obj': case 'gltf': case 'dxf': {
+      if (head.includes(0)) return false;
+      const t = headAscii(head, 0, 512).trimStart().toLowerCase();
+      if (t.startsWith('<!doctype html') || t.startsWith('<html')) return false;
+      if (ext === 'json' || ext === 'gltf') return t.startsWith('{') || t.startsWith('[');
+      return true;
+    }
+    default: return true; // fbx/stl: no reliable magic, executable magic already rejected
+  }
+}
+// Pass-through stream that holds back the first 512 bytes until the magic
+// check passes, counts bytes against the declared size, and (for PDFs)
+// requires the %%EOF trailer. A failed check errors the stream, so the R2
+// put rejects and the caller deletes any partial object.
+function cloudSniffStream(ext, size) {
+  let held = [], heldLen = 0, head = null, tail = new Uint8Array(0), seen = 0;
+  const fail = code => { const e = new Error(code); e.code = code; return e; };
+  const checkHead = () => {
+    const all = new Uint8Array(heldLen); let off = 0;
+    for (const c of held) { all.set(c, off); off += c.length; }
+    head = all.slice(0, 512);
+    if (!cloudMagicOk(ext, head, size)) throw fail('type_mismatch');
+  };
+  return new TransformStream({
+    transform(chunk, controller) {
+      seen += chunk.length;
+      if (seen > size) throw fail('size_mismatch');
+      const merged = new Uint8Array(tail.length + chunk.length);
+      merged.set(tail); merged.set(chunk, tail.length);
+      tail = merged.slice(-1024);
+      if (head) { controller.enqueue(chunk); return; }
+      held.push(chunk); heldLen += chunk.length;
+      if (heldLen >= Math.min(512, size)) {
+        checkHead();
+        for (const c of held) controller.enqueue(c);
+        held = [];
+      }
+    },
+    flush(controller) {
+      if (!head) { checkHead(); for (const c of held) controller.enqueue(c); held = []; }
+      if (seen !== size) throw fail('size_mismatch');
+      if (ext === 'pdf' && !headAscii(tail, 0, tail.length).includes('%%EOF'))
+        throw fail('type_mismatch');
+    },
+  });
+}
+async function storeCloudStream(bucket, key, stream, size, mime) {
+  let body = stream, pipe = null;
+  // R2 needs a known-length stream in Workers; FixedLengthStream provides it
+  // and also fails if the byte count does not match the declared size.
+  if (typeof FixedLengthStream !== 'undefined') {
+    const fixed = new FixedLengthStream(size);
+    pipe = stream.pipeTo(fixed.writable);
+    body = fixed.readable;
+  }
+  const put = bucket.put(key, body, { httpMetadata: { contentType: mime } });
+  const results = await Promise.allSettled(pipe ? [put, pipe] : [put]);
+  const bad = results.find(r => r.status === 'rejected');
+  if (bad) throw bad.reason;
+  const head = await bucket.head(key);
+  if (!head || head.size !== size) { const e = new Error('size_mismatch'); e.code = 'size_mismatch'; throw e; }
+}
+const cloudOut = (r, pdfOnly = false) => ({
+  id: r.id, name: r.name, size: r.size, mime: r.mime, ext: cloudExt(r.name),
+  starred: !!r.starred, createdAt: r.created_at, updatedAt: r.updated_at || r.created_at,
+  downloadUrl: (pdfOnly ? '/api/pdf/documents/' : '/api/cloud/files/') + r.id + '/download' });
+const cloudUsageOut = row => {
+  const used = row ? Number(row.used) || 0 : 0, count = row ? Number(row.n) || 0 : 0;
+  return { usedBytes: used, quotaBytes: CLOUD_QUOTA_BYTES,
+    remainingBytes: Math.max(0, CLOUD_QUOTA_BYTES - used), fileCount: count,
+    maxFiles: CLOUD_MAX_FILES, maxFileBytes: CLOUD_MAX_FILE_BYTES };
+};
+const cloudUsage = async (env, userId) => cloudUsageOut(await env.DB.prepare(
+  'SELECT COALESCE(SUM(size),0) AS used, COUNT(*) AS n FROM user_files WHERE user_id=?')
+  .bind(userId).first());
+// Session + verified gate for every cloud/PDF route. Writes also require a
+// same-host Origin when one is sent (CSRF), like forum writes.
+async function cloudActor(req, env, url, write) {
+  if (write && !sameHostOrigin(req, url)) return { res: json({ error: 'invalid' }, 403) };
+  const u = await currentUser(req, env);
+  if (!u) return { res: json({ error: 'signin' }, 401) };
+  const owner = await isOwnerUser(env, u);
+  if (!u.verified_at && !owner)
+    return { res: json({ error: 'unverified',
+      verifyUrl: 'https://account.effectdraft.com' + (u.lang === 'ar' ? '/ar' : '') +
+        '/verify/?email=' + encodeURIComponent(u.email) }, 403) };
+  return { u, owner };
+}
+const cloudRow = (env, userId, id) => env.DB.prepare(
+  'SELECT id,user_id,name,size,mime,r2_key,starred,created_at,updated_at FROM user_files WHERE id=? AND user_id=?')
+  .bind(id, userId).first();
+const cloudKey = (userId, fileId, name) => 'users/' + userId + '/' + fileId + '/' +
+  randToken().slice(0, 12) + '-' +
+  name.replace(/[^\w.\-]+/g, '_').slice(0, 80 - cloudExt(name).length - 1) + '.' + cloudExt(name);
+
+// Upload (multipart field "file", or raw body with Content-Length plus
+// ?name= / X-File-Name) or replace an existing file's content. Replace
+// uploads to a fresh key first and only then swaps the row, so a failed
+// save never destroys the previous version.
+async function cloudUpload(req, env, url, u, { pdfOnly = false, replaceRow = null } = {}) {
+  const bucket = cloudBucket(env);
+  if (!bucket) return json({ error: 'cloud_not_configured' }, 503);
+  const ct = (req.headers.get('Content-Type') || '').toLowerCase();
+  let rawName = '', declared = '', size = null, stream = null, starred = false;
+  if (ct.startsWith('multipart/form-data')) {
+    const form = await req.formData().catch(() => null);
+    const file = form && form.get('file');
+    if (!file || typeof file === 'string') return json({ error: 'file_required' }, 400);
+    rawName = String(form.get('name') || file.name || '');
+    declared = file.type || ''; size = file.size; stream = file.stream();
+    starred = ['1', 'true'].includes(String(form.get('starred') || ''));
+  } else if (req.body) {
+    const len = req.headers.get('Content-Length');
+    if (len === null || !/^\d+$/.test(len)) return json({ error: 'length_required' }, 411);
+    size = Number(len); declared = ct;
+    let headerName = req.headers.get('X-File-Name') || '';
+    try { headerName = decodeURIComponent(headerName); } catch { /* keep as sent */ }
+    rawName = url.searchParams.get('name') || headerName ||
+      (replaceRow ? replaceRow.name : '');
+    stream = req.body;
+    starred = ['1', 'true'].includes(url.searchParams.get('starred') || '');
+  } else return json({ error: 'file_required' }, 400);
+  const name = cleanFileName(rawName);
+  if (!name) return json({ error: 'unsupported_type',
+    message: 'This file type is not allowed in EffectDraft cloud storage.' }, 415);
+  const type = cloudType(name, declared);
+  if (type.error) return json({ error: type.error, ext: type.ext }, 415);
+  if (pdfOnly && type.ext !== 'pdf') return json({ error: 'pdf_only' }, 415);
+  if (replaceRow && cloudExt(replaceRow.name) !== type.ext &&
+      !(['jpg', 'jpeg'].includes(cloudExt(replaceRow.name)) && ['jpg', 'jpeg'].includes(type.ext)))
+    return json({ error: 'type_mismatch', message: 'Replacement must keep the same file type.' }, 415);
+  if (!Number.isSafeInteger(size) || size < 0) return json({ error: 'invalid' }, 400);
+  if (size > CLOUD_MAX_FILE_BYTES)
+    return json({ error: 'file_too_large', maxFileBytes: CLOUD_MAX_FILE_BYTES }, 413);
+  if (size === 0 && !['txt', 'md', 'csv', 'json'].includes(type.ext))
+    return json({ error: 'empty_file' }, 400);
+  const fileId = replaceRow ? replaceRow.id : crypto.randomUUID();
+  const key = cloudKey(u.id, fileId, name), now = nowISO();
+  if (!replaceRow) {
+    // Atomic quota reservation: the insert only lands if it fits.
+    const ins = await env.DB.prepare(
+      `INSERT INTO user_files (id,user_id,name,size,mime,r2_key,starred,created_at,updated_at)
+       SELECT ?,?,?,?,?,?,?,?,?
+       WHERE COALESCE((SELECT SUM(size) FROM user_files WHERE user_id=?),0) + ? <= ?
+         AND (SELECT COUNT(*) FROM user_files WHERE user_id=?) < ?`)
+      .bind(fileId, u.id, name, size, type.mime, key, starred ? 1 : 0, now, now,
+        u.id, size, CLOUD_QUOTA_BYTES, u.id, CLOUD_MAX_FILES).run();
+    if (!ins.meta.changes) {
+      const usage = await cloudUsage(env, u.id);
+      return json({ error: usage.fileCount >= CLOUD_MAX_FILES ? 'too_many_files' : 'quota_exceeded',
+        usage }, 413);
+    }
+  } else {
+    const usage = await cloudUsage(env, u.id);
+    if (usage.usedBytes - replaceRow.size + size > CLOUD_QUOTA_BYTES)
+      return json({ error: 'quota_exceeded', usage }, 413);
+  }
+  try {
+    await storeCloudStream(bucket, key,
+      stream.pipeThrough(cloudSniffStream(type.ext, size)), size, type.mime);
+  } catch (e) {
+    await bucket.delete(key).catch(() => {});
+    if (!replaceRow)
+      await env.DB.prepare('DELETE FROM user_files WHERE id=? AND user_id=?')
+        .bind(fileId, u.id).run().catch(() => {});
+    const code = e && e.code;
+    if (code === 'type_mismatch')
+      return json({ error: 'type_mismatch',
+        message: 'File contents do not match its type.' }, 415);
+    if (code === 'size_mismatch') return json({ error: 'size_mismatch' }, 400);
+    console.error('cloud upload', e && e.message);
+    return json({ error: 'storage_failed' }, 502);
+  }
+  if (replaceRow) {
+    const upd = await env.DB.prepare(
+      `UPDATE user_files SET name=?,size=?,mime=?,r2_key=?,updated_at=?
+       WHERE id=? AND user_id=? AND r2_key=?
+         AND COALESCE((SELECT SUM(size) FROM user_files WHERE user_id=?),0)
+             - user_files.size + ? <= ?`)
+      .bind(name, size, type.mime, key, now, fileId, u.id, replaceRow.r2_key,
+        u.id, size, CLOUD_QUOTA_BYTES).run();
+    if (!upd.meta.changes) {
+      await bucket.delete(key).catch(() => {});
+      const current = await cloudRow(env, u.id, fileId);
+      if (!current || current.r2_key !== replaceRow.r2_key)
+        return json({ error: 'conflict',
+          message: 'This file changed while saving. Reload and try again.' }, 409);
+      return json({ error: 'quota_exceeded', usage: await cloudUsage(env, u.id) }, 413);
+    }
+    await bucket.delete(replaceRow.r2_key).catch(() => {});
+  }
+  const row = await cloudRow(env, u.id, fileId);
+  return json({ ok: true, file: cloudOut(row, pdfOnly),
+    usage: await cloudUsage(env, u.id) }, replaceRow ? 200 : 201);
+}
+
+async function cloudDownload(req, env, url, row, pdfOnly) {
+  const bucket = cloudBucket(env);
+  if (!bucket) return json({ error: 'cloud_not_configured' }, 503);
+  const head = await bucket.head(row.r2_key);
+  if (!head) return json({ error: 'not_found' }, 404);
+  const inlineWanted = pdfOnly ? url.searchParams.get('download') !== '1'
+    : url.searchParams.get('inline') === '1';
+  // Inline only for types browsers render safely; SVG/HTML/scripts are never
+  // served inline from this origin (SVG is attachment-only).
+  const inlineOk = ['application/pdf', 'image/png', 'image/jpeg', 'image/gif',
+    'image/webp', 'image/avif', 'image/bmp'].includes(row.mime);
+  const disposition = (inlineWanted && inlineOk ? 'inline' : 'attachment') +
+    "; filename*=UTF-8''" + encodeURIComponent(row.name);
+  const headers = new Headers({ ...SEC_HEADERS,
+    'Content-Type': row.mime, 'Content-Disposition': disposition,
+    'Cache-Control': 'private, no-store', 'Accept-Ranges': 'bytes',
+    'ETag': head.httpEtag || '"' + head.etag + '"',
+    'Content-Security-Policy': "sandbox; default-src 'none'; frame-ancestors 'self'" });
+  if (inlineWanted && inlineOk) headers.set('X-Frame-Options', 'SAMEORIGIN');
+  const inm = req.headers.get('If-None-Match');
+  if (inm && inm === headers.get('ETag')) return new Response(null, { status: 304, headers });
+  if (req.method === 'HEAD') {
+    headers.set('Content-Length', String(head.size));
+    return new Response(null, { headers });
+  }
+  const rm = (req.headers.get('Range') || '').match(/^bytes=(\d*)-(\d*)$/);
+  let range, status = 200;
+  if (rm && (rm[1] || rm[2])) {
+    let start, end;
+    if (!rm[1]) { const suffix = Math.min(+rm[2], head.size); start = head.size - suffix; end = head.size - 1; }
+    else { start = +rm[1]; end = rm[2] ? Math.min(+rm[2], head.size - 1) : head.size - 1; }
+    if (head.size === 0 || start >= head.size || start > end)
+      return new Response(null, { status: 416,
+        headers: { 'Content-Range': 'bytes */' + head.size, 'Cache-Control': 'private, no-store' } });
+    range = { offset: start, length: end - start + 1 }; status = 206;
+    headers.set('Content-Range', 'bytes ' + start + '-' + end + '/' + head.size);
+    headers.set('Content-Length', String(range.length));
+  } else headers.set('Content-Length', String(head.size));
+  const obj = await bucket.get(row.r2_key, range ? { range } : undefined);
+  if (!obj) return json({ error: 'not_found' }, 404);
+  return new Response(obj.body, { status, headers });
+}
+
+// All /api/cloud/* and /api/pdf/* routes. PDF routes are the same store
+// restricted to PDFs; body is the already-parsed JSON body (uploads bypass
+// the JSON gate and stream instead).
+async function handleCloud(req, env, url, path, body) {
+  if (!body || typeof body !== 'object') body = {};
+  const pdfOnly = path.startsWith('/api/pdf/');
+  const p = pdfOnly ? path.replace('/api/pdf/documents', '/api/cloud/files')
+    .replace('/api/pdf/usage', '/api/cloud/usage').replace('/api/pdf', '/api/cloud') : path;
+  const write = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method);
+  const a = await cloudActor(req, env, url, write);
+  if (a.res) return a.res;
+  const u = a.u;
+  try {
+    if (p === '/api/cloud' && req.method === 'GET')
+      return json({ ok: true, quotaBytes: CLOUD_QUOTA_BYTES,
+        maxFileBytes: CLOUD_MAX_FILE_BYTES, maxFiles: CLOUD_MAX_FILES,
+        allowedExtensions: Object.keys(CLOUD_TYPES).sort(),
+        usage: await cloudUsage(env, u.id),
+        ...(pdfOnly ? { pdf: { upload: true, list: true, download: true,
+          replace: true, serverProcessing: false } } : {}) });
+    if (p === '/api/cloud/usage' && req.method === 'GET')
+      return json({ usage: await cloudUsage(env, u.id) });
+    if (p === '/api/cloud/files' && req.method === 'GET') {
+      const q = cleanText(url.searchParams.get('q') || '', 80);
+      const sort = { name: 'name ASC', size: 'size DESC', oldest: 'created_at ASC',
+        starred: 'starred DESC, created_at DESC' }[url.searchParams.get('sort')] ||
+        'created_at DESC';
+      const limit = Math.max(1, Math.min(200,
+        parseInt(url.searchParams.get('limit') || '100', 10) || 100));
+      const offset = Math.max(0, parseInt(url.searchParams.get('offset') || '0', 10) || 0);
+      const where = ['user_id=?'], binds = [u.id];
+      if (pdfOnly) { where.push("mime='application/pdf'"); }
+      if (url.searchParams.get('starred') === '1') where.push('starred=1');
+      if (q) { where.push("name LIKE ? ESCAPE '\\'");
+        binds.push('%' + q.replace(/[%_\\]/g, '\\$&') + '%'); }
+      const rows = await env.DB.prepare(
+        `SELECT id,name,size,mime,starred,created_at,updated_at FROM user_files
+         WHERE ${where.join(' AND ')} ORDER BY ${sort} LIMIT ? OFFSET ?`)
+        .bind(...binds, limit, offset).all();
+      return json({ files: (rows.results || []).map(r => cloudOut(r, pdfOnly)),
+        usage: await cloudUsage(env, u.id), limit, offset });
+    }
+    if (p === '/api/cloud/files' && req.method === 'POST') {
+      if (!await rateLimit(env, 'cloud-upload:' + u.id, 120, 3600))
+        return json({ error: 'locked' }, 429);
+      return await cloudUpload(req, env, url, u, { pdfOnly });
+    }
+    if (p === '/api/cloud/files/delete' && req.method === 'POST' && !pdfOnly) {
+      const ids = Array.isArray(body.ids)
+        ? [...new Set(body.ids.filter(x => typeof x === 'string'))].slice(0, 100) : [];
+      if (!ids.length) return json({ error: 'invalid' }, 400);
+      const rows = await env.DB.prepare(
+        `SELECT id,r2_key FROM user_files WHERE user_id=? AND id IN (${ids.map(() => '?').join(',')})`)
+        .bind(u.id, ...ids).all();
+      const bucket = cloudBucket(env);
+      if (bucket) await Promise.all((rows.results || [])
+        .map(r => bucket.delete(r.r2_key).catch(() => {})));
+      const del = await env.DB.prepare(
+        `DELETE FROM user_files WHERE user_id=? AND id IN (${ids.map(() => '?').join(',')})`)
+        .bind(u.id, ...ids).run();
+      return json({ ok: true, deleted: del.meta.changes || 0,
+        usage: await cloudUsage(env, u.id) });
+    }
+    const m = p.match(/^\/api\/cloud\/files\/([^/]+)(\/(download|content|starred|star|unstar|duplicate))?$/);
+    if (!m) return json({ error: 'not_found' }, 404);
+    let id; try { id = decodeURIComponent(m[1]); } catch { return json({ error: 'not_found' }, 404); }
+    const sub = m[3] || '';
+    const row = await cloudRow(env, u.id, id);
+    if (!row || (pdfOnly && row.mime !== 'application/pdf'))
+      return json({ error: 'not_found' }, 404);
+    if (!sub && req.method === 'GET')
+      return json({ file: cloudOut(row, pdfOnly), usage: await cloudUsage(env, u.id) });
+    if (sub === 'download' && (req.method === 'GET' || req.method === 'HEAD'))
+      return await cloudDownload(req, env, url, row, pdfOnly);
+    if (sub === 'content' && req.method === 'PUT') {
+      if (!await rateLimit(env, 'cloud-upload:' + u.id, 120, 3600))
+        return json({ error: 'locked' }, 429);
+      return await cloudUpload(req, env, url, u, { pdfOnly, replaceRow: row });
+    }
+    if ((!sub && req.method === 'PATCH') || (sub === 'starred' && req.method === 'PATCH') ||
+        ((sub === 'star' || sub === 'unstar') && req.method === 'POST')) {
+      let starred = row.starred, name = row.name;
+      if (sub === 'star') starred = body.starred === false ? 0 : 1;
+      else if (sub === 'unstar') starred = 0;
+      else {
+        if (body.starred !== undefined) {
+          if (typeof body.starred !== 'boolean' && ![0, 1].includes(body.starred))
+            return json({ error: 'invalid' }, 400);
+          starred = body.starred ? 1 : 0;
+        }
+        if (sub === 'starred' && body.starred === undefined)
+          return json({ error: 'invalid' }, 400);
+        if (body.name !== undefined) {
+          name = cleanFileName(body.name);
+          if (!name) return json({ error: 'unsupported_type' }, 415);
+          const sameExt = cloudExt(name) === cloudExt(row.name) ||
+            (['jpg', 'jpeg'].includes(cloudExt(name)) &&
+             ['jpg', 'jpeg'].includes(cloudExt(row.name)));
+          if (!sameExt) return json({ error: 'type_mismatch',
+            message: 'Rename must keep the same file type.' }, 415);
+        }
+      }
+      await env.DB.prepare(
+        'UPDATE user_files SET name=?,starred=?,updated_at=? WHERE id=? AND user_id=?')
+        .bind(name, starred, nowISO(), id, u.id).run();
+      return json({ ok: true, file: cloudOut(await cloudRow(env, u.id, id), pdfOnly) });
+    }
+    if (sub === 'duplicate' && req.method === 'POST') {
+      const bucket = cloudBucket(env);
+      if (!bucket) return json({ error: 'cloud_not_configured' }, 503);
+      if (!await rateLimit(env, 'cloud-upload:' + u.id, 120, 3600))
+        return json({ error: 'locked' }, 429);
+      const ext = cloudExt(row.name);
+      const name = cleanFileName(row.name.slice(0, row.name.length - ext.length - 1) +
+        ' copy.' + ext) || row.name;
+      const fileId = crypto.randomUUID(), key = cloudKey(u.id, fileId, name), now = nowISO();
+      const ins = await env.DB.prepare(
+        `INSERT INTO user_files (id,user_id,name,size,mime,r2_key,starred,created_at,updated_at)
+         SELECT ?,?,?,?,?,?,?,?,?
+         WHERE COALESCE((SELECT SUM(size) FROM user_files WHERE user_id=?),0) + ? <= ?
+           AND (SELECT COUNT(*) FROM user_files WHERE user_id=?) < ?`)
+        .bind(fileId, u.id, name, row.size, row.mime, key, row.starred, now, now,
+          u.id, row.size, CLOUD_QUOTA_BYTES, u.id, CLOUD_MAX_FILES).run();
+      if (!ins.meta.changes)
+        return json({ error: 'quota_exceeded', usage: await cloudUsage(env, u.id) }, 413);
+      try {
+        const obj = await bucket.get(row.r2_key);
+        if (!obj) throw new Error('source_missing');
+        await storeCloudStream(bucket, key, obj.body, row.size, row.mime);
+      } catch (e) {
+        await bucket.delete(key).catch(() => {});
+        await env.DB.prepare('DELETE FROM user_files WHERE id=? AND user_id=?')
+          .bind(fileId, u.id).run().catch(() => {});
+        return json({ error: 'storage_failed' }, 502);
+      }
+      return json({ ok: true, file: cloudOut(await cloudRow(env, u.id, fileId), pdfOnly),
+        usage: await cloudUsage(env, u.id) }, 201);
+    }
+    if (!sub && req.method === 'DELETE') {
+      const bucket = cloudBucket(env);
+      if (bucket) await bucket.delete(row.r2_key).catch(() => {});
+      await env.DB.prepare('DELETE FROM user_files WHERE id=? AND user_id=?')
+        .bind(id, u.id).run();
+      return json({ ok: true, usage: await cloudUsage(env, u.id) });
+    }
+    return json({ error: 'not_found' }, 404);
+  } catch (e) {
+    if (e && /no such table.*user_files/i.test(e.message || ''))
+      return json({ error: 'cloud_not_ready',
+        message: 'Cloud storage migration 0018 has not been applied yet.' }, 503);
+    console.error('cloud api', path, e && e.message);
+    return json({ error: 'server' }, 500);
+  }
+}
+
+// ---- Draft AI (owner decision 2026-12-21): free models through OpenRouter ----
+// The key is a Worker secret (OPENROUTER_API_KEY); the browser only ever talks
+// to /api/ai/* on our own domain. The six best-known free models plus OpenRouter's
+// free router ("Auto"). Free models rotate and get rate-limited upstream, so
+// every request carries the whole chain in OpenRouter's `models` array: if the
+// chosen model is busy or gone, OpenRouter switches to the next one in the same
+// request, and the response names the model that actually answered. An empty
+// or failed answer is retried once with the chain rotated. Per-user limit:
+// 20 answers a day, counted in rate_limits under a UTC-dated key, so it renews
+// by itself at midnight UTC; a failed generation refunds the day's slot. The
+// owner is not day-limited. Note the upstream free tier is also capped per
+// OpenRouter account (50/day until $10 of credits was ever bought, then
+// 1,000/day) — that cap is shared by everyone and no fallback removes it.
+const AI_DAILY_LIMIT = 20;
+const AI_MODELS = [
+  // Auto first, then the six best-known free models — each tied to the
+  // EffectDraft app it serves best, in that app's colour, so the picker is
+  // part of the suite's design and not a detached list.
+  { id: 'openrouter/free', label: 'Auto', app: 'EffectDraft Suite', color: '#74AAFF',
+    note: 'All your apps and files', noteAr: 'كل برامجك وملفاتك' },
+  { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', label: 'Nemotron 3 Ultra 550B', app: 'FilmDraft Pro', color: '#F0A34A',
+    note: 'Scripts and story', noteAr: 'سكريبتات وقصة' },
+  { id: 'nvidia/nemotron-3.5-super-vl:free', label: 'Nemotron 3.5 Super VL', app: 'PDFDraft', color: '#FF5A4E',
+    note: 'Your documents and files', noteAr: 'مستنداتك وملفاتك' },
+  { id: 'google/gemma-4-31b-it:free', label: 'Gemma 4 31B', app: 'FotoDraft', color: '#39C9D6',
+    note: 'Arabic captions and text', noteAr: 'كابشن ونص عربي' },
+  { id: 'nvidia/nemotron-3.5-lightning:free', label: 'Nemotron 3.5 Lightning', app: 'QuickDraft', color: '#E4F25A',
+    note: 'Fast ideas and titles', noteAr: 'أفكار وعناوين بسرعة' },
+  { id: 'recursive/flint-v1.0:free', label: 'Flint 1.0', app: 'InterfaceDraft', color: '#9DB4FF',
+    note: 'Code and interfaces', noteAr: 'كود وواجهات' },
+  { id: 'dots-studio/dots-3-note-preview:free', label: 'Dots 3 Note', app: 'DocumentDraft', color: '#F8D5CF',
+    note: 'Notes and summaries', noteAr: 'ملاحظات وتلخيص' },
+];
+const aiDayKey = (userId, d = new Date()) =>
+  'draftai:' + userId + ':' + d.toISOString().slice(0, 10);
+const aiResetsAt = () => { const d = new Date();
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1)).toISOString(); };
+async function aiUsage(env, u, owner) {
+  if (owner) return { dailyLimit: null, usedToday: 0, remainingToday: null, resetsAt: aiResetsAt() };
+  const row = await env.DB.prepare('SELECT count FROM rate_limits WHERE key=?')
+    .bind(aiDayKey(u.id)).first().catch(() => null);
+  const used = row ? Math.min(AI_DAILY_LIMIT, row.count) : 0;
+  return { dailyLimit: AI_DAILY_LIMIT, usedToday: used,
+    remainingToday: AI_DAILY_LIMIT - used, resetsAt: aiResetsAt() };
+}
+async function handleAi(req, env, url, path, body) {
+  if (!body || typeof body !== 'object') body = {};
+  const a = await cloudActor(req, env, url, req.method === 'POST');
+  if (a.res) return a.res;
+  const { u, owner } = a;
+  const configured = !!env.OPENROUTER_API_KEY;
+  if (path === '/api/ai/models' && req.method === 'GET')
+    return json({ configured, models: AI_MODELS, default: 'openrouter/free',
+      ...(await aiUsage(env, u, owner)) });
+  if (path !== '/api/ai/chat' || req.method !== 'POST') return json({ error: 'not_found' }, 404);
+  if (!configured) return json({ error: 'ai_not_configured',
+    message: 'Draft AI is not switched on yet.' }, 503);
+  const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+  if (!prompt) return json({ error: 'prompt_required' }, 400);
+  if (prompt.length > 6000) return json({ error: 'prompt_too_long', maxChars: 6000 }, 400);
+  const requested = AI_MODELS.some(m => m.id === body.model) ? body.model : 'openrouter/free';
+  if (!await rateLimit(env, 'draftai-min:' + u.id, owner ? 30 : 6, 60, 60))
+    return json({ error: 'locked', message: 'Slow down a little and try again in a minute.' }, 429);
+  // Reserve today's slot atomically; refund it if no model answers.
+  const key = aiDayKey(u.id);
+  let used = null;
+  if (!owner) {
+    const row = await env.DB.prepare(
+      'INSERT INTO rate_limits (key, count, window_start, locked_until) VALUES (?, 1, ?, 0) ' +
+      'ON CONFLICT(key) DO UPDATE SET count = count + 1 WHERE rate_limits.count < ? RETURNING count')
+      .bind(key, Math.floor(Date.now() / 1000), AI_DAILY_LIMIT).first().catch(() => null);
+    if (!row) return json({ error: 'daily_limit', ...(await aiUsage(env, u, owner)),
+      message: 'You have used today\u2019s Draft AI answers. They renew at midnight UTC.' }, 429);
+    used = row.count;
+    await env.DB.prepare("DELETE FROM rate_limits WHERE key LIKE 'draftai:%' AND window_start < ?")
+      .bind(Math.floor(Date.now() / 1000) - 2 * 86400).run().catch(() => {});
+  }
+  const chain = [requested, ...AI_MODELS.map(m => m.id).filter(id => id !== requested)];
+  const messages = [
+    { role: 'system', content: 'You are Draft AI, the assistant inside EffectDraft (creative apps for video, motion, photo, design, documents and 3D). Help with creative work: ideas, scripts, captions, titles, plans, explanations and code. Answer in the language the user writes in (Arabic or English). Be clear and practical, and say plainly when you cannot do something. You cannot edit the user\u2019s files yourself; describe the steps in the EffectDraft app that fits.' },
+    { role: 'user', content: prompt }];
+  const ask = models => fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer ' + env.OPENROUTER_API_KEY,
+      'Content-Type': 'application/json',
+      'HTTP-Referer': 'https://effectdraft.com', 'X-Title': 'EffectDraft Draft AI' },
+    body: JSON.stringify({ models, messages, max_tokens: 1500, temperature: 0.7 }),
+    signal: AbortSignal.timeout(90000),
+  }).then(async r => ({ status: r.status, j: await r.json().catch(() => null) }))
+    .catch(e => ({ status: 0, j: null, err: e && e.message }));
+  let out = await ask(chain);
+  let text = out.j && out.j.choices && out.j.choices[0] &&
+    out.j.choices[0].message && String(out.j.choices[0].message.content || '').trim();
+  if (!text) { // busy/gone everywhere in that order: rotate and try once more
+    const again = chain.slice(1).concat(chain[0]);
+    out = await ask(again);
+    text = out.j && out.j.choices && out.j.choices[0] &&
+      out.j.choices[0].message && String(out.j.choices[0].message.content || '').trim();
+  }
+  if (!text) {
+    if (!owner) await env.DB.prepare(
+      'UPDATE rate_limits SET count = MAX(0, count - 1) WHERE key=?').bind(key).run().catch(() => {});
+    console.error('draft ai', out.status, out.err || (out.j && out.j.error && out.j.error.message) || 'empty');
+    return json({ error: out.status === 429 ? 'ai_busy' : 'ai_unavailable',
+      message: 'Every free model is busy right now. Try again in a few minutes — today\u2019s limit was not used.',
+      ...(await aiUsage(env, u, owner)) }, 502);
+  }
+  const model = (out.j && out.j.model) || requested;
+  return json({ ok: true, text, model, requestedModel: requested,
+    fellBack: model !== requested,
+    dailyLimit: owner ? null : AI_DAILY_LIMIT,
+    usedToday: owner ? 0 : used,
+    remainingToday: owner ? null : AI_DAILY_LIMIT - used,
+    resetsAt: aiResetsAt() });
+}
 
 // ---- OAuth: Google / Apple / Microsoft (secrets via wrangler secret) ----
 const OAUTH = {
@@ -997,7 +1638,7 @@ export default {
     if (legacyDl && url.host !== 'get.effectdraft.com') return Response.redirect('https://get.effectdraft.com/' + (legacyDl[2] || (legacyDl[1] ? 'ar/' : '')), 302);
     if (legacyDl && url.host === 'get.effectdraft.com') return Response.redirect('https://get.effectdraft.com/' + (legacyDl[2] || (legacyDl[1] ? 'ar/' : '')), 302);
     if (url.host === 'account.effectdraft.com') {
-      const map = { '/':'/account/', '/ar':'/ar/account/', '/apps':'/account/apps/', '/ar/apps':'/ar/account/apps/', '/home':'/account/home/', '/ar/home':'/ar/account/home/', '/files':'/account/files/', '/ar/files':'/ar/account/files/', '/discover':'/account/discover/', '/ar/discover':'/ar/account/discover/', '/signin':'/account/signin/', '/signup':'/account/signup/', '/verify':'/account/verify/', '/forgot':'/account/forgot/', '/reset':'/account/reset/',
+      const map = { '/':'/account/', '/ar':'/ar/account/', '/apps':'/account/apps/', '/ar/apps':'/ar/account/apps/', '/home':'/account/home/', '/ar/home':'/ar/account/home/', '/files':'/account/files/', '/ar/files':'/ar/account/files/', '/pdfdraft':'/account/pdfdraft/', '/ar/pdfdraft':'/ar/account/pdfdraft/', '/discover':'/account/discover/', '/ar/discover':'/ar/account/discover/', '/signin':'/account/signin/', '/signup':'/account/signup/', '/verify':'/account/verify/', '/forgot':'/account/forgot/', '/reset':'/account/reset/',
         '/ar/signin':'/ar/account/signin/', '/ar/signup':'/ar/account/signup/', '/ar/verify':'/ar/account/verify/', '/ar/forgot':'/ar/account/forgot/', '/ar/reset':'/ar/account/reset/' };
       if (map[path]) { const u = new URL(req.url); u.pathname = map[path]; return env.ASSETS.fetch(new Request(u, req)); }
       if (path === '/downloads' || path === '/account/downloads') return Response.redirect('https://get.effectdraft.com/', 302);
@@ -1111,18 +1752,35 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
     // it is exempt from the JSON gate and verified by its single-use token
     // plus a strict Origin host check in the handler below.
     const communityCallback = path === '/api/community/callback';
-    if (req.method === 'POST' && !path.endsWith('/callback') && !oneClickUnsub && !communityCallback) {
+    // Cloud/PDF uploads stream multipart or raw bytes: exempt them from the
+    // JSON gate (the handler checks type, size, magic bytes and quota) and
+    // never consume their body here. Origin is checked for every write
+    // method, not just POST, so PATCH/PUT/DELETE get the same CSRF gate.
+    const cloudUploadPath = isCloudUpload(path, req.method);
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) &&
+        !path.endsWith('/callback') && !oneClickUnsub && !communityCallback) {
       const origin = req.headers.get('Origin');
       if (origin && !/(^|\.)effectdraft\.com$/.test(new URL(origin).host)) return json({ error: 'invalid' }, 403);
-      if (!(req.headers.get('Content-Type') || '').includes('application/json')) return json({ error: 'invalid' }, 415);
+      if (req.method === 'POST' && !cloudUploadPath &&
+          !(req.headers.get('Content-Type') || '').includes('application/json')) return json({ error: 'invalid' }, 415);
     }
     let body = {};
-    if (req.method === 'POST' && !path.endsWith('/callback') && !oneClickUnsub) { try { body = await req.json(); } catch { return json({ error: 'invalid' }, 400); } }
+    if ((req.method === 'POST' || req.method === 'PATCH') && !path.endsWith('/callback') &&
+        !oneClickUnsub && !cloudUploadPath &&
+        (req.headers.get('Content-Type') || '').includes('application/json')) {
+      try { body = await req.json(); } catch { return json({ error: 'invalid' }, 400); }
+      if (!body || typeof body !== 'object') body = {};
+    }
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     const lang = body.lang === 'ar' ? 'ar' : 'en';
 
     try {
 
+      if (path === '/api/cloud' || path.startsWith('/api/cloud/') ||
+          path === '/api/pdf' || path.startsWith('/api/pdf/'))
+        return await handleCloud(req, env, url, path, body);
+      if (path === '/api/ai/models' || path === '/api/ai/chat')
+        return await handleAi(req, env, url, path, body);
       if (path === '/api/help/feedback' && req.method === 'POST') {
         if (!await verifyTurnstile(env, body.turnstileToken, ip)) return json({ error: 'captcha' }, 403);
         if (!await rateLimit(env, `help-feedback:${ip}`, 20, 3600)) return json({ error: 'locked' }, 429);
@@ -1417,14 +2075,16 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
       if (path === '/api/me' && req.method === 'GET') {
         const u = await currentUser(req, env);
         if (!u) return json({ user: null }, 401);
-        const [dl, g, sc, wl] = await Promise.all([
+        const [dl, g, sc, wl, cf] = await Promise.all([
           env.DB.prepare('SELECT platform, at FROM downloads_log WHERE user_id = ? ORDER BY at DESC LIMIT 20').bind(u.id).all(),
           env.DB.prepare("SELECT 1 AS x FROM oauth_accounts WHERE user_id = ? AND provider = 'google'").bind(u.id).first().catch(() => null),
           env.DB.prepare('SELECT COUNT(*) AS n FROM sessions WHERE user_id = ? AND expires_at > ?').bind(u.id, nowISO()).first(),
           // waitlist status is tied to the signed-in account email, so every
           // page can show "you are on the waitlist" for this account
-          env.DB.prepare('SELECT created_at FROM waitlist WHERE email = ?').bind(u.email.toLowerCase()).first().catch(() => null)]);
-        const owner = !!g && u.email.toLowerCase() === ADMIN_EMAIL, sub = owner ? ownerSubscription(u) : (u.banned_at ? bannedSubscription(u) : FREE ? freeSubscription(u) : subscription(u)); return json({ user: { ...publicUser(u), google: !!g, owner, allFeatures: owner, sessions: sc.n, plan: sub.label, subscription: sub, downloadsOpen: sub.programsActive, news: !!wl, waitlist: !!wl, waitlistSince: wl ? wl.created_at : null }, downloads: dl.results });
+          env.DB.prepare('SELECT created_at FROM waitlist WHERE email = ?').bind(u.email.toLowerCase()).first().catch(() => null),
+          // cloud usage is null until migration 0018 is applied
+          env.DB.prepare('SELECT COALESCE(SUM(size),0) AS used, COUNT(*) AS n FROM user_files WHERE user_id = ?').bind(u.id).first().catch(() => null)]);
+        const owner = !!g && u.email.toLowerCase() === ADMIN_EMAIL, sub = owner ? ownerSubscription(u) : (u.banned_at ? bannedSubscription(u) : FREE ? freeSubscription(u) : subscription(u)); return json({ user: { ...publicUser(u), google: !!g, owner, allFeatures: owner, sessions: sc.n, plan: sub.label, subscription: sub, downloadsOpen: sub.programsActive, news: !!wl, waitlist: !!wl, waitlistSince: wl ? wl.created_at : null }, downloads: dl.results, cloud: cf ? cloudUsageOut(cf) : null });
       }
 
       if (path === '/api/auth/signup' && req.method === 'POST') {
@@ -1687,20 +2347,33 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
         const dl = await env.DB.prepare('SELECT platform, at FROM downloads_log WHERE user_id = ? ORDER BY at').bind(u.id).all();
         const wl = await env.DB.prepare('SELECT email, lang, created_at FROM waitlist WHERE email = ?').bind(u.email.toLowerCase()).first();
         const ae = await env.DB.prepare('SELECT kind, method, ip, device_type, device, os, browser, country, city, created_at FROM auth_events WHERE user_id = ? ORDER BY created_at').bind(u.id).all().catch(() => ({ results: [] }));
-        return new Response(JSON.stringify({ user: publicUser(u), downloads: dl.results, signinHistory: ae.results, waitlist: wl || null }, null, 2),
+        const cf = await env.DB.prepare('SELECT id, name, size, mime, starred, created_at, updated_at FROM user_files WHERE user_id = ? ORDER BY created_at').bind(u.id).all().catch(() => ({ results: [] }));
+        return new Response(JSON.stringify({ user: publicUser(u), downloads: dl.results, signinHistory: ae.results, waitlist: wl || null,
+          cloudFiles: (cf.results || []).map(r => cloudOut(r)) }, null, 2),
           { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Content-Disposition': 'attachment; filename="effectdraft-my-data.json"' } });
       }
 
       if (path === '/api/account/delete' && req.method === 'POST') {
         const u = await currentUser(req, env);
         if (!u) return json({ error: 'invalid' }, 401);
-        await env.DB.batch([
+        // Cloud files go with the account: objects first, then rows (the
+        // user_files table may not exist yet, hence the guarded query).
+        const cf = await env.DB.prepare('SELECT r2_key FROM user_files WHERE user_id = ?')
+          .bind(u.id).all().catch(() => null);
+        if (cf && cf.results.length) {
+          const bucket = cloudBucket(env);
+          if (bucket) await Promise.all(cf.results
+            .map(r => bucket.delete(r.r2_key).catch(() => {})));
+        }
+        const stmts = [
           env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(u.id),
           env.DB.prepare('DELETE FROM email_tokens WHERE user_id = ?').bind(u.id),
           env.DB.prepare('DELETE FROM downloads_log WHERE user_id = ?').bind(u.id),
           env.DB.prepare('DELETE FROM auth_events WHERE user_id = ?').bind(u.id),
-          env.DB.prepare('DELETE FROM users WHERE id = ?').bind(u.id),
-        ]);
+        ];
+        if (cf) stmts.push(env.DB.prepare('DELETE FROM user_files WHERE user_id = ?').bind(u.id));
+        stmts.push(env.DB.prepare('DELETE FROM users WHERE id = ?').bind(u.id));
+        await env.DB.batch(stmts);
         return json({ ok: true }, 200, { 'Set-Cookie': logoutCookies() });
       }
 

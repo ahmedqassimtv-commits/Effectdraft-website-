@@ -52,7 +52,9 @@ CSP = ("default-src 'self'; script-src 'self' https://challenges.cloudflare.com 
        "style-src 'self' https://cdn.paddle.com; style-src-attr 'unsafe-inline'; "
        "font-src 'self' https://cdn.paddle.com; img-src 'self' data: blob: https://*.paddle.com; "
        "connect-src 'self' https://challenges.cloudflare.com https://*.paddle.com https://*.paddle.io https://*.profitwell.com" + (' ' + WAITLIST if WAITLIST else '') +
-       "; object-src 'none'; frame-src https://challenges.cloudflare.com https://*.paddle.com https://*.paddle.io; "
+       # frame-src blob: is PDFDraft's in-browser page preview (a blob: PDF in
+       # an iframe; the file never leaves the device). Without it: blank preview.
+       "; object-src 'none'; frame-src blob: https://challenges.cloudflare.com https://*.paddle.com https://*.paddle.io; "
        "frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://*.paddle.com; upgrade-insecure-requests")
 H = {'Content-Security-Policy': CSP, 'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
      'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin',
