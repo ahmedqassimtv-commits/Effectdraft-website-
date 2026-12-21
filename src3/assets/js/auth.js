@@ -37,15 +37,18 @@ const nextDest = () => {
       + '&return=' + encodeURIComponent(safe);
   }
   if (n === 'exchange') return 'https://exchange.effectdraft.com/' + (AR ? 'ar/' : '');
+  const APP = { pdf: ['pdf', ''], ai: ['ai', ''], quick: ['quick', ''], 'quick-editor': ['quick', 'editor'], foto: ['foto', ''] };
+  if (Object.hasOwn(APP, n)) return 'https://' + APP[n][0] + '.effectdraft.com/' + (AR ? 'ar/' : '') + APP[n][1];
   return '';
 };
 
 // "Continue with Google" (the OAuth callback only accepts local paths, so
 // community goes via its handoff path and exchange via an exact sentinel
 // the callback maps to the exchange home; see src/worker.js).
-$$('[data-google]').forEach(a => { const d = nextDest();
+$$('[data-google]').forEach(a => { const d = nextDest(), n = new URLSearchParams(location.search).get('next');
   const gnext = !d ? '' : d.includes('/api/community/handoff')
-    ? new URL(d).pathname + new URL(d).search : '/exchange-home';
+    ? new URL(d).pathname + new URL(d).search
+    : n === 'exchange' ? '/exchange-home' : '/app-' + n;
   a.href = AUTH.google + '?lang=' + (AR ? 'ar' : 'en') + (a.dataset.google === 'signup' ? '&signup=1' : '')
     + (gnext ? '&next=' + encodeURIComponent(gnext) : ''); });
 
@@ -117,7 +120,8 @@ $$('form[data-auth]').forEach(f => f.addEventListener('submit', async e => {
     const j = await post(AUTH[kind], data);
     if (kind === 'signup' || kind === 'forgot') sessionStorage.setItem('ed-email', v('email'));
     if (kind === 'forgot') { f.closest('.auth-card').classList.add('sent'); return; }
-    if (kind === 'signup') { location.href = f.dataset.next; return; }
+    if (kind === 'signup') { const n = new URLSearchParams(location.search).get('next');
+      location.href = f.dataset.next + (['pdf', 'ai', 'quick', 'quick-editor', 'foto'].includes(n) ? '?next=' + n : ''); return; }
     if (kind === 'reset') { f.closest('.auth-card').classList.add('sent'); return; }
     location.href = nextDest() || j.next || f.dataset.next || '/';
   } catch (err) {
