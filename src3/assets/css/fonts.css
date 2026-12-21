@@ -164,7 +164,7 @@ pre.code{margin:0;padding:16px;border-radius:12px;background:#0b0b0d;box-shadow:
 .rail::-webkit-scrollbar{display:none}
 @media(max-width:700px){
 .rail{grid-auto-columns:min(82vw,340px);padding-inline:20px;scroll-padding-inline:20px}
-.sugg{flex-wrap:nowrap;overflow-x:auto;width:100vw;max-width:100vw;margin-inline:calc(50% - 50vw);padding-inline:20px;scroll-padding-inline:20px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.sugg{box-sizing:border-box;flex-wrap:nowrap;overflow-x:auto;width:100vw;max-width:100vw;margin-inline:calc(50% - 50vw);padding-inline:20px;scroll-padding-inline:20px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .sugg::-webkit-scrollbar{display:none}
 .sugg>*{flex:none}
 .cards,.packs,.found{grid-template-columns:1fr}

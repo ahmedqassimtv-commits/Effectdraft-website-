@@ -449,6 +449,21 @@ def draft_ai(L):
 ''' + foot(p, [])
     write(p, body)
 
+def promises(p):
+    """What EffectDraft promises, answering what people most often complain about in other creative suites:
+    surprise fees, credits spent on failed AI answers, tools locked to higher tiers, uploads they did not want, and
+    weak Arabic. Owner approved these on 21 December 2026."""
+    t = p.t
+    items = [('star', t('Nothing to cancel, no fees', 'مفيش حاجة تلغيها، ومفيش رسوم'), t('Your account is free. No card, no annual contract, no early cancellation fee, ever. If paid extras ever come, you stop them in one click from your account.', 'حسابك مجاني. من غير كارت ولا عقد سنوي ولا رسوم إلغاء، خالص. ولو جت إضافات مدفوعة في يوم، توقفها بضغطة واحدة من حسابك.')),
+             ('sparkle', t('A failed AI answer never counts', 'رد الـ AI اللي يفشل ما بيتحسبش'), t('If Draft AI cannot answer, or the answer fails, it is not taken from your daily answers.', 'لو Draft AI ما قدرش يرد، أو الرد فشل، ما بيتخصمش من إجاباتك اليومية.')),
+             ('laptop', t('Your file stays with you', 'ملفك بيفضل معاك'), t('PDFDraft, FotoDraft and QuickDraft work inside your browser. Nothing is uploaded unless you press Save to Files.', 'PDFDraft وFotoDraft وQuickDraft بيشتغلوا جوه متصفحك. مفيش حاجة بتترفع إلا لو دوست «احفظ في الملفات».')),
+             ('apps', t('Every tool for every account', 'كل أداة لكل حساب'), t('No tool is locked behind a higher tier. The web apps give every account the same tools.', 'مفيش أداة مقفولة ورا خطة أعلى. برامج الويب بتدّي كل حساب نفس الأدوات.')),
+             ('download', t('Export in every format, no watermark', 'صدّر بكل الصيغ، من غير علامة مائية'), t('PNG, JPG, WebP and PDF, at full size, with nothing stamped on your work.', 'PNG وJPG وWebP وPDF، بالمقاس الكامل، ومن غير أي حاجة مختومة على شغلك.')),
+             ('fontF', t('Arabic from the start', 'العربي من الأساس'), t('Every screen in Arabic, Arabic fonts first in Draft Fonts, and Arabic text that comes out right in your PDFs and designs.', 'كل شاشة بالعربي، والخطوط العربي الأول في Draft Fonts، والنص العربي بيطلع مظبوط في ملفات PDF والتصميمات.'))]
+    return (f'<section class="sec promises"><div class="wrap"><h2 class="reveal">{t("Our promises", "وعودنا")}</h2>'
+            f'<p class="lead reveal" style="max-width:640px">{t("Written down, so you can hold us to them.", "مكتوبة، عشان تحاسبنا عليها.")}</p><div class="pr-grid">'
+            + ''.join(f'<div class="pr reveal">{suite_icon(g, 24)}<b>{a}</b><span>{b}</span></div>' for g, a, b in items) + '</div></div></section>')
+
 def plans(L):
     p = Page(L, 'plans/'); t = p.t
     faq = [(t('Is it really free?', 'هل هو مجاني فعلًا؟'), t('Yes. Every app and EffectDraft Space are free. There is no plan to pick and nothing to pay.', 'أيوه. كل التطبيقات وEffectDraft Space مجانية. مفيش خطة تختارها ومفيش حاجة تدفعها.')),
@@ -458,6 +473,7 @@ def plans(L):
     body = head(p, t('Free — EffectDraft', 'مجاني — EffectDraft'), t('EffectDraft is free: every app and EffectDraft Space with an EffectDraft account. No card, no trial, nothing to cancel.', 'EffectDraft مجاني: كل التطبيقات وEffectDraft Space بحساب EffectDraft. من غير كارت، ولا تجربة، ولا حاجة تلغيها.'), 'The EffectDraft plans page: EffectDraft is free with an account; what you get and what you need.') + nav(p, 'plans') + f'''<main id="main">
 {phero(p, p.w("plans"), t("Free. Every app.", "مجاني. كل التطبيقات."), t("Sign in with an EffectDraft account and every app is yours to use. No card, no trial, no plan to pick.", "سجّل الدخول بحساب EffectDraft وكل التطبيقات تبقى بتاعتك. من غير كارت، ولا تجربة، ولا خطة تختارها."))}
 <section class="plans" style="padding-bottom:40px"><div class="wrap"><div class="cards" style="margin-top:0">{plan_cards(p)}</div></div></section>
+{promises(p)}
 <section class="sec alt"><div class="wrap"><h2 class="reveal">{t("Questions", "أسئلة شائعة")}</h2><div class="cards3">{"".join(f"<div><b>{E(a)}</b><span>{E(b)}</span></div>" for a, b in faq)}</div></div></section>
 <section class="sec plans"><div class="wrap">{waitlist(p)}</div></section>
 </main>
@@ -470,7 +486,7 @@ def engine(L):
             (t('Effects and colour', 'المؤثرات والألوان'), t('Computed on the GPU', 'تُحسب على كرت الشاشة')), (t('Audio', 'الصوت'), t('Mixed and measured', 'مزج وقياس')), (t('Render', 'التصدير'), t('Encoded by DraftEncoder', 'ترميز عبر DraftEncoder'))]
     layers = [(t('The apps', 'التطبيقات'), t('FilmDraft Pro, MotionDraft Pro, FotoDraft and sixteen more, each with its own tools.', 'FilmDraft Pro وMotionDraft Pro وFotoDraft وستة عشر غيرها، لكل منها أدواته.'), ''),
               (t('The interface', 'الواجهة'), t('Built with DraftUI, our own interface system: the same panels, shortcuts and right-to-left layout in every app.', 'مبنية بـ DraftUI، نظام الواجهة بتاعنا: نفس اللوحات والاختصارات والتخطيط من اليمين لليسار في كل تطبيق.'), ''),
-              (t('Shared services', 'الخدمات المشتركة'), t('Sign-in, Draft Fonts, Draft AI and updates, provided once through EffectDraft Space.', 'تسجيل الدخول وDraft Fonts وDraft AI والتحديثات، تُقدَّم مرة واحدة عبر Suite.'), ''),
+              (t('Shared services', 'الخدمات المشتركة'), t('Sign-in, Draft Fonts, Draft AI and updates, provided once through EffectDraft Space.', 'تسجيل الدخول وDraft Fonts وDraft AI والتحديثات، تُقدَّم مرة واحدة عبر EffectDraft Space.'), ''),
               (t('The core engine', 'المحرك الأساسي'), t('Written in C++: media, the GPU pipeline, audio and the project format every app reads.', 'مكتوب بـ C++: الوسائط ومسار المعالجة على كرت الشاشة والصوت وصيغة المشروع التي يقرأها كل تطبيق.'), ' class="core"')]
     why = [(t('Learn once', 'تعلّم مرة واحدة'), t('Panels and shortcuts work the same in every app.', 'اللوحات والاختصارات تعمل بالطريقة نفسها في كل تطبيق.')), (t('Move work between apps', 'انقل العمل بين التطبيقات'), t('A composition, a mix or a photo opens in the next app without exporting.', 'التركيبة أو المزج أو الصورة تُفتح في التطبيق التالي دون تصدير.')), (t('Arabic built in', 'العربية في الأساس'), t('Right-to-left text and layout come from the core, not from each app.', 'النص والتخطيط من اليمين لليسار يأتيان من المحرك، لا من كل تطبيق.'))]
     body = head(p, t('The engine — EffectDraft', 'المحرك — EffectDraft'), t('The EffectDraft engine: a C++ core with its own DraftUI interface, shared by all nineteen apps.', 'محرك EffectDraft: نواة مكتوبة بـ C++ مع واجهة DraftUI الخاصة بنا، يتشاركها التطبيقات التسعة عشر.'), 'The EffectDraft engine page: what the shared engine is, how media flows through it from import to render, its layers from the core to the apps, and why one engine helps.') + nav(p, '') + f'''<main id="main">
