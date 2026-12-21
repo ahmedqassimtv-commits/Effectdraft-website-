@@ -48,7 +48,7 @@ for root, _, files in os.walk(DIST):
 
 # security headers, for whichever host serves the site
 WAITLIST = ''  # the waitlist endpoint's origin, if it is on another domain, e.g. https://api.effectdraft.com
-CSP = ("default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://cdn.paddle.com https://public.profitwell.com; "
+CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com https://cdn.paddle.com https://public.profitwell.com; "
        "style-src 'self' https://cdn.paddle.com; style-src-attr 'unsafe-inline'; "
        "font-src 'self' https://cdn.paddle.com; img-src 'self' data: blob: https://*.paddle.com; "
        "connect-src 'self' https://challenges.cloudflare.com https://*.paddle.com https://*.paddle.io https://*.profitwell.com" + (' ' + WAITLIST if WAITLIST else '') +
