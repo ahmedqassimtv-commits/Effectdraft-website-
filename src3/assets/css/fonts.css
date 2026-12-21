@@ -201,6 +201,7 @@ html[data-theme="light"] .pill[aria-pressed="true"]{color:#fff}
   .fx-main{padding-top:72px}
   .fx-hero{padding-top:36px}
 }
+@media(max-width:380px){.fx-brand{padding-inline-start:2px}}
 
 .fx-brand svg{border-radius:6px}
 
