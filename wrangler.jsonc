@@ -77,6 +77,18 @@
     {
       "pattern": "checkout.effectdraft.com",
       "custom_domain": true
+    },
+    {
+      "pattern": "pdf.effectdraft.com",
+      "custom_domain": true
+    },
+    {
+      "pattern": "ai.effectdraft.com",
+      "custom_domain": true
+    },
+    {
+      "pattern": "quick.effectdraft.com",
+      "custom_domain": true
     }
   ],
   "observability": {
