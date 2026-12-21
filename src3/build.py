@@ -752,47 +752,90 @@ def downloads_page(L):
     write(p, body)
 
 
+SUITE_DESIGN = os.path.join(SRC, 'suite-design')
+SUITE_CATS = [  # the Suite design's own categories (Apps-All board), in its order
+    ('Video and audio', 'الفيديو والصوت', ('filmdraft-pro', 'motiondraft-pro', 'audiodraft', 'draftencoder', 'characterdraft')),
+    ('Photo', 'الصور', ('fotodraft',)),
+    ('Graphic design', 'التصميم الجرافيكي', ('vectordraft', 'drawdraft', 'colordraft', 'quickdraft')),
+    ('Documents and PDF', 'المستندات وPDF', ('layoutdraft', 'documentdraft', 'pdfdraft')),
+    ('UI and UX', 'واجهات وتجربة المستخدم', ('interfacedraft',)),
+    ('3D', 'ثلاثي الأبعاد', ('modeldraft', 'texturedraft', 'materialdraft', 'scenedraft')),
+    ('Utilities', 'أدوات', ('assetdraft',)),
+]
+
+def suite_icon(glyph, size):
+    svg = open(os.path.join(SUITE_DESIGN, 'icons', glyph + '.svg'), encoding='utf-8').read()
+    return svg.replace('width="24" height="24"', f'width="{size}" height="{size}" aria-hidden="true"', 1)
+
+def suite_app_icon(k, size):
+    svg = open(os.path.join(SUITE_DESIGN, 'app-icons', k + '.svg'), encoding='utf-8').read()
+    return re.sub(r'width="1024" height="1024"', f'width="{size}" height="{size}" aria-hidden="true" style="flex-shrink:0;display:block"', svg, count=1)
+
 def suite_web(L):
-    """EffectDraft Suite on the web (account.effectdraft.com/apps/): the twin of the Suite's Apps screen,
-    drawn with DraftUI's tokens (draftui.css) and the Suite's app layer (suite-web.css). Signed-in only."""
+    """EffectDraft Suite on the web (account.effectdraft.com/apps/): the Apps screen of the Suite design
+    (design/effectdraft-suite-2027, board Apps-All) as it is, with real data. Signed-in only.
+    The design's colours are DraftUI's grey tokens (draftui.css); the Suite layer adds #74AAFF, Barlow and Geist.
+    What the design shows but cannot work yet stays visible and disabled, with the reason as its tooltip."""
     p = Page(L, 'account/apps/'); t = p.t
-    SOON_FIRST = ('filmdraft-pro',)  # ships together with EffectDraft Suite
-    cats = [c for c in CAT if any(a['cat'] == c for a in APPS)]
+    soon_first = ('filmdraft-pro',)  # released together with EffectDraft Suite
+    byk = {a['k']: a for a in APPS}
+    later = t('Coming soon', 'قادم قريبًا')
+    nav_big = lambda glyph, label, href='', on=False, why='': (
+        f'<a class="esw-nb{" on" if on else ""}" href="{href}"{" aria-current=page" if on else ""}><span class="esw-ic">{suite_icon(glyph, 18)}</span><span>{label}</span></a>' if href else
+        f'<span class="esw-nb" aria-disabled="true" title="{E(why)}"><span class="esw-ic">{suite_icon(glyph, 18)}</span><span>{label}</span></span>')
+    nav_sub = lambda label, n, flt='', on=False, why='': (
+        f'<button type="button" class="esw-ns{" on" if on else ""}" data-filter="{E(flt)}" aria-pressed="{str(on).lower()}"><span class="nw" style="flex:1">{label}</span><span class="mono">{n}</span></button>' if flt else
+        f'<span class="esw-ns" aria-disabled="true" title="{E(why)}"><span class="nw" style="flex:1">{label}</span><span class="mono">{n}</span></span>')
+    cat_of = {k: en for en, ar, ks in SUITE_CATS for k in ks}
+    nav = (nav_big('home', t('Home', 'الرئيسية'), p.account()) + nav_big('apps', t('Apps', 'التطبيقات'), p.account('apps/'), True)
+           + nav_sub(t('All apps', 'كل التطبيقات'), len(APPS), 'all', True)
+           + nav_sub(t('Updates', 'التحديثات'), 0, why=t('No app is installed yet', 'مفيش تطبيق متثبّت لسه'))
+           + nav_sub(t('Beta apps', 'تطبيقات تجريبية'), 0, why=later)
+           + '<span class="esw-hr"></span>'
+           + ''.join(nav_sub(t(en, ar), len(ks), en) for en, ar, ks in SUITE_CATS)
+           + nav_big('files', t('Files', 'الملفات'), why=t('Your files stay on your computer', 'ملفاتك بتفضل على جهازك'))
+           + nav_big('fontF', t('Fonts', 'الخطوط'), p.fonts())
+           + nav_big('market', t('Marketplace', 'المتجر'), 'https://exchange.effectdraft.com/' + p.root)
+           + nav_big('discover', t('Discover', 'اكتشف'), p.href('learn/')))
     def row(a):
-        first = a['k'] in SOON_FIRST
-        st = t('Coming very soon, with the Suite', 'قادم قريبًا جدًا، مع Suite') if first else t('Coming soon', 'قادم قريبًا')
-        why = t('Opens when it is released, in EffectDraft Suite', 'يفتح لما يصدر، من EffectDraft Suite')
+        first = a['k'] in soon_first
+        st = (f'<span style="color:#82B3FF">{t("Coming very soon · with the Suite", "قادم قريبًا جدًا · مع Suite")}</span>' if first
+              else f'<span style="color:var(--dui-color-gray-700)">{later}</span>')
+        why = t('Opens when it is released, from EffectDraft Suite', 'يفتح لما يصدر، من EffectDraft Suite')
         d = t(APP[a['k']]['d'][0], APP[a['k']]['d'][1]) if a['k'] in APP else a['desc']
-        return (f'<div class="esw-row" data-cat="{E(a["cat"])}">{tile(a, 40)}<div><b>{E(a["n"])}</b><span class="d">{E(d)}</span></div>'
-                f'<span class="esw-st{" soon" if first else ""}">{E(st)}</span>'
-                f'<button type="button" class="esw-btn" disabled title="{E(why)}" aria-label="{E(t("Install", "تثبيت") + " " + a["n"] + " — " + why)}">{t("Install", "تثبيت")}</button></div>')
-    first = [a for a in APPS if a['k'] in SOON_FIRST]; rest = [a for a in APPS if a['k'] not in SOON_FIRST]
-    side = (f'<a href="{p.account()}">{t("Home", "الرئيسية")}</a>'
-            f'<a class="on" href="{p.account("apps/")}" aria-current="page">{t("Apps", "التطبيقات")}<span class="n">{len(APPS)}</span></a>'
-            f'<button type="button" class="sub" data-filter="all" aria-pressed="true">{t("All apps", "كل التطبيقات")}<span class="n">{len(APPS)}</span></button>'
-            + ''.join(f'<button type="button" class="sub" data-filter="{E(c)}" aria-pressed="false">{E(t(c, CAT[c]))}<span class="n">{sum(a["cat"] == c for a in APPS)}</span></button>' for c in cats)
-            + f'<hr><a href="#devices">{t("Your computers", "أجهزتك")}</a><a href="https://get.effectdraft.com/{p.root}">{t("Downloads", "التنزيلات")}</a>')
-    signin = p.account('signin/')
-    main = f'''<main id="main" class="esw" data-signin="{signin}">
-<div class="esw-win">
-<div class="esw-top">{SUITE_MARK("esw-mark")}<b>EffectDraft Suite</b><span class="esw-web">{t("on the web", "على الويب")}</span>
-<span class="esw-me"><span data-esw="name"></span><img class="esw-av" data-esw="avatar" alt="" hidden><span class="esw-av" data-esw="initial">E</span></span></div>
-<nav class="esw-side" aria-label="EffectDraft Suite">{side}</nav>
-<div class="esw-main">
-<div class="esw-head"><div><h1>{t("All apps", "كل التطبيقات")}</h1><p>{t("19 apps. Each one runs when you are signed in to your EffectDraft account.", "19 تطبيقًا. كل تطبيق يشتغل وانت مسجّل الدخول بحساب EffectDraft بتاعك.")}</p></div></div>
-<div class="esw-feature">{SUITE_MARK("esw-mark")}<div><b>{t("EffectDraft Suite and FilmDraft Pro 2027 are coming very soon, together", "EffectDraft Suite وFilmDraft Pro 2027 قادمين قريبًا جدًا، مع بعض")}</b><p>{t("Install the Suite, sign in with this account, and every app you add is ready to use.", "ثبّت Suite، وسجّل الدخول بالحساب ده، وكل تطبيق تضيفه يبقى جاهز للاستخدام.")}</p></div>
-<button type="button" class="esw-btn pri" disabled title="{t("Downloads open at release", "التنزيل يفتح مع الإصدار")}">{t("Get the Suite", "نزّل Suite")}</button></div>
-<section class="esw-sec" data-group="first"><h2>{t("Coming very soon", "قادم قريبًا جدًا")}</h2>{"".join(row(a) for a in first)}</section>
-<section class="esw-sec" data-group="rest"><h2>{t("Coming soon", "قادم قريبًا")}</h2>{"".join(row(a) for a in rest)}</section>
-<section class="esw-sec" id="devices"><h2>{t("Your computers", "أجهزتك")}</h2>
-<div data-esw="devices"><p class="esw-note">{t("No computer is signed in yet. When you sign in to the Suite or an app, the computer shows up here, and you can sign it out from here.", "مفيش جهاز مسجّل دخول لسه. لما تسجّل الدخول في Suite أو في أي تطبيق، الجهاز هيظهر هنا، وتقدر تخرّجه من هنا.")}</p></div></section>
-</div></div>
-</main>
+        return (f'<div class="esw-row" data-cat="{E(cat_of[a["k"]])}" data-name="{E(a["n"].lower())}">{suite_app_icon(a["k"], 40)}'
+                f'<div class="esw-rt"><span class="nw esw-rn">{E(a["n"])}</span><span class="nw esw-rd">{E(d)}</span></div>'
+                f'<span class="nw esw-rs">{st}</span><div class="esw-ra"><button type="button" class="esw-b2" disabled title="{E(why)}">{t("Install", "تثبيت")}</button></div>'
+                f'<button type="button" class="esw-ib" disabled aria-label="{E(t("More actions for ", "إجراءات أكتر لـ ") + a["n"])}" title="{E(why)}"><span style="display:flex">{suite_icon("more", 18)}</span></button></div>')
+    chip = lambda label, f, on=False: f'<button type="button" class="esw-chip{" on" if on else ""}" data-chip="{f}" aria-pressed="{str(on).lower()}">{label}</button>'
+    ib = lambda glyph, label, href='', why='': (f'<a class="esw-ib" href="{href}" aria-label="{E(label)}" title="{E(label)}"><span style="display:flex">{suite_icon(glyph, 18)}</span></a>' if href
+        else f'<button type="button" class="esw-ib" disabled aria-label="{E(label)}" title="{E(label + " — " + why)}"><span style="display:flex">{suite_icon(glyph, 18)}</span></button>')
+    shell = f'''<div class="esw" id="main" data-signin="{p.account('signin/')}">
+<header class="esw-top">
+<a class="esw-brand" href="{p.account()}">{suite_app_icon("effectdraft-suite", 24)}<span class="esw-word">EffectDraft <span>Suite</span></span></a>
+<div class="esw-searchwrap"><label class="esw-search esw-search-top"><span style="display:flex">{suite_icon("search", 16)}</span><input type="search" data-search placeholder="{t("Search apps, files, fonts and tutorials", "دوّر على تطبيقات وملفات وخطوط ودروس")}" aria-label="{t("Search apps", "دوّر على التطبيقات")}"></label></div>
+<button type="button" class="esw-ai" disabled title="{t("Draft AI is coming soon", "Draft AI قادم قريبًا")}"><span style="color:#A8CBFF;display:flex">{suite_icon("sparkle", 16)}</span>{t("Ask Draft AI", "اسأل Draft AI")}</button>
+<div style="display:flex;align-items:center;gap:2px">{ib("fontF", t("Fonts", "الخطوط"), p.fonts())}{ib("cloud", t("Cloud storage and sync", "التخزين السحابي والمزامنة"), why=t("not offered", "مش متاح"))}{ib("bell", t("Notifications", "الإشعارات"), why=later)}{ib("help", t("Help", "المساعدة"), "https://help.effectdraft.com/" + p.root)}</div>
+<a class="esw-avatar" href="{p.account()}" aria-label="{t("Account", "الحساب")}"><img data-esw="avatar" alt="" hidden><span data-esw="initial">E</span></a>
+</header>
+<div class="esw-body"><nav class="esw-nav" aria-label="{t("Main", "الرئيسية")}">{nav}
+<div class="esw-foot"><span style="display:flex;justify-content:space-between;gap:8px"><span>{t("Signed in", "مسجّل الدخول")}</span><span class="nw" data-esw="name"></span></span>
+<span style="color:var(--dui-color-gray-600)">{t("Free with your EffectDraft account", "مجانًا بحساب EffectDraft بتاعك")}</span></div></nav>
+<main class="esw-main">
+<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap"><div><h1 class="esw-h1">{t("All apps", "كل التطبيقات")}</h1><p class="esw-sub">{t("19 apps in your EffectDraft account · none installed yet", "19 تطبيق في حساب EffectDraft بتاعك · مفيش حاجة متثبّتة لسه")}</p></div>
+<div style="display:flex;gap:8px"><button type="button" class="esw-b2" disabled title="{t("Nothing to update yet", "مفيش حاجة تتحدّث لسه")}"><span style="display:flex">{suite_icon("refresh", 16)}</span>{t("Check for updates", "دوّر على تحديثات")}</button></div></div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div style="display:flex;gap:8px;flex-wrap:wrap">{chip(t("All", "الكل"), "all", True)}{chip(t("Installed", "متثبّت"), "installed")}{chip(t("Not installed", "مش متثبّت"), "all")}{chip(t("Desktop", "الكمبيوتر"), "all")}{chip(t("Web and mobile", "الويب والموبايل"), "none")}</div>
+<label class="esw-search" style="width:220px"><span style="display:flex">{suite_icon("search", 16)}</span><input type="search" data-search placeholder="{t("Filter apps", "فلتر التطبيقات")}" aria-label="{t("Filter apps", "فلتر التطبيقات")}"></label></div>
+<section class="esw-sec" data-group><h2 class="esw-h2">{t("Coming very soon", "قادم قريبًا جدًا")}</h2><div>{"".join(row(byk[k]) for k in soon_first)}</div></section>
+<section class="esw-sec" data-group><h2 class="esw-h2">{t("Coming soon", "قادم قريبًا")}</h2><div>{"".join(row(a) for a in APPS if a["k"] not in soon_first)}</div></section>
+<p class="esw-empty" data-empty hidden>{t("No apps here yet.", "مفيش تطبيقات هنا لسه.")}</p>
+</main></div></div>
 '''
-    body = (head(p, t('Apps — EffectDraft Suite on the web', 'التطبيقات — EffectDraft Suite على الويب'), t('Your EffectDraft apps on the web.', 'تطبيقات EffectDraft على الويب.'),
-                 'EffectDraft Suite on the web: the nineteen apps with their release status, and the computers signed in to the account.', css=('css/draftui.css', 'css/suite-web.css'))
+    body = (head(p, t('Apps — EffectDraft Suite', 'التطبيقات — EffectDraft Suite'), t('Your EffectDraft apps.', 'تطبيقات EffectDraft بتاعتك.'),
+                 'EffectDraft Suite on the web: the Apps screen of the Suite, with each app and when it arrives.', css=('css/draftui.css', 'css/suite-web.css'))
             .replace('<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">', '<meta name="robots" content="noindex, nofollow">', 1)
-            + nav(p, '') + main + foot(p, ['suite-web.js']))
+            .replace('<body>', '<body class="esw-page">', 1)
+            + shell + f'<script src="{p.asset("js/suite-web.js")}"></script>\n</body>\n</html>\n')
     write(p, body)
 
 def checkout_page(L):

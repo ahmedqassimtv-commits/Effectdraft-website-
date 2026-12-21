@@ -1,9 +1,9 @@
-// effectdraft.com — EffectDraft Suite on the web (account.effectdraft.com/apps/).
-// Signed-in only: it reads GET /api/me and sends a signed-out visitor to sign in.
-// The category list on the left filters the apps; nothing here installs anything yet.
+// effectdraft.com — EffectDraft Suite on the web (account.effectdraft.com/apps/), the Suite's Apps screen.
+// Signed-in only: it reads GET /api/me and sends a signed-out visitor to sign in. The category list, the chips
+// and both search boxes filter the apps; nothing here installs anything until the apps are released.
 (() => {
 'use strict';
-const { $, $$ } = window.ED;
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const root = $('.esw'); if (!root) return;
 
 fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' }).then(r => {
@@ -13,37 +13,21 @@ fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' }).then(r => {
   const u = j && j.user; if (!u) return;
   const name = (u.name || u.email || '').trim();
   $$('[data-esw="name"]').forEach(el => { el.textContent = name; });
-  const av = $('[data-esw="avatar"]'), ini = $('[data-esw="initial"]');
-  if (ini) ini.textContent = (name[0] || 'E').toUpperCase();
+  const ini = $('[data-esw="initial"]'), av = $('[data-esw="avatar"]');
+  if (ini) ini.textContent = name.split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase() || 'E';
   if (av && u.avatar) { av.src = u.avatar; av.hidden = false; if (ini) ini.hidden = true; }
 }).catch(() => {});
 
-const rows = $$('.esw-row[data-cat]');
-const groups = $$('.esw-sec[data-group]');
-$$('[data-filter]').forEach(b => b.addEventListener('click', () => {
-  const cat = b.dataset.filter;
-  $$('[data-filter]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-  rows.forEach(r => { r.hidden = cat !== 'all' && r.dataset.cat !== cat; });
-  groups.forEach(g => { g.hidden = !g.querySelector('.esw-row:not([hidden])'); });
-}));
-})();
-
-// Your computers: the same list the Suite shows, from /api/license/devices; each one can be signed out here.
-(() => {
-'use strict';
-const { $ } = window.ED; const AR = document.documentElement.lang === 'ar';
-const box = $('[data-esw="devices"]'); if (!box) return;
-const T = (en, ar) => AR ? ar : en;
-const esc = s => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const when = iso => { try { return new Date(iso).toLocaleDateString(AR ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
-const load = () => fetch('/api/license/devices', { credentials: 'same-origin', cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
-  const list = (j && j.devices) || []; if (!list.length) return;
-  box.innerHTML = list.map(d => `<div class="esw-row"><span></span><div><b>${esc(d.name || T('Computer', 'جهاز'))}</b><span class="d">${esc(d.platform)} · ${esc(d.app_id)} ${esc(d.app_version)}</span></div>`
-    + `<span class="esw-st">${T('Last seen', 'آخر ظهور')} ${esc(when(d.last_seen_at))}</span>`
-    + `<button type="button" class="esw-btn" data-revoke="${esc(d.id)}">${T('Sign out', 'تسجيل الخروج')}</button></div>`).join('');
-}).catch(() => {});
-box.addEventListener('click', e => { const b = e.target.closest('[data-revoke]'); if (!b) return; b.disabled = true;
-  fetch('/api/license/devices/revoke', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: b.dataset.revoke }) })
-    .then(r => { if (r.ok) b.closest('.esw-row').remove(); else b.disabled = false; }).catch(() => { b.disabled = false; }); });
-load();
+let cat = 'all', chip = 'all', q = '';
+const apply = () => {
+  $$('.esw-row[data-cat]').forEach(r => {
+    r.hidden = (cat !== 'all' && r.dataset.cat !== cat) || chip === 'installed' || chip === 'none' || (q && !r.dataset.name.includes(q));
+  });
+  $$('[data-group]').forEach(g => { g.hidden = !g.querySelector('.esw-row:not([hidden])'); });
+  $('[data-empty]').hidden = !!$('.esw-row:not([hidden])');
+};
+const press = (sel, b) => $$(sel).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+$$('[data-filter]').forEach(b => b.addEventListener('click', () => { cat = b.dataset.filter; press('[data-filter]', b); apply(); }));
+$$('[data-chip]').forEach(b => b.addEventListener('click', () => { chip = b.dataset.chip; press('[data-chip]', b); apply(); }));
+$$('[data-search]').forEach(i => i.addEventListener('input', () => { q = i.value.trim().toLowerCase(); $$('[data-search]').forEach(o => { if (o !== i) o.value = i.value; }); apply(); }));
 })();
