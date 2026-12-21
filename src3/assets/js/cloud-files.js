@@ -73,6 +73,17 @@ function remember(name, size, kind) {
     rows.unshift({ name, size: size || 0, kind: kind || 'pdf', at: Date.now() });
     localStorage.setItem(LKEY, JSON.stringify(rows.slice(0, 24))); } catch {}
 }
+// the PDFs opened from this computer, kept in this browser (the last 6, up to 60 MB each) so Recent can open them
+// again. They never leave the computer; Account > Data and privacy clears them.
+const db = () => new Promise((ok, no) => { const r = indexedDB.open('ed-files', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('f', { keyPath: 'name' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const ask = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+async function keep(name, blob) {
+  if (!blob || blob.size > 60 * 1048576) return;
+  try { const d = await db(), s = d.transaction('f', 'readwrite').objectStore('f'); await ask(s.put({ name, blob, at: Date.now() }));
+    const all = (await ask(s.getAll())).sort((a, b) => b.at - a.at); all.slice(6).forEach(x => s.delete(x.name)); d.close(); } catch {}
+}
+async function kept(name) { try { const d = await db(), x = await ask(d.transaction('f').objectStore('f').get(name)); d.close(); return x ? x.blob : null; } catch { return null; } }
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ext = n => (String(n).split('.').pop() || '').toLowerCase();
@@ -83,7 +94,7 @@ const kindOf = f => /pdf/i.test(f.type) || ext(f.name) === 'pdf' ? 'PDF'
 function row(f, opts = {}) {
   return '<article class="edh-file" data-file="' + esc(f.id) + '">' +
     '<span class="edh-fileic' + (kindOf(f) === 'PDF' ? ' pdf' : '') + '">' + esc(short(f)) + '</span>' +
-    '<div class="edh-filet"><b title="' + esc(f.name) + '">' + esc(f.name) + '</b>' +
+    '<div class="edh-filet"><b title="' + esc(f.name) + '">' + (kindOf(f) === 'PDF' && !opts.local ? '<a class="edh-flink" href="' + esc(pdfOpenUrl(f)) + '">' + esc(f.name) + '</a>' : esc(f.name)) + '</b>' +
     '<span>' + fmtSize(f.size) + (f.updatedAt || f.createdAt ? ' · ' + fmtDate(f.updatedAt || f.createdAt) : '') +
     (f.shared ? ' · ' + T('Shared', 'متشارك') : '') + '</span></div>' +
     (opts.local ? '<span class="edh-tag">' + T('On this device', 'على الجهاز ده') + '</span>' :
@@ -99,15 +110,17 @@ const appOf = f => typeOf(f) === 'pdf' ? 'pdfdraft' : isImg(f) ? 'quickdraft' : 
 const APP_TILE = { pdfdraft: '#FF5A4E', quickdraft: '#E4F25A' };
 const appBadge = f => { const a = appOf(f); return a ? '<span class="fv-app" style="width:22px;height:22px;background:' + APP_TILE[a] + '"></span>' : ''; };
 function tile(f, opts = {}) {
-  const local = opts.local, href = local ? '#' : esc(f.downloadUrl || downloadUrl(f.id));
-  const th = !local && isImg(f) ? '<img loading="lazy" alt="" src="' + href + '">' : '<span class="fv-ext">' + esc(short(f)) + '</span>';
-  return '<a class="fv-tile" href="' + href + '"' + (local ? ' aria-disabled="true"' : ' download') + ' title="' + esc(f.name) + '">' +
+  const pdf = typeOf(f) === 'pdf', local = opts.local, url = f.downloadUrl || downloadUrl(f.id), href = local ? '#' : esc(pdf ? pdfOpenUrl(f) : url);
+  const th = !local && isImg(f) ? '<img loading="lazy" alt="" src="' + esc(url) + '">' : '<span class="fv-ext">' + esc(short(f)) + '</span>';
+  return '<a class="fv-tile" href="' + href + '"' + (local ? ' aria-disabled="true"' : pdf ? '' : ' download') + ' title="' + esc(f.name) + '">' +
     '<span class="fv-th">' + th + appBadge(f) + '</span><b>' + esc(f.name) + '</b><small>' + esc(kindOf(f)) + '</small></a>';
 }
+// a PDF from EffectDraft Files opens in PDFDraft's viewer
+function pdfOpenUrl(f) { return 'https://account.effectdraft.com/' + (AR ? 'ar/' : '') + 'pdfdraft/?open=' + encodeURIComponent('/api/cloud/files/' + encodeURIComponent(f.id) + '/download') + '&name=' + encodeURIComponent(f.name); }
 function trow(f, opts = {}) {
-  return '<div class="pd-tr" role="row"><span class="pd-n" role="cell"><span class="pd-ic">' + esc(short(f)) + '</span><b title="' + esc(f.name) + '">' + esc(f.name) + '</b></span>' +
-    '<span role="cell">' + (f.shared ? T('Shared', 'متشارك') : T('Only you', 'إنت بس')) + '</span>' +
-    '<span role="cell">' + esc(fmtDate(f.updatedAt || f.createdAt)) + '</span><span role="cell">' + fmtSize(f.size) + '</span></div>';
+  return '<div class="pd-tr open" role="row" ' + (opts.local ? 'data-local="' + esc(f.name) + '"' : 'data-url="' + esc(downloadUrl(f.id)) + '"') + ' data-name="' + esc(f.name) + '"><span class="pd-n" role="cell"><span class="pd-ic">' + esc(short(f)) + '</span><button type="button" class="pd-open" title="' + esc(f.name) + '">' + esc(f.name) + '</button></span>' +
+    '<span role="cell">' + (opts.local ? T('On this computer', 'على الجهاز ده') : f.shared ? T('Shared', 'متشارك') : T('Only you', 'إنت بس')) + '</span>' +
+    '<span role="cell">' + esc(fmtDate(f.updatedAt || f.createdAt)) + '</span><span role="cell"><bdi dir="ltr">' + fmtSize(f.size) + '</bdi></span></div>';
 }
 const EMPTY_ART = '<svg width="150" height="120" viewBox="0 0 150 120" fill="none" stroke="#bdbdbd" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="6" y="36" width="44" height="34" rx="4"/><path d="M10 64l12-12 10 9 6-5 10 8"/><circle cx="38" cy="46" r="4"/><circle cx="76" cy="66" r="24"/><path d="M76 54v24M64 66h24" stroke="#74AAFF"/><path d="M98 50h34l-8 8M115 50v34"/><path d="M96 92l20 12 20-12-20-10z"/><path d="M96 100l20 12 20-12"/><path d="M112 4l20 20-30 30-14 4 4-14z"/></svg>';
 // the toolbar that belongs to a list: the nearest ancestor holding a type select, a search box or a view button
@@ -137,20 +150,22 @@ async function render(root = document) {
   root.querySelectorAll('[data-cloud-used]').forEach(u => { u.textContent = fmtSize(data.usedBytes) + ' ' + T('used of', 'مستخدم من') + ' ' + fmtSize(data.quotaBytes); });
   const local = localRecent().map(r => ({ id: 'local:' + r.name, name: r.name, size: r.size, type: '', createdAt: r.at }));
   for (const el of lists) {
-    const kind = el.dataset.cloudList, limit = +(el.dataset.limit || 0);
+    const kind = el.dataset.cloudList, view0 = el.dataset.view, limit = +(el.dataset.limit || 0);
     let rows = kind === 'starred' ? data.files.filter(f => f.starred)
       : kind === 'shared' ? data.files.filter(f => f.shared) : data.files;
     if (kind === 'recent' && !rows.length && local.length) rows = local;
-    const isLocal = rows.length && String(rows[0].id).startsWith('local:');
+    let isLocal = rows.length && String(rows[0].id).startsWith('local:');
     const c = controlsFor(el), sel = c && c.querySelector('[data-cloud-type]'), q = c && c.querySelector('[data-cloud-q]');
     const want = el.dataset.type || (sel ? sel.value : 'all'), needle = q ? q.value.trim().toLowerCase() : '';
     if (want !== 'all') rows = rows.filter(f => typeOf(f) === want);
+    // PDFDraft's lists: what is stored with the account, then what was opened from this computer
+    if (view0 === 'table' && (kind === 'recent' || kind === 'all')) { rows = rows.filter(f => !String(f.id).startsWith('local:')); rows = rows.concat(local.filter(l => kindOf(l) === 'PDF' && !rows.some(f => f.name === l.name))); isLocal = false; }
     if (needle) rows = rows.filter(f => f.name.toLowerCase().includes(needle));
     if (c && c.dataset.sort === 'name') rows = [...rows].sort((a, b) => a.name.localeCompare(b.name));
     if (limit) rows = rows.slice(0, limit);
     const view = el.dataset.view || 'list';
     const body = view === 'grid' ? '<div class="fv-grid">' + rows.map(f => tile(f, { local: isLocal })).join('') + '</div>'
-      : view === 'table' ? rows.map(f => trow(f)).join('')
+      : view === 'table' ? rows.map(f => trow(f, { local: String(f.id).startsWith('local:') })).join('')
       : '<div class="edh-files">' + rows.map(f => row(f, { local: isLocal })).join('') + '</div>';
     const art = el.dataset.emptyArt && !needle && (!sel || sel.value === 'all');
     el.innerHTML = (data.unavailable && kind !== 'starred' && kind !== 'shared' && view !== 'table' ? unavailableNote() : '') +
@@ -206,7 +221,7 @@ function wireControls(root = document) {
     b.addEventListener('click', () => { const host = b.closest('.fl-pane,.eds-recent,[data-cloud]') || document;
       host.querySelectorAll('[data-cloud-list]').forEach(l => { l.dataset.view = l.dataset.view === 'grid' ? 'list' : 'grid'; }); render(); }); });
 }
-window.EDCloud = { list, upload, remove, star, downloadUrl, fmtSize, fmtDate, remember, localRecent, render, wireUpload, QUOTA, T };
+window.EDCloud = { list, upload, remove, star, downloadUrl, fmtSize, fmtDate, remember, keep, kept, localRecent, render, wireUpload, QUOTA, T };
 document.addEventListener('DOMContentLoaded', () => { render(); wireUpload(); wireControls(); });
 if (document.readyState !== 'loading') { render(); wireUpload(); wireControls(); }
 })();

@@ -337,7 +337,7 @@ const renderMe = u => {
   btn.addEventListener('click', e => { e.stopPropagation(); open(menu.hidden); });
   document.addEventListener('click', e => { if (!me.contains(e.target)) open(false); });
   menu.querySelector('[data-out]').addEventListener('click', () => fetch('/api/auth/signout', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' }).finally(() => { try { localStorage.removeItem('ed-me'); localStorage.removeItem('ed-waitlist'); } catch {} location.reload(); })); // sign out clears the waitlist status too
-  const mob = menu && nav.querySelector('#menu a[href*="account.effectdraft.com"]');
+  const mob = menu && nav.querySelector('#menu a[href*="/signin/"]');
   if (mob) {
     // Account/Downloads/Sign out take the menu's own text motion: the same
     // per-letter rollLabel() the rest of the menu is built with, never a

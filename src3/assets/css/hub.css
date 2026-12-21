@@ -288,9 +288,9 @@ a.cr-card:hover .cr-art{outline:2px solid #74AAFF;outline-offset:-2px}
 .pd-burger{display:none;width:38px;height:38px;border:0;border-radius:8px;background:none;color:#fff;cursor:pointer}
 .pd-main{flex:1;min-height:0;overflow:auto;padding:24px 56px 60px!important;background:#1c1c1d!important;border-radius:0!important;gap:0!important}
 .pd-pane{display:flex;flex-direction:column;gap:22px;max-width:1400px;width:100%;margin:0 auto}.pd-pane[hidden]{display:none}
-.pd-banner{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:28px;padding:26px 60px 26px 30px;border-radius:12px;overflow:hidden;
+.pd-banner{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:28px;padding:26px 30px;padding-inline-end:60px;border-radius:12px;overflow:hidden;
   background:radial-gradient(60% 140% at 0% 50%,#FF5A4E55,transparent 70%),radial-gradient(50% 120% at 100% 0%,#74AAFF44,transparent 70%),#2b2b2d;box-shadow:inset 0 0 0 1px #ffffff14}
-.pd-banner.min{grid-template-columns:minmax(0,1fr) auto;padding:14px 60px 14px 22px}.pd-banner.min .pd-bart,.pd-banner.min p{display:none}.pd-banner.min h1{font-size:18px}
+.pd-banner.min{grid-template-columns:minmax(0,1fr) auto;padding:14px 22px;padding-inline-end:64px}.pd-banner.min .pd-bart,.pd-banner.min p{display:none}.pd-banner.min h1{font-size:18px}
 .pd-banner.min .pd-bx svg{transform:rotate(180deg)}
 .pd-bart svg{border-radius:20px;transform:rotate(-8deg)}
 .pd-bt{display:flex;flex-direction:column;gap:6px}
@@ -339,7 +339,7 @@ body.pdf-tool-open .pd-pane{display:none!important}
   .pn-i{height:46px;padding:0 20px;width:100%;justify-content:flex-start}.pn-i.on::after{display:none}.pn-i.on{background:#ffffff10}
   .pd-nav .hd-wrap{height:auto;display:block}
   .pn-pop{position:static;box-shadow:none;background:#18181a;padding:0;border-radius:0}
-  .pd-banner{grid-template-columns:minmax(0,1fr);gap:16px;padding:22px 50px 22px 22px}.pd-bart{display:none}
+  .pd-banner{grid-template-columns:minmax(0,1fr);gap:16px;padding:22px;padding-inline-end:56px}.pd-bart{display:none}
 }
 
 /* phones: one calm column, bottom tab bar, nothing on top of anything */
@@ -896,4 +896,24 @@ a.cr-card:hover .cr-art{outline:0}
 @media (min-width:761px) and (max-width:900px){.qe-top .qe-tools{margin-inline-end:8px}.qe-top .qe-name{display:none}.qe-top .qe-zoom{display:none}.qe-top .qe-st{display:none}.qe-top{gap:8px;padding:0 12px}}
 @media (max-width:900px){.qe-top .eds-acts{margin-inline-start:auto}}
 @media (max-width:760px){button.ai-up{width:100%;padding:0 16px}}
-@media (min-width:761px){.qe-rail{width:80px}.qe-ri{width:68px;font-size:11px}}
+@media (min-width:901px){.qe-rail{width:80px}.qe-ri{width:68px;font-size:11px}}
+/* open menus are above everything the page itself draws */
+.pd-nav{z-index:50}
+/* the tool cards always fill their row */
+@media (max-width:1280px){.pt-set{grid-auto-flow:row;grid-template-rows:none;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));overflow:visible}}
+/* opening a PDF */
+.pd-tr.open{cursor:pointer}.pd-tr.open:hover{background:#ffffff0d}
+.pd-open{min-width:0;padding:4px 0;border:0;background:none;color:inherit;font:inherit;font-weight:500;text-align:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.pd-tr.open:hover .pd-open,.pd-open:focus-visible{text-decoration:underline}
+.edh-flink{color:inherit}.edh-flink:hover{text-decoration:underline}
+.pd-opendlg{width:min(600px,calc(100vw - 32px));max-height:min(720px,calc(100dvh - 48px));padding:24px;box-sizing:border-box;border-radius:16px;background:#232325;color:#eee}
+.pd-opendlg[open]{display:flex;flex-direction:column;gap:16px}
+.pd-oh{display:flex;align-items:center;justify-content:space-between;gap:16px}.pd-opendlg h3,.pd-opendlg h4,.pd-opendlg p{margin:0}.pd-opendlg h4{font-size:14.5px;font-weight:700;color:#cfcfcf}
+.pd-odev{display:flex;align-items:center;gap:16px;padding:18px 20px;border-radius:12px;border:1.5px dashed #ffffff4d;cursor:pointer;transition:background-color .15s,border-color .15s}.pd-odev:hover,.pd-odev:focus-within{background:#ffffff0d;border-color:#74AAFF}
+.pd-odev svg{flex:none;color:#74AAFF}.pd-odev span{display:flex;flex-direction:column;gap:4px}.pd-odev small{color:#b5b5b5;font-size:13px;line-height:1.5}
+.pd-onote{color:#FFB4A8;font-size:13.5px}.pd-onote:empty{display:none}
+.pd-olist{min-height:0;overflow:auto;border-radius:12px;box-shadow:inset 0 0 0 1px #ffffff1a}
+.pd-olist .pd-tr{grid-template-columns:minmax(0,1fr) 84px}.pd-olist .pd-tr>:nth-child(2),.pd-olist .pd-tr>:nth-child(3){display:none}
+@media (max-width:480px){.pd-openbtn{width:36px;padding:0!important}.pd-openbtn span{display:none}}
+@media (max-width:760px){.ai-pop,.ai-pop[data-models],.ai-pop:has(.ai-opt[data-model]){max-height:min(260px,46vh)}}
+.fd-lost{margin:0 0 8px;padding-inline-start:20px;color:#ddd;font-size:14px;line-height:1.8;max-height:40vh;overflow:auto}
