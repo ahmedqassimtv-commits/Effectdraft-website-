@@ -1,25 +1,15 @@
-/* Fonts: Barlow for Latin. Arabic is Thmanyah, loaded by css/type.css (head() includes it on
-   every page, hub pages included) — this file must not put Vazirmatn in front of it, which is
-   why the account interface used to render Arabic in the wrong face. Vazirmatn stays only as
-   a last fallback. Thmanyah files: assets/fonts/thmanyah/*.woff2 (verified in the build). */
-@font-face{font-family:'Barlow';font-weight:400;font-display:swap;src:url(../fonts/suite/Barlow-Regular.woff2) format('woff2')}
-@font-face{font-family:'Barlow';font-weight:500;font-display:swap;src:url(../fonts/suite/Barlow-Medium.woff2) format('woff2')}
-@font-face{font-family:'Barlow';font-weight:600;font-display:swap;src:url(../fonts/suite/Barlow-SemiBold.woff2) format('woff2')}
-@font-face{font-family:'Barlow';font-weight:700;font-display:swap;src:url(../fonts/suite/Barlow-Bold.woff2) format('woff2')}
-@font-face{font-family:'Vazirmatn';font-weight:700;font-display:swap;src:url(../fonts/suite/Vazirmatn-Bold.woff2) format('woff2')}
-@font-face{font-family:'Vazirmatn';font-weight:400;font-display:swap;src:url(../fonts/suite/Vazirmatn-Regular.woff2) format('woff2')}
-@font-face{font-family:'Vazirmatn';font-weight:500;font-display:swap;src:url(../fonts/suite/Vazirmatn-Medium.woff2) format('woff2')}
+/* Fonts: Thmanyah Sans for every script, loaded by css/type.css (head() includes it on every page). */
 /* EffectDraft on the web: the signed-in pages (Home, Apps, Files, Create, Discover).
-   Layout of a creative suite's web home; identity is EffectDraft's (Suite blue #74AAFF, Barlow/Thmanyah,
+   Layout of a creative suite's web home; identity is EffectDraft's (Suite blue #74AAFF, Thmanyah,
    our icons) on DraftUI's grey tokens (draftui.css). Phones get their own arrangement at the end. */
 body.edh-page{margin:0;background:#0f0f10;overflow:hidden}
 body.edh-page .skip{position:absolute;left:-9999px}
 .edh{--acc:#74AAFF;--acc2:#A8CBFF;--ink:var(--dui-color-gray-800,#dbdbdb);--strong:var(--dui-color-gray-900,#f2f2f2);--dim:var(--dui-color-gray-700,#afafaf);
   --mute:var(--dui-color-gray-600,#8a8a8a);--panel:var(--dui-color-gray-50,#1b1b1b);--card:#242424;--line:#ffffff17;
   position:fixed;inset:0;display:flex;flex-direction:column;background:#0f0f10;color:var(--ink);
-  font-family:Barlow,'Thmanyah Sans',Vazirmatn,system-ui,sans-serif;font-size:14px;line-height:20px;-webkit-font-smoothing:antialiased}
-html[lang=ar] .edh{font-family:'Thmanyah Sans',Barlow,Vazirmatn,system-ui,sans-serif;font-size:15px;line-height:1.65}
-html[lang=ar] .edh-hh,html[lang=ar] .edh-h1{font-family:'Thmanyah Serif Display','Thmanyah Sans',sans-serif;font-weight:700}
+  font-family:'Thmanyah Sans',system-ui,sans-serif;font-size:14px;line-height:20px;-webkit-font-smoothing:antialiased}
+html[lang=ar] .edh{font-family:'Thmanyah Sans',system-ui,sans-serif;font-size:15px;line-height:1.65}
+html[lang=ar] .edh-hh,html[lang=ar] .edh-h1{font-family:'Thmanyah Sans',system-ui,sans-serif;font-weight:700}
 .edh a{color:inherit;text-decoration:none}.edh button,.edh input,.edh textarea,.edh select{font-family:inherit}
 .edh .nw{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .edh svg{flex-shrink:0}
@@ -269,7 +259,7 @@ a.edh-card:hover,.edh-app:hover,a.edh-tile:hover,.edh-feat:hover{transform:trans
 /* ===== search popup ===== */
 .edh-searchwrap{position:relative;flex:1;max-width:460px;margin:0 auto}
 .edh-search{max-width:none;margin:0}
-.edh-search kbd{font:600 11px Barlow,sans-serif;color:var(--mute);border:1px solid #ffffff26;border-bottom-width:2px;border-radius:5px;padding:1px 5px;white-space:nowrap}
+.edh-search kbd{font:600 11px 'Thmanyah Sans',sans-serif;color:var(--mute);border:1px solid #ffffff26;border-bottom-width:2px;border-radius:5px;padding:1px 5px;white-space:nowrap}
 .edh-searchpop{position:absolute;z-index:45;top:calc(100% + 8px);inset-inline:0;padding:8px;border-radius:16px;background:#1f2533;box-shadow:0 22px 56px #000a,inset 0 0 0 1px #74AAFF33;max-height:min(70vh,560px);overflow:auto}
 .edh-searchpop[hidden]{display:none}
 .edh-sp-h{margin:6px 10px 8px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
@@ -395,3 +385,4 @@ a.edh-card.big:hover{box-shadow:inset 0 0 0 1.5px var(--acc)}
 .edh-aside .edh-file{padding:8px 10px}.edh-aside .edh-file .edh-ib{display:none}.edh-aside .edh-fileic{min-width:40px;height:32px}
 .edh-avmenu a.edh-btn{background:var(--acc);color:#0b1830!important;text-align:center}
 .edh-avmenu a.edh-btn:hover{background:var(--acc2);color:#0b1830!important}
+

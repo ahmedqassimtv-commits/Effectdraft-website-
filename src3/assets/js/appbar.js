@@ -32,55 +32,53 @@ $$('[data-ab-show]').forEach(c => { c.checked = !hide.includes(c.dataset.abShow)
 apply();
 })();
 
-// The same smooth wheel as effectdraft.com (smooth.js: ease .085 toward where the wheel is going), for the panels
-// that scroll inside the web apps — the page itself does not scroll there, so smooth.js has nothing to move.
-(() => {
-if (matchMedia('(prefers-reduced-motion: reduce)').matches || matchMedia('(pointer: coarse)').matches) return;
-if (!document.querySelector('.edh')) return;
-const runs = new WeakMap();
-const scroller = el => { for (; el && el !== document.body; el = el.parentElement) {
-  if (el.matches('textarea,select,input,.qe-stage')) return null;
-  const cs = getComputedStyle(el); if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 1) return el; } return null; };
-addEventListener('wheel', e => {
-  if (e.ctrlKey || e.defaultPrevented || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-  const el = scroller(e.target); if (!el) return;
-  const dy = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? el.clientHeight : 1);
-  const max = el.scrollHeight - el.clientHeight;
-  let r = runs.get(el);
-  if (!r) { r = { cur: el.scrollTop, to: el.scrollTop, on: false }; runs.set(el, r); }
-  if (!r.on) { r.cur = el.scrollTop; r.to = el.scrollTop; }
-  const to = Math.max(0, Math.min(max, r.to + dy));
-  if (to === r.to && (to === 0 || to === max)) return; // at the end: let the outer page have it
-  e.preventDefault(); r.to = to;
-  if (r.on) return; r.on = true;
-  const step = () => { r.cur += (r.to - r.cur) * .085; if (Math.abs(r.to - r.cur) < .4) { r.cur = r.to; r.on = false; }
-    el.scrollTop = r.cur; if (r.on) requestAnimationFrame(step); };
-  requestAnimationFrame(step);
-}, { passive: false });
-// a scroll the user makes another way (scrollbar, keys) moves the target too
-addEventListener('scroll', e => { const r = runs.get(e.target); if (r && !r.on) { r.cur = r.to = e.target.scrollTop; } }, true);
-})();
+// Panels inside the web apps scroll with the browser's own scrolling: an eased wheel made them lag behind the mouse.
 
-// Shelves that scroll sideways (Draft Fonts rows): arrows at each end, and the mouse wheel moves them sideways.
+// Shelves that scroll sideways (Draft Fonts rows), the way a font service's shelves work: arrows at each end that
+// page by a screenful, dragging with the mouse, and a sideways swipe on a trackpad. The ordinary wheel keeps
+// scrolling the page, so the page never gets stuck on a shelf. Right-to-left pages mirror the arrows.
 (() => {
 const rails = [...document.querySelectorAll('.rail')]; if (!rails.length) return;
-const AR = document.documentElement.dir === 'rtl';
+const RTL = document.documentElement.dir === 'rtl';
 const chev = d => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const BACK = RTL ? 'M9 6l6 6-6 6' : 'M15 6l-6 6 6 6', FWD = RTL ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6';
 const wire = rail => {
   if (rail._edw) return; rail._edw = 1;
   const wrap = document.createElement('div'); wrap.className = 'rail-wrap'; rail.parentNode.insertBefore(wrap, rail); wrap.appendChild(rail);
   const mk = (cls, d, lab) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'rail-arrow ' + cls; b.setAttribute('aria-label', lab); b.innerHTML = chev(d); wrap.appendChild(b); return b; };
-  const prev = mk('prev', 'M15 6l-6 6 6 6', AR ? 'السابق' : 'Previous'), next = mk('next', 'M9 6l6 6-6 6', AR ? 'التالي' : 'Next');
-  const dir = AR ? -1 : 1;
-  const upd = () => { const x = Math.abs(rail.scrollLeft), max = rail.scrollWidth - rail.clientWidth - 2; prev.hidden = x <= 2; next.hidden = x >= max || max <= 0; };
-  const go = s => rail.scrollBy({ left: s * dir * rail.clientWidth * .85, behavior: 'smooth' });
-  prev.addEventListener('click', () => go(-1)); next.addEventListener('click', () => go(1));
-  rail.addEventListener('scroll', upd, { passive: true }); addEventListener('resize', upd); setTimeout(upd, 60);
-  rail.addEventListener('wheel', e => { if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.ctrlKey) return;
-    const max = rail.scrollWidth - rail.clientWidth; if (max <= 0) return; const x = Math.abs(rail.scrollLeft), d = e.deltaY * dir;
-    if ((e.deltaY > 0 && x >= max - 1) || (e.deltaY < 0 && x <= 1)) return; // at an end: let the page scroll
-    e.preventDefault(); rail.scrollBy({ left: d, behavior: 'auto' }); }, { passive: false });
+  const prev = mk('prev', BACK, RTL ? 'السابق' : 'Previous'), next = mk('next', FWD, RTL ? 'التالي' : 'Next');
+  const sign = RTL ? -1 : 1; // scrollLeft runs negative in right-to-left pages
+  const upd = () => { const x = Math.abs(rail.scrollLeft), max = rail.scrollWidth - rail.clientWidth - 2;
+    prev.classList.toggle('off', x <= 2); next.classList.toggle('off', max <= 0 || x >= max); };
+  const page = s => { const card = rail.firstElementChild, step = card ? card.getBoundingClientRect().width + 14 : 300;
+    const n = Math.max(1, Math.floor((rail.clientWidth - 160) / step)); rail.scrollBy({ left: s * sign * n * step, behavior: 'smooth' }); };
+  prev.addEventListener('click', () => page(-1)); next.addEventListener('click', () => page(1));
+  rail.addEventListener('scroll', upd, { passive: true }); addEventListener('resize', upd); setTimeout(upd, 60); upd();
+  // drag with the mouse (a click on a card or button still works: a drag only starts after 6 px)
+  let down = null, moved = false;
+  rail.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button) return; down = { x: e.clientX, l: rail.scrollLeft }; moved = false; });
+  addEventListener('pointermove', e => { if (!down) return; const dx = e.clientX - down.x;
+    if (!moved && Math.abs(dx) < 6) return; if (!moved) { moved = true; rail.classList.add('dragging'); }
+    rail.scrollLeft = down.l - dx; });
+  addEventListener('pointerup', () => { if (!down) return; down = null; if (moved) { rail.classList.remove('dragging');
+    rail.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); }, { capture: true, once: true }); } });
+  rail.addEventListener('dragstart', e => e.preventDefault());
 };
 rails.forEach(wire);
 new MutationObserver(() => document.querySelectorAll('.rail').forEach(wire)).observe(document.body, { childList: true, subtree: true });
+})();
+
+// Coming soon: a click on a tool that is not out yet says so, instead of doing nothing.
+(() => {
+const AR = document.documentElement.lang === 'ar';
+let toast, tid;
+const say = msg => { if (!toast) { toast = document.createElement('div'); toast.className = 'ed-toast'; toast.setAttribute('role', 'status'); document.body.appendChild(toast); }
+  toast.textContent = msg; requestAnimationFrame(() => toast.classList.add('on')); clearTimeout(tid); tid = setTimeout(() => toast.classList.remove('on'), 2600); };
+window.EDToast = say;
+document.addEventListener('click', e => {
+  const el = e.target.closest('.mw-card[aria-disabled=true],.pt[aria-disabled=true],.cr-card[aria-disabled=true],.edh-card[aria-disabled=true],.fl-si[aria-disabled=true],.pn-pop>span[aria-disabled=true]');
+  if (!el) return;
+  const name = (el.querySelector('.cr-t,.mw-t,.edh-ct,b,strong,h3') || el).textContent.trim().split('\n')[0].replace(/(Coming soon|Soon|قريبًا|قادم قريبًا)$/,'').trim();
+  say(AR ? `${name}: قريبًا. هنبلّغك أول ما يبقى جاهز.` : `${name} is coming soon. We'll let you know when it's ready.`);
+});
 })();

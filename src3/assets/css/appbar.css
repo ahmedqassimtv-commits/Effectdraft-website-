@@ -2,8 +2,8 @@
    Same place and behaviour as the app strip of the big suites; our colours: Suite blue on deep navy. */
 .ab{position:relative;z-index:60;height:56px;flex-shrink:0;display:flex;align-items:center;gap:6px;padding:0 10px;box-sizing:border-box;
   background:linear-gradient(90deg,#08101f 0%,#0d1b36 22%,#15305f 50%,#0d1b36 78%,#08101f 100%);
-  font-family:Barlow,'Thmanyah Sans',Vazirmatn,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-html[lang=ar] .ab{font-family:'Thmanyah Sans',Barlow,Vazirmatn,system-ui,sans-serif}
+  font-family:'Thmanyah Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+html[lang=ar] .ab{font-family:'Thmanyah Sans',system-ui,sans-serif}
 .ab-grid{width:40px;height:40px;flex-shrink:0;display:grid;place-items:center;border:0;border-radius:10px;background:transparent;color:#fff;cursor:pointer}
 .ab-grid:hover,.ab-grid[aria-expanded=true]{background:#ffffff1c}
 .ab-items{flex:1;min-width:0;display:flex;justify-content:center;align-items:stretch;overflow-x:auto;scrollbar-width:none}
@@ -60,8 +60,23 @@ html[lang=ar] .ab{font-family:'Thmanyah Sans',Barlow,Vazirmatn,system-ui,sans-se
 @media (prefers-reduced-motion:reduce){.ab-pop,.ab-menu,.hd-menu,.hd-notif,.ap-menu,.pn-pop,.fl-lpop,.ai-pop,.qe-pop,.edh-avmenu,.edh-desk,.ai-upmenu{animation:none!important}}
 /* sideways shelves: arrows */
 .rail-wrap{position:relative}
-.rail-arrow{position:absolute;top:calc(50% - 40px);z-index:3;width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:20px;background:#f2f2f2;color:#111;box-shadow:0 6px 18px #0009;cursor:pointer;transition:transform .15s,opacity .2s}
+.rail-arrow{position:absolute;top:calc(50% - 44px);z-index:3;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:#fff;color:#111;cursor:pointer;box-shadow:0 1px 2px #0000002e,0 8px 24px #00000040;transition:opacity .2s,transform .2s,visibility .2s}
 .rail-arrow:hover{transform:scale(1.06)}.rail-arrow:active{transform:scale(.96)}
-.rail-arrow.prev{inset-inline-start:max(8px,calc(50vw - 690px))}.rail-arrow.next{inset-inline-end:max(8px,calc(50vw - 690px))}
-.rail-arrow[hidden]{display:none}
+.rail-arrow.prev{inset-inline-start:max(8px,calc(50vw - 642px))}.rail-arrow.next{inset-inline-end:max(8px,calc(50vw - 642px))}
+.rail-wrap:has(.poster) .rail-arrow{top:78px}
+.rail-arrow.off{opacity:0;visibility:hidden;transform:scale(.85)}
+.rail-wrap:not(:hover) .rail-arrow:not(:focus-visible){opacity:.0}.rail-wrap:hover .rail-arrow:not(.off){opacity:1}
+.rail.dragging{scroll-snap-type:none!important;scroll-behavior:auto;cursor:grabbing;user-select:none}.rail.dragging *{pointer-events:none}
 @media (pointer:coarse){.rail-arrow{display:none}}
+/* hover motion on the bar and the launcher: the icon lifts, the label brightens, a press settles it */
+.ab-i>svg,.ab-i>.edh-emark,.ab-app>svg,.ab-app>.edh-emark{transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s}
+.ab-i span{transition:color .18s}
+.ab-i:hover>svg,.ab-i:hover>.edh-emark{transform:translateY(-2px) scale(1.1);box-shadow:0 6px 14px #0000004d}
+.ab-i:hover span{color:#fff}
+.ab-i:active>svg,.ab-i:active>.edh-emark{transform:scale(.94);transition-duration:.08s}
+.ab-app{transition:background-color .15s}
+.ab-app:hover>svg,.ab-app:hover>.edh-emark{transform:translateY(-2px) scale(1.06);box-shadow:0 8px 18px #00000059}
+.ab-app:active>svg{transform:scale(.95);transition-duration:.08s}
+.ab-grid svg,.ab-i.more .ab-dots{transition:transform .2s cubic-bezier(.2,.8,.2,1),background-color .15s}
+.ab-grid:hover svg{transform:scale(1.12)}
+@media (prefers-reduced-motion:reduce){.ab-i>svg,.ab-app>svg,.ab-grid svg{transition:none}.ab-i:hover>svg,.ab-app:hover>svg{transform:none}}

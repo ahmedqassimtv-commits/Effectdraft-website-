@@ -88,7 +88,7 @@ function poster(f) {
     ${nm(name, size(name, 28, 200), `font-weight:${wMid};max-width:62%;white-space:normal`)}${by(ink)}</div>`;
 }
 const card = (f, own, size) => `<article class="fcard" data-f="${esc(f.n)}" data-open="${slug(f.n)}" tabindex="0" aria-label="${esc(f.n)}">
-<div class="top"><div><b>${esc(f.n)}</b><small>${esc(f.by)} · ${styles(f.w.length)}${f.vf ? ' · ' + T('Variable', 'متغير') : ''}</small></div>
+<div class="top"><div><b>${esc(f.n)}</b><small><bdi>${esc(f.by)}</bdi> · ${styles(f.w.length)}${f.vf ? ' · ' + T('Variable', 'متغير') : ''}</small></div>
 <button class="ib" data-web="${esc(f.n)}" aria-label="${T('Add to a web project', 'أضف إلى مشروع ويب')}: ${esc(f.n)}" title="${T('Add to a web project', 'أضف إلى مشروع ويب')}">${I('code')}</button>
 <button class="ib" data-add="${esc(f.n)}" aria-pressed="${isAdded(f.n)}" aria-label="${isAdded(f.n) ? T('Remove', 'إزالة') : T('Add', 'إضافة')} ${esc(f.n)}" title="${isAdded(f.n) ? T('Added', 'مضاف') : T('Add family', 'أضف العائلة')}">${I(isAdded(f.n) ? 'check' : 'plus')}</button></div>
 ${poster(f)}<div class="spec" dir="${dirFor(f, own)}" style="${ff(f)};${size ? `--fs:${size}px` : ''}">${esc(sampleFor(f, own))}</div>
@@ -98,12 +98,14 @@ ${poster(f)}<div class="spec" dir="${dirFor(f, own)}" style="${ff(f)};${size ? `
 // ---------- views ----------
 const V = {};
 V[''] = () => {
-  const shelf = (id, t, d) => `<section class="shelf"><div class="shelf-head"><div><h2>${t}</h2><p>${d}</p></div><a href="#browse">${T('View all', 'عرض الكل')}</a></div><div class="rail">${F.filter(f => f.shelf === id).map(f => card(f)).join('')}</div></section>`;
+  // on the Arabic page, Arabic families come first on every shelf and get a shelf of their own at the top
+  const arFirst = list => AR ? [...list.filter(f => f.lang.includes('Arabic')), ...list.filter(f => !f.lang.includes('Arabic'))] : list;
+  const shelf = (id, t, d) => `<section class="shelf"><div class="shelf-head"><div><h2>${t}</h2><p>${d}</p></div><a href="#browse"${id === 'arabic' ? ' data-lang="Arabic"' : ''}>${T('View all', 'عرض الكل')}</a></div><div class="rail">${arFirst(F.filter(f => id === 'arabic' ? f.lang.includes('Arabic') : f.shelf === id)).map(f => card(f)).join('')}</div></section>`;
   const sugg = AR ? [['arabic', 'عربي'], ['film titles', 'عناوين أفلام'], ['editorial', 'تحريري'], ['condensed', 'ضيق'], ['Khaled Hosny', 'خالد حسني'], ['code', 'برمجة']] : [['arabic', 'arabic'], ['film titles', 'film titles'], ['editorial', 'editorial'], ['condensed', 'condensed'], ['Khaled Hosny', 'Khaled Hosny'], ['code', 'code']];
   return `<section class="fx-hero wrap"><h1>${T('Find the perfect font.', 'اعثر على الخط المثالي.')}</h1><p class="lead">${T(`${F.length} families in Arabic, Latin and Japanese, ready in every EffectDraft app and on the web.`, `${N(F.length)} عائلة خطوط بالعربية واللاتينية واليابانية، جاهزة في كل تطبيقات EffectDraft وعلى الويب.`)}</p>
 <form class="search" id="homeSearch" role="search">${I('search', 22)}<input id="homeQ" type="search" placeholder="${T('Search fonts, designers and tags', 'ابحث عن خط أو مصمم أو وسم')}" aria-label="${T('Search fonts', 'ابحث عن الخطوط')}"></form>
 <div class="sugg"><span>${T('Try', 'جرّب')}</span>${sugg.map(([q, n]) => `<button class="pill" data-q="${esc(q)}">${esc(n)}</button>`).join('')}</div></section>
-<div class="wrap">${shelf('new', T('New releases', 'أحدث الإصدارات'), T('The latest families in Draft Fonts', 'أحدث العائلات في Draft Fonts'))}${shelf('trending', T('Trending now', 'الرائج الآن'), T('What creators are adding this month', 'ما يضيفه المبدعون هذا الشهر'))}${shelf('gems', T('Hidden gems', 'جواهر مخفية'), T('Quality families you may have missed', 'عائلات مميزة ربما فاتتك'))}
+<div class="wrap">${AR ? shelf('arabic', 'خطوط عربية', 'عائلات بتكتب عربي، من الكوفي للنسخ للحديث') : ''}${shelf('new', T('New releases', 'أحدث الإصدارات'), T('The latest families in Draft Fonts', 'أحدث العائلات في Draft Fonts'))}${shelf('trending', T('Trending now', 'الرائج الآن'), T('What creators are adding this month', 'ما يضيفه المبدعون هذا الشهر'))}${shelf('gems', T('Hidden gems', 'جواهر مخفية'), T('Quality families you may have missed', 'عائلات مميزة ربما فاتتك'))}
 <section class="shelf"><div class="shelf-head"><div><h2>${T('Explore by language', 'استكشف حسب اللغة')}</h2></div></div><div class="langs">
 <a href="#browse" data-lang="Arabic"><span class="big" style="font-family:'Reem Kufi',sans-serif" dir="rtl" data-f="Reem Kufi">أبجد</span><b>${lg('Arabic')}</b><span class="tag">${fams(F.filter(f => f.lang.includes('Arabic')).length)}</span></a>
 <a href="#browse" data-lang="Latin"><span class="big" style="font-family:'Fraunces',serif" data-f="Fraunces" dir="ltr">Aa</span><b>${lg('Latin')}</b><span class="tag">${fams(F.filter(f => f.lang.includes('Latin')).length)}</span></a>
@@ -200,7 +202,7 @@ V.about = () => `<div class="wrap fam" style="max-width:820px"><h1 class="fx-tit
 <p class="lead">${T('The families shown here are open-source typefaces, credited to their designers and foundries.', 'العائلات المعروضة هنا خطوط مفتوحة المصدر، منسوبة إلى مصمميها.')}</p></div>`;
 
 V.manage = () => `<div class="wrap fam"><h1 class="fx-title">${T('Your fonts', 'خطوطك')}</h1>
-${added.length ? added.map(n => { const f = byName(n); return f ? `<div class="row" data-f="${esc(n)}"><div class="nm"><b>${esc(n)}</b><small>${esc(f.by)} · ${styles(f.w.length)}</small></div><div class="sp" dir="${dirFor(f)}" style="${ff(f)}">${esc(sampleFor(f))}</div><button class="ib" data-add="${esc(n)}" aria-pressed="true" aria-label="${T('Remove', 'إزالة')} ${esc(n)}">${I('trash')}</button></div>` : ''; }).join('') : `<p class="empty" style="margin-top:24px">${T('No fonts added yet. Browse fonts and press + on a family.', 'لم تضف خطوطًا بعد. تصفح الخطوط واضغط + على أي عائلة.')}</p>`}
+${added.length ? added.map(n => { const f = byName(n); return f ? `<div class="row" data-f="${esc(n)}"><div class="nm"><b>${esc(n)}</b><small><bdi>${esc(f.by)}</bdi> · ${styles(f.w.length)}</small></div><div class="sp" dir="${dirFor(f)}" style="${ff(f)}">${esc(sampleFor(f))}</div><button class="ib" data-add="${esc(n)}" aria-pressed="true" aria-label="${T('Remove', 'إزالة')} ${esc(n)}">${I('trash')}</button></div>` : ''; }).join('') : `<p class="empty" style="margin-top:24px">${T('No fonts added yet. Browse fonts and press + on a family.', 'لم تضف خطوطًا بعد. تصفح الخطوط واضغط + على أي عائلة.')}</p>`}
 <p style="color:var(--dim);font-size:13.5px;margin-top:16px">${T('On this website your list is kept in this browser. In EffectDraft Suite it syncs to your account.', 'على هذا الموقع تُحفظ قائمتك في هذا المتصفح. وفي EffectDraft Suite تتزامن مع حسابك.')}</p></div>`;
 
 // web project dialog

@@ -20,9 +20,9 @@ const SIZES = [
   ['story', T('Story or reel', 'ستوري أو ريل'), 1080, 1920], ['thumb', T('Video thumbnail', 'صورة فيديو مصغّرة'), 1280, 720],
   ['slide', T('Presentation', 'عرض تقديمي'), 1920, 1080], ['flyer', T('Flyer (A4)', 'فلاير (A4)'), 1240, 1754],
   ['cover', T('Facebook cover', 'غلاف فيسبوك'), 1640, 624], ['logo', T('Logo', 'لوجو'), 1000, 1000]];
-const FONTS = ['Barlow', 'Thmanyah Sans', 'Thmanyah Serif Display', 'Vazirmatn', 'Georgia', 'Arial', 'Times New Roman', 'Courier New'];
+const FONTS = ['Thmanyah Sans', 'Thmanyah Serif Display', 'Georgia', 'Arial', 'Times New Roman', 'Courier New'];
 const text = (o) => Object.assign({ id: uid(), type: 'text', x: 80, y: 80, w: 600, h: 120, rot: 0, opacity: 1, text: T('Your text', 'نصك هنا'),
-  font: 'Barlow', size: 72, weight: 700, italic: false, align: 'start', color: '#111111', lineH: 1.1, letter: 0, hidden: false }, o);
+  font: 'Thmanyah Sans', size: 72, weight: 700, italic: false, align: 'start', color: '#111111', lineH: 1.1, letter: 0, hidden: false }, o);
 const shape = (o) => Object.assign({ id: uid(), type: 'rect', x: 100, y: 100, w: 300, h: 300, rot: 0, opacity: 1, fill: '#74AAFF', stroke: '#111111', strokeW: 0, radius: 0, hidden: false }, o);
 const photo = (o) => Object.assign({ id: uid(), type: 'image', x: 0, y: 0, w: 600, h: 400, rot: 0, opacity: 1, src: '', flip: false,
   bright: 100, contrast: 100, sat: 100, gray: 0, radius: 0, hidden: false }, o);
@@ -204,7 +204,7 @@ const panels = {
     <h3>${T('Blank, by size', 'فاضي، حسب المقاس')}</h3><div class="qp-sizes">${SIZES.map(([k, n, w, h]) => `<button type="button" data-size="${k}"><span class="qs-box" style="aspect-ratio:${w}/${h}"></span><b>${esc(n)}</b><small>${w} × ${h}</small></button>`).join('')}</div>`,
   text: () => `<h3>${T('Text', 'نص')}</h3><button type="button" class="qp-add" data-addtext="h">${T('Add a heading', 'أضف عنوان')}</button>
     <button type="button" class="qp-add sub" data-addtext="s">${T('Add a subheading', 'أضف عنوان فرعي')}</button><button type="button" class="qp-add body" data-addtext="b">${T('Add body text', 'أضف نص عادي')}</button>
-    <h3>${T('Text styles', 'أشكال نص')}</h3><div class="qp-styles">${[['Barlow', 800, '#101114', 'BOLD'], ['Thmanyah Serif Display', 700, '#5A1D10', T('Elegant', 'أنيق')], ['Courier New', 700, '#1d47b8', 'typewriter'], ['Thmanyah Sans', 700, '#7C6CFF', 'عربي']].map(([f, w, c, s], i) => `<button type="button" data-style="${i}" style="font-family:'${f}';font-weight:${w};color:${c}">${esc(s)}</button>`).join('')}</div>`,
+    <h3>${T('Text styles', 'أشكال نص')}</h3><div class="qp-styles">${[['Thmanyah Sans', 800, '#101114', 'BOLD'], ['Thmanyah Serif Display', 700, '#5A1D10', T('Elegant', 'أنيق')], ['Courier New', 700, '#1d47b8', 'typewriter'], ['Thmanyah Sans', 700, '#7C6CFF', 'عربي']].map(([f, w, c, s], i) => `<button type="button" data-style="${i}" style="font-family:'${f}';font-weight:${w};color:${c}">${esc(s)}</button>`).join('')}</div>`,
   photos: () => `<h3>${T('Free photos', 'صور مجانية')}</h3><div class="qp-photos">${['coffee', 'cat', 'rocket', 'sky'].map(p => `<button type="button" data-photo="${p}"><img src="${PH}${p}.jpg" alt=""></button>`).join('')}</div>
     <p class="qp-note">${T('Free to use: CC0 and public-domain photos.', 'مجانية الاستخدام: صور CC0 وملكية عامة.')}</p>`,
   elements: () => `<h3>${T('Shapes', 'أشكال')}</h3><div class="qp-shapes">${[['rect', ''], ['round', 'border-radius:18px'], ['ellipse', 'border-radius:50%'], ['triangle', 'clip-path:polygon(50% 0,100% 100%,0 100%)'], ['line', 'height:6px;align-self:center']].map(([k, s]) => `<button type="button" data-shape="${k}" aria-label="${k}"><i style="${s}"></i></button>`).join('')}</div>
@@ -227,7 +227,7 @@ $('[data-pbody]').addEventListener('click', ev => {
   if (d.size) { const z = SIZES.find(s => s[0] === d.size); resize(z[2], z[3]); }
   if (d.addtext) add(text(d.addtext === 'h' ? { size: 96, w: Math.min(900, doc.w - 160), h: 120 } : d.addtext === 's' ? { size: 56, weight: 600, w: Math.min(800, doc.w - 160), h: 80, text: T('A subheading', 'عنوان فرعي') }
     : { size: 34, weight: 400, w: Math.min(700, doc.w - 160), h: 140, lineH: 1.4, text: T('Write something here. Double-click to edit.', 'اكتب هنا. دبل كليك عشان تعدّل.') }));
-  if (d.style != null) { const s = [['Barlow', 800, '#101114', 'BOLD'], ['Thmanyah Serif Display', 700, '#5A1D10', T('Elegant', 'أنيق')], ['Courier New', 700, '#1d47b8', 'typewriter'], ['Thmanyah Sans', 700, '#7C6CFF', 'عربي']][+d.style];
+  if (d.style != null) { const s = [['Thmanyah Sans', 800, '#101114', 'BOLD'], ['Thmanyah Serif Display', 700, '#5A1D10', T('Elegant', 'أنيق')], ['Courier New', 700, '#1d47b8', 'typewriter'], ['Thmanyah Sans', 700, '#7C6CFF', 'عربي']][+d.style];
     add(text({ font: s[0], weight: s[1], color: s[2], text: s[3], size: 110, w: 700, h: 140 })); }
   if (d.photo) loadImg(PH + d.photo + '.jpg');
   if (d.upimg != null) loadImg(uploads[+d.upimg]);

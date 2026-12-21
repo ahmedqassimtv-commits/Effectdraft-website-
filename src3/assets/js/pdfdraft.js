@@ -481,6 +481,7 @@ $$('[data-pdf-tool]').forEach(a => a.addEventListener('click', e => { e.preventD
 const closeTool = () => { if (work.hidden) return; work.hidden = true; document.body.classList.remove('pdf-tool-open');
   history.replaceState(null, '', location.pathname); };
 window.EDPdfClose = closeTool;
+window.EDPdfOpenWith = (key, ...given) => { open(key); if (given.length) addFiles(given); };
 $('[data-pdf-close]').addEventListener('click', closeTool);
 const hero = $('[data-pdf-hero-upload]');
 if (hero) hero.addEventListener('change', async () => {
