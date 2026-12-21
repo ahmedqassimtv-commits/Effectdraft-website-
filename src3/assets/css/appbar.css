@@ -1,0 +1,36 @@
+/* The EffectDraft app bar: the top strip of every EffectDraft web app (Home, QuickDraft, PDFDraft, Draft Fonts).
+   Same place and behaviour as the app strip of the big suites; our colours: Suite blue on deep navy. */
+.ab{position:relative;z-index:60;height:56px;flex-shrink:0;display:flex;align-items:center;gap:6px;padding:0 10px;box-sizing:border-box;
+  background:linear-gradient(90deg,#08101f 0%,#0d1b36 22%,#15305f 50%,#0d1b36 78%,#08101f 100%);
+  font-family:Barlow,'Thmanyah Sans',Vazirmatn,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+html[lang=ar] .ab{font-family:'Thmanyah Sans',Barlow,Vazirmatn,system-ui,sans-serif}
+.ab-grid{width:40px;height:40px;flex-shrink:0;display:grid;place-items:center;border:0;border-radius:10px;background:transparent;color:#fff;cursor:pointer}
+.ab-grid:hover,.ab-grid[aria-expanded=true]{background:#ffffff1c}
+.ab-items{flex:1;min-width:0;display:flex;justify-content:center;align-items:stretch;overflow-x:auto;scrollbar-width:none}
+.ab-items::-webkit-scrollbar{display:none}
+.ab-i{position:relative;flex-shrink:0;width:94px;height:56px;box-sizing:border-box;padding-top:7px;display:flex;flex-direction:column;align-items:center;gap:2px;
+  border:0;background:none;color:#eef2fb!important;font:inherit;font-size:12px;font-weight:500;text-decoration:none!important;cursor:pointer}
+.ab-i span{max-width:90px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ab-i svg,.ab-i .edh-emark{border-radius:6px;overflow:hidden;display:block}
+.ab-i:hover{background:#ffffff10}
+.ab-i.on::after{content:"";position:absolute;bottom:1px;left:50%;width:22px;height:2px;margin-left:-11px;border-radius:2px;background:#fff}
+.ab-i.more{width:52px;justify-content:center;padding-top:0}
+.ab-dots{font-size:20px;letter-spacing:1px;line-height:1}
+.ab-pop{position:absolute;top:52px;inset-inline-start:8px;width:min(420px,calc(100vw - 16px));max-height:calc(100vh - 72px);overflow:auto;box-sizing:border-box;padding:16px;
+  border-radius:16px;background:#1f1f21;color:#e6e6e6;box-shadow:0 22px 60px #000b,inset 0 0 0 1px #ffffff14}
+.ab-pop[hidden]{display:none}
+.ab-h{margin:4px 6px 8px;font-size:13px;font-weight:600;color:#9a9a9a}
+.ab-g{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;margin-bottom:10px}
+.ab-app{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border-radius:12px;color:#e6e6e6!important;font-size:12px;font-weight:500;text-align:center;text-decoration:none!important}
+.ab-app span{max-width:88px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ab-app svg,.ab-app .edh-emark{border-radius:9px;overflow:hidden;display:block}
+.ab-app:hover{background:#ffffff10}
+.ab-all{display:block;padding:11px;border-radius:10px;text-align:center;font-weight:600;color:#A8CBFF!important;background:#ffffff0a;text-decoration:none!important}
+.ab-all:hover{background:#74AAFF22}
+@media (max-width:760px){
+  .ab{height:52px;padding:0 4px}
+  .ab-items{justify-content:flex-start}
+  .ab-i{width:72px;height:52px;padding-top:7px;font-size:10.5px}.ab-i span{max-width:66px}
+  .ab-pop{top:48px;inset-inline:6px;width:auto}
+  .ab-g{grid-template-columns:repeat(3,1fr)}
+}

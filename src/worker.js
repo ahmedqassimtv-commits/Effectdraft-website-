@@ -928,9 +928,9 @@ const AI_MODELS = [
     note: 'All your apps and files', noteAr: 'كل برامجك وملفاتك' },
   { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', label: 'Nemotron 3 Ultra 550B', app: 'FilmDraft Pro', color: '#F0A34A',
     note: 'Scripts and story', noteAr: 'سكريبتات وقصة' },
-  { id: 'nvidia/nemotron-3.5-super-vl:free', label: 'Nemotron 3.5 Super VL', app: 'PDFDraft', color: '#FF5A4E',
+  { id: 'nvidia/nemotron-3.5-super-vl:free', label: 'Nemotron 3.5 Super VL', app: 'PDFDraft', color: '#FF5A4E', vision: true,
     note: 'Your documents and files', noteAr: 'مستنداتك وملفاتك' },
-  { id: 'google/gemma-4-31b-it:free', label: 'Gemma 4 31B', app: 'FotoDraft', color: '#39C9D6',
+  { id: 'google/gemma-4-31b-it:free', label: 'Gemma 4 31B', app: 'FotoDraft', color: '#39C9D6', vision: true,
     note: 'Arabic captions and text', noteAr: 'كابشن ونص عربي' },
   { id: 'nvidia/nemotron-3.5-lightning:free', label: 'Nemotron 3.5 Lightning', app: 'QuickDraft', color: '#E4F25A',
     note: 'Fast ideas and titles', noteAr: 'أفكار وعناوين بسرعة' },
@@ -966,7 +966,15 @@ async function handleAi(req, env, url, path, body) {
   const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
   if (!prompt) return json({ error: 'prompt_required' }, 400);
   if (prompt.length > 6000) return json({ error: 'prompt_too_long', maxChars: 6000 }, 400);
-  const requested = AI_MODELS.some(m => m.id === body.model) ? body.model : 'openrouter/free';
+  // An optional picture (the "Upload image" box): a data URL the page has already
+  // scaled down. Only models that read images get it; the free models describe
+  // and read pictures, they do not draw new ones.
+  const image = typeof body.image === 'string' ? body.image : '';
+  if (image && (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image) || image.length > 1500000))
+    return json({ error: 'image_invalid', message: 'Use a PNG, JPG or WebP picture under about 1 MB.' }, 400);
+  const VISION = AI_MODELS.filter(m => m.vision).map(m => m.id);
+  let requested = AI_MODELS.some(m => m.id === body.model) ? body.model : 'openrouter/free';
+  if (image && !VISION.includes(requested)) requested = VISION[0];
   if (!await rateLimit(env, 'draftai-min:' + u.id, owner ? 30 : 6, 60, 60))
     return json({ error: 'locked', message: 'Slow down a little and try again in a minute.' }, 429);
   // Reserve today's slot atomically; refund it if no model answers.
@@ -983,10 +991,12 @@ async function handleAi(req, env, url, path, body) {
     await env.DB.prepare("DELETE FROM rate_limits WHERE key LIKE 'draftai:%' AND window_start < ?")
       .bind(Math.floor(Date.now() / 1000) - 2 * 86400).run().catch(() => {});
   }
-  const chain = [requested, ...AI_MODELS.map(m => m.id).filter(id => id !== requested)];
+  const chain = [requested, ...(image ? VISION : AI_MODELS.map(m => m.id)).filter(id => id !== requested)];
   const messages = [
     { role: 'system', content: 'You are Draft AI, the assistant inside EffectDraft (creative apps for video, motion, photo, design, documents and 3D). Help with creative work: ideas, scripts, captions, titles, plans, explanations and code. Answer in the language the user writes in (Arabic or English). Be clear and practical, and say plainly when you cannot do something. You cannot edit the user\u2019s files yourself; describe the steps in the EffectDraft app that fits.' },
-    { role: 'user', content: prompt }];
+    { role: 'user', content: image
+      ? [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: image } }]
+      : prompt }];
   const ask = models => fetch('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
     headers: { 'Authorization': 'Bearer ' + env.OPENROUTER_API_KEY,
@@ -1641,7 +1651,7 @@ export default {
     if (legacyDl && url.host !== 'get.effectdraft.com') return Response.redirect('https://get.effectdraft.com/' + (legacyDl[2] || (legacyDl[1] ? 'ar/' : '')), 302);
     if (legacyDl && url.host === 'get.effectdraft.com') return Response.redirect('https://get.effectdraft.com/' + (legacyDl[2] || (legacyDl[1] ? 'ar/' : '')), 302);
     if (url.host === 'account.effectdraft.com') {
-      const map = { '/':'/account/', '/ar':'/ar/account/', '/apps':'/account/apps/', '/ar/apps':'/ar/account/apps/', '/home':'/account/home/', '/ar/home':'/ar/account/home/', '/files':'/account/files/', '/ar/files':'/ar/account/files/', '/pdfdraft':'/account/pdfdraft/', '/ar/pdfdraft':'/ar/account/pdfdraft/', '/discover':'/account/discover/', '/ar/discover':'/ar/account/discover/', '/signin':'/account/signin/', '/signup':'/account/signup/', '/verify':'/account/verify/', '/forgot':'/account/forgot/', '/reset':'/account/reset/',
+      const map = { '/':'/account/', '/ar':'/ar/account/', '/apps':'/account/apps/', '/ar/apps':'/ar/account/apps/', '/home':'/account/home/', '/ar/home':'/ar/account/home/', '/files':'/account/files/', '/ar/files':'/ar/account/files/', '/pdfdraft':'/account/pdfdraft/', '/ar/pdfdraft':'/ar/account/pdfdraft/', '/discover':'/account/discover/', '/ar/discover':'/ar/account/discover/', '/benefits':'/account/benefits/', '/ar/benefits':'/ar/account/benefits/', '/fonts':'/account/fonts/', '/ar/fonts':'/ar/account/fonts/', '/signin':'/account/signin/', '/signup':'/account/signup/', '/verify':'/account/verify/', '/forgot':'/account/forgot/', '/reset':'/account/reset/',
         '/ar/signin':'/ar/account/signin/', '/ar/signup':'/ar/account/signup/', '/ar/verify':'/ar/account/verify/', '/ar/forgot':'/ar/account/forgot/', '/ar/reset':'/ar/account/reset/' };
       if (map[path]) { const u = new URL(req.url); u.pathname = map[path]; return env.ASSETS.fetch(new Request(u, req)); }
       if (path === '/downloads' || path === '/account/downloads') return Response.redirect('https://get.effectdraft.com/', 302);

@@ -1,7 +1,7 @@
 /* Draft Fonts — effectdraft.com/fonts */
 /* selection in the app colours: --sel/--sel-ink are set per family in fonts.js */
 .fx-main ::selection{background:var(--sel,#d65bff);color:var(--sel-ink,#fff)}
-.fx-brand{font:600 17px var(--head);margin-inline-start:-14px;padding-inline-start:14px;border-inline-start:1px solid var(--line2);height:22px;display:flex;align-items:center}
+.fx-brand{gap:10px;font:700 18px var(--head);color:#fff;height:22px;display:flex;align-items:center}
 .nav .count{display:inline-flex;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--ink);color:#0b0b0d;font-size:12.5px;align-items:center;justify-content:center}
 .fx-main{padding-top:64px;min-height:80vh;outline:none}
 .fx-hero{padding:clamp(56px,9vw,120px) 0 40px}
@@ -153,7 +153,7 @@ pre.code{margin:0;padding:16px;border-radius:12px;background:#0b0b0d;box-shadow:
 .steps3>div{display:flex;flex-direction:column;gap:8px;padding-top:18px;border-top:1px solid var(--line2)}
 .steps3 b{font:600 17px var(--head)}.steps3 p{color:var(--sub);font-size:15px}
 @media(max-width:800px){.steps3{grid-template-columns:1fr}}
-[dir=rtl] .fx-brand{margin-inline-start:-14px}
+
 [dir=rtl] .fcard .spec{text-align:start}
 .fcard,.pack,.found a,.row,.proj{transition:transform .35s var(--ease),box-shadow .35s}
 .fcard:hover,.pack:hover,.found a:hover{transform:translateY(-3px)}
@@ -201,3 +201,41 @@ html[data-theme="light"] .pill[aria-pressed="true"]{color:#fff}
   .fx-main{padding-top:72px}
   .fx-hero{padding-top:36px}
 }
+
+.fx-brand svg{border-radius:6px}
+
+/* the EffectDraft app bar sits above Draft Fonts' own header, like every EffectDraft web app */
+.ab{position:fixed;top:0;left:0;right:0}
+.ab~.nav{top:56px}
+.ab~main,.ab~.fx-main{margin-top:56px}
+@media (max-width:760px){.ab~.nav{top:52px}.ab~main,.ab~.fx-main{margin-top:52px}}
+.fx-brand svg{border-radius:7px}
+
+/* Draft Fonts look (owner, 21 Dec 2026): its own violet fading into the page behind the hero, and every family on
+   the shelves shown as a picture — a coloured specimen poster on top, the name under it, like the big font services */
+body:has(.ab) .fx-main{background:radial-gradient(70% 520px at 15% 0%,#7C6CFF8c,#7C6CFF00 70%) no-repeat,radial-gradient(55% 460px at 90% 0%,#3b6cff66,#3b6cff00 70%) no-repeat,
+  linear-gradient(180deg,#2a1f6e 0,#16123a 300px,#0000 640px) no-repeat}
+html[data-theme="light"] body:has(.ab) .fx-main{background:radial-gradient(70% 520px at 15% 0%,#7C6CFF55,#7C6CFF00 70%) no-repeat,linear-gradient(180deg,#e6e1ff 0,#fff0 640px) no-repeat}
+.fcard .poster{display:none}
+.rail .fcard{padding:0;gap:0;overflow:hidden;border-radius:10px}
+.rail .fcard .spec{display:none}
+.rail .fcard .poster{display:flex;order:-1}
+.rail .fcard .top{padding:14px 16px 4px}
+.rail .fcard .tag{padding:0 16px 14px}
+.poster{position:relative;height:190px;overflow:hidden;flex-direction:column;justify-content:flex-end;gap:6px;padding:18px 20px;box-sizing:border-box;background-size:cover;background-position:center}
+.poster i{position:absolute;display:block}
+.pt-n{position:relative;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.05;letter-spacing:-.01em}
+.pt-by{position:relative;font:600 12px var(--head);letter-spacing:.04em;text-transform:uppercase;opacity:.85}
+.p-circle i{width:190px;height:190px;border-radius:50%;inset-inline-end:-50px;top:-60px}
+.p-blob{justify-content:center}
+.p-blob i{width:230px;height:170px;border-radius:58% 42% 63% 37%/45% 55% 45% 55%;inset-inline-end:-40px;bottom:-50px;transform:rotate(-12deg)}
+.p-blob i.b2{width:140px;height:120px;inset-inline-start:-30px;top:-40px;bottom:auto;inset-inline-end:auto}
+.p-pang{justify-content:space-between}
+.p-bars i{height:22px;inset-inline:0;top:22px}.p-bars i.b2{height:10px;top:54px;inset-inline-end:40%}
+.p-glyph{flex-direction:row;align-items:flex-end;justify-content:space-between}
+.pt-side{display:flex;flex-direction:column;align-items:flex-end;text-align:end;gap:2px;max-width:55%}
+.pt-side b{font-size:20px;line-height:1.1}.pt-side small{font:600 11px var(--head);letter-spacing:.04em;text-transform:uppercase;opacity:.8}
+
+.p-glyph .pt-n{flex-shrink:0;overflow:visible}
+.pt-side small{opacity:1}
+.pt-side b{color:inherit}
