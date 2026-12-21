@@ -87,7 +87,25 @@ imgIn.addEventListener('change', () => {
   im.src = url;
 });
 $('[data-ai-clear]', box).addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); setImage(''); });
-const up = $('[data-ai-up]', box);
+// "Upload image" opens a small menu: from this device, or from your EffectDraft files
+const upBtn = $('[data-ai-up]', box), upMenu = $('[data-ai-upmenu]', box), cpick = $('[data-ai-pick]', box);
+const menu = open => { upMenu.hidden = !open; upBtn.setAttribute('aria-expanded', String(open)); if (!open) cpick.hidden = true; };
+upBtn.addEventListener('click', e => { if (e.target.closest('[data-ai-clear]')) return; e.stopPropagation(); menu(upMenu.hidden); });
+upMenu.addEventListener('click', e => e.stopPropagation());
+document.addEventListener('click', () => menu(false));
+$('[data-ai-from=device]', box).addEventListener('click', () => { imgIn.click(); menu(false); });
+$('[data-ai-from=cloud]', box).addEventListener('click', async () => {
+  cpick.hidden = false; cpick.innerHTML = '<p>' + T('Loading your files…', 'بيحمّل ملفاتك…') + '</p>';
+  const C = window.EDCloud; const data = C ? await C.list() : { unavailable: true, files: [] };
+  const imgs = (data.files || []).filter(f => /^image\/(png|jpe?g|webp)/.test(f.type) || /\.(png|jpe?g|webp)$/i.test(f.name)).slice(0, 30);
+  cpick.innerHTML = data.unavailable ? '<p>' + T('Cloud files are not switched on yet.', 'ملفات السحابة لسه ما اتفعّلتش.') + '</p>'
+    : imgs.length ? imgs.map(f => '<button type="button" data-ai-cf="' + esc(f.downloadUrl || C.downloadUrl(f.id)) + '" title="' + esc(f.name) + '"><img src="' + esc(f.downloadUrl || C.downloadUrl(f.id)) + '" alt=""></button>').join('')
+    : '<p>' + T('No pictures in your files yet.', 'لسه مفيش صور في ملفاتك.') + '</p>';
+  cpick.querySelectorAll('[data-ai-cf]').forEach(b => b.addEventListener('click', async () => {
+    try { const blob = await (await fetch(b.dataset.aiCf, { credentials: 'same-origin' })).blob(); menu(false);
+      const dt = new DataTransfer(); dt.items.add(new File([blob], 'cloud.' + (blob.type.split('/')[1] || 'png'), { type: blob.type })); imgIn.files = dt.files; imgIn.dispatchEvent(new Event('change')); }
+    catch { cpick.innerHTML = '<p>' + T('That file could not be opened.', 'الملف ده ما اتفتحش.') + '</p>'; } })); });
+const up = upBtn;
 ['dragover', 'dragenter'].forEach(ev => up.addEventListener(ev, e => { e.preventDefault(); up.classList.add('on'); }));
 ['dragleave', 'drop'].forEach(ev => up.addEventListener(ev, () => up.classList.remove('on')));
 up.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) { const dt = new DataTransfer(); dt.items.add(f); imgIn.files = dt.files; imgIn.dispatchEvent(new Event('change')); } });

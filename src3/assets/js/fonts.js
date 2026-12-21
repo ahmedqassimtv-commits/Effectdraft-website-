@@ -50,28 +50,42 @@ const paintSel = el => {
 const paintRange = el => { const min = +el.min || 0, max = +el.max || 100; el.style.setProperty('--fill', ((+el.value - min) / (max - min) * 100) + '%'); };
 const watch = () => { view.querySelectorAll('[data-f],[data-family]').forEach(el => { paintSel(el); if (el.dataset.f) seen.observe(el); }); view.querySelectorAll('.range input').forEach(paintRange); };
 
-// A specimen poster for the shelves, the way font services show families: the family set large in itself,
-// with a colour, a shape or a photo behind it. Six layouts, picked by the family's name so each stays the same.
+// A specimen poster for the shelves: one family, set in itself, with art direction — giant cropped glyphs,
+// a weight waterfall, duotone photos, split colour fields. Six layouts, picked by the family's name so a family
+// always gets the same poster. Colours come in tuned pairs from the EffectDraft palette.
 const PHOTO_BASE = (() => { const l = document.querySelector('link[href*="fonts.css"]'); return l ? l.href.replace(/css\/fonts\.css.*$/, 'img/photos/') : '/assets/img/photos/'; })();
-const PAL = [['#7C6CFF', '#F4F1FF', '#E4F25A'], ['#FF5A4E', '#FFF3E8', '#101114'], ['#E4F25A', '#101114', '#FF5A4E'], ['#39C9D6', '#0B2530', '#F8D5CF'],
-  ['#F0A34A', '#2A1406', '#FFF3E8'], ['#D65BFF', '#FFF0FF', '#101114'], ['#2FB983', '#06231A', '#E4F25A'], ['#F8D5CF', '#5A1D10', '#FF5A4E']];
+const PAL = [ // field, ink, second field
+  ['#7C6CFF', '#F4F1FF', '#2A1F6E'], ['#FF5A4E', '#FFF1E6', '#7A1710'], ['#E4F25A', '#141A05', '#9DB4FF'], ['#0E2C3A', '#39C9D6', '#F8D5CF'],
+  ['#F0A34A', '#2A1406', '#FFF1E6'], ['#1B1240', '#D65BFF', '#F4F1FF'], ['#2FB983', '#04241A', '#E4F25A'], ['#F8D5CF', '#5A1D10', '#FF5A4E']];
 const hashN = s => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
-const ALPHA = { Latin: 'Aa Bb Cc Gg Rr 0123', Arabic: 'أ ب ت ج د ر س ع ك م ن ه و ي', Japanese: 'あいうえお 光影永' };
-const PANG = { Latin: 'Roger, hungry peaches & cats in 1906', Arabic: 'نص حكيم له سر قاطع وذو شأن عظيم', Japanese: 'いろはにほへと ちりぬるを' };
-function poster(f, i) {
+const GLYPH = { Latin: 'Ag', Arabic: 'عـ', Japanese: '永' };
+const LINE = { Latin: 'The quick brown fox jumps over the lazy dog', Arabic: 'نص حكيم له سر قاطع وذو شأن عظيم', Japanese: 'いろはにほへと ちりぬるを' };
+function poster(f) {
   const script = f.lang[0] === 'Arabic' || (AR && f.lang.includes('Arabic')) ? 'Arabic' : f.lang[0] === 'Japanese' ? 'Japanese' : 'Latin';
-  const h = hashN(f.n), v = h % 6, [bg, fg, ac] = PAL[(h >>> 3) % PAL.length], dir = script === 'Arabic' ? 'rtl' : 'ltr';
-  const name = script === 'Latin' ? f.n : sampleFor(f), st = ff(f);
-  const fit = (txt, max, width) => Math.max(18, Math.min(max, Math.floor(width / (Math.max(4, [...txt].length) * 0.62))));
+  const h = hashN(f.n), v = h % 6, [bg, ink, bg2] = PAL[(h >>> 3) % PAL.length], dir = script === 'Arabic' ? 'rtl' : 'ltr';
+  const st = ff(f), name = script === 'Latin' ? f.n : sampleFor(f);
+  const size = (txt, max, width) => Math.max(20, Math.min(max, Math.floor(width / (Math.max(3, [...txt].length) * 0.6))));
+  const ws = [...new Set(f.w)].sort((a, b) => a - b), wLo = ws[0] || 400, wHi = ws[ws.length - 1] || 700, wMid = ws[Math.floor(ws.length / 2)] || 500;
   const photo = ['cat', 'coffee', 'rocket', 'sky'][(h >>> 5) % 4];
-  const T1 = (txt, size, extra = '') => `<span class="pt-n" dir="${dir}" style="${st};font-size:${size}px;${extra}">${esc(txt)}</span>`;
-  const by = `<span class="pt-by" style="color:${fg}">${esc(f.n)} · ${esc(f.by)}</span>`;
-  if (v === 0) return `<div class="poster p-photo" style="background-image:linear-gradient(0deg,#000b,#0002 70%),url(${PHOTO_BASE}${photo}.jpg)">${T1(name, fit(name, 46, 440), 'color:#fff')}<span class="pt-by" style="color:#ffffffcc">${esc(f.by)}</span></div>`;
-  if (v === 1) return `<div class="poster p-circle" style="background:${bg}"><i style="background:${ac}"></i>${T1(script === 'Latin' ? f.n.toUpperCase() : name, fit(name, 46, 420), `color:${fg};font-weight:800`)}${by}</div>`;
-  if (v === 2) return `<div class="poster p-blob" style="background:${bg}"><i style="background:${ac}"></i><i class="b2" style="background:${fg}22"></i>${T1(ALPHA[script], script === 'Latin' ? 30 : 28, `color:${fg};white-space:normal;line-height:1.15`)}${by}</div>`;
-  if (v === 3) return `<div class="poster p-pang" style="background:linear-gradient(135deg,${bg},color-mix(in srgb,${bg} 55%,#000))">${T1(PANG[script], 27, `color:${fg};white-space:normal;line-height:1.2`)}<span class="pt-by" style="color:${fg}">${esc(f.n)}</span></div>`;
-  if (v === 4) return `<div class="poster p-bars" style="background:${fg}"><i style="background:${bg}"></i><i class="b2" style="background:${ac}"></i>${T1(name, fit(name, 42, 420), `color:${bg}`)}${by.replace(`color:${fg}`, `color:${bg}`)}</div>`;
-  return `<div class="poster p-glyph" style="background:${bg}">${T1(script === 'Latin' ? 'Aa' : script === 'Arabic' ? 'أب' : '光', 104, `color:${fg};line-height:1`)}<span class="pt-side" style="color:${fg}"><b style="${st}">${esc(f.n)}</b><small>${esc(f.by)}</small></span></div>`;
+  const nm = (txt, px, css = '') => `<span class="ps-name" dir="${dir}" style="${st};font-size:${px}px;${css}">${esc(txt)}</span>`;
+  const by = col => `<span class="ps-by" style="color:${col}">${esc(f.by)}</span>`;
+  // A: a giant glyph pair cropped off the corner, the name set small and exact in the opposite corner
+  if (v === 0) return `<div class="poster ps-glyph" style="background:${bg};color:${ink}"><span class="ps-giant" dir="${dir}" style="${st};font-weight:${wHi};color:color-mix(in srgb,${ink} 16%,${bg})">${GLYPH[script]}</span>
+    ${nm(name, size(name, 30, 220), `font-weight:${wMid}`)}${by(ink)}</div>`;
+  // B: duotone photo, the family large over it
+  if (v === 1) return `<div class="poster ps-duo" style="background:${bg}"><img src="${PHOTO_BASE}${photo}.jpg" alt="" loading="lazy"><span class="ps-tint" style="background:${bg2}"></span>
+    ${nm(name, size(name, 48, 400), `font-weight:${wHi};color:#fff`)}${by('#ffffffd9')}</div>`;
+  // C: a weight waterfall, each line one weight heavier, bleeding off the edge
+  if (v === 2) return `<div class="poster ps-fall" style="background:${bg};color:${ink}">${[wLo, wMid, wHi].map((w, i) => `<span class="ps-row" dir="${dir}" style="${st};font-weight:${w};opacity:${.45 + i * .27}">${esc(name)}</span>`).join('')}${by(ink)}</div>`;
+  // D: split colour fields, the glyph on the narrow one, the line of text on the wide one
+  if (v === 3) return `<div class="poster ps-split" style="background:${bg};color:${ink}"><span class="ps-field" style="background:${bg2}"><span class="ps-mid" style="${st};font-weight:${wHi};color:${bg}">${GLYPH[script].slice(0, 1)}</span></span>
+    <span class="ps-col">${nm(name, size(name, 22, 220), `font-weight:${wHi};white-space:normal`)}<span class="ps-line" dir="${dir}" style="${st};font-weight:${wLo}">${esc(LINE[script])}</span></span></div>`;
+  // E: a sentence set as a text block, justified to the frame, with the family name as the signature
+  if (v === 4) return `<div class="poster ps-text" style="background:linear-gradient(160deg,${bg} 0%,${bg} 60%,${bg2} 140%);color:${ink}"><span class="ps-para" dir="${dir}" style="${st};font-weight:${wMid}">${esc(LINE[script])}</span>
+    <span class="ps-sig" style="${st};font-weight:${wHi}">${esc(f.n)}</span></div>`;
+  // F: a disc of colour cropping a single huge letter, the name sitting on its edge
+  return `<div class="poster ps-disc" style="background:${bg2};color:${ink}"><span class="ps-circle" style="background:${bg}"><span style="${st};font-weight:${wHi}">${GLYPH[script].slice(0, 1)}</span></span>
+    ${nm(name, size(name, 28, 200), `font-weight:${wMid};max-width:62%;white-space:normal`)}${by(ink)}</div>`;
 }
 const card = (f, own, size) => `<article class="fcard" data-f="${esc(f.n)}" data-open="${slug(f.n)}" tabindex="0" aria-label="${esc(f.n)}">
 <div class="top"><div><b>${esc(f.n)}</b><small>${esc(f.by)} · ${styles(f.w.length)}${f.vf ? ' · ' + T('Variable', 'متغير') : ''}</small></div>

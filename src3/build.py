@@ -970,8 +970,8 @@ QD_ACTIONS = [  # key, icon, en, ar, works now, tab, desc en, desc ar, colour
     ('removebg', 'sparkle', 'Remove background', 'شيل الخلفية', False, 'quick', 'Cut the subject out of the picture.', 'قص العنصر من الصورة.', '#9DB4FF'),
     ('gif', 'video', 'Convert to GIF', 'حوّل لـ GIF', False, 'quick', 'A short clip as a looping GIF.', 'مقطع قصير كـ GIF بيلف.', '#62E8C0'),
     ('trim', 'film', 'Trim video', 'قص الفيديو', False, 'quick', 'Keep the part you want, drop the rest.', 'خلّي الجزء اللي عايزه وشيل الباقي.', '#F0A34A'),
-    ('post', 'palette', 'Social post', 'بوست سوشيال', False, 'templates', 'Start from a ready post layout.', 'ابدأ من تصميم بوست جاهز.', '#E86DB1'),
-    ('flyer', 'type', 'Flyer', 'فلاير', False, 'templates', 'A one-page flyer, ready to print.', 'فلاير صفحة واحدة، جاهز للطباعة.', '#978DA7')]
+    ('post', 'palette', 'Social post', 'بوست سوشيال', True, 'templates', 'Start from a ready post layout.', 'ابدأ من تصميم بوست جاهز.', '#E86DB1'),
+    ('flyer', 'type', 'Flyer', 'فلاير', True, 'templates', 'A one-page flyer, ready to print.', 'فلاير صفحة واحدة، جاهز للطباعة.', '#978DA7')]
 PDF_ACT = {'pdf-merge': 'merge', 'pdf-images': 'images-to-pdf', 'pdf-organize': 'organize', 'pdf-text': 'extract-text'}
 
 ART_APP = {'resize': 'quickdraft', 'crop': 'quickdraft', 'convert': 'quickdraft', 'removebg': 'fotodraft', 'gif': 'motiondraft-pro',
@@ -995,6 +995,7 @@ def action_art(p, k):
     return f'<img class="act-art" src="{p.asset("img/actions/" + k + ".jpg")}" alt="" loading="lazy" width="960" height="600">'
 
 def qd_href(p, k):
+    if k in ('post', 'flyer'): return f'{p.href("quickdraft/editor/")}?template={k}'
     return f'{p.account("pdfdraft/")}#{PDF_ACT[k]}' if k in PDF_ACT else f'{p.href("create/")}#{k}'
 
 def qd_card(p, k, glyph, en, ar, ok, tab='quick', den='', dar='', color='#74AAFF'):
@@ -1005,7 +1006,7 @@ def qd_card(p, k, glyph, en, ar, ok, tab='quick', den='', dar='', color='#74AAFF
              f'<span class="cr-t">{t(en, ar)}</span>')
     if not ok:
         return f'<span class="cr-card" aria-disabled="true" title="{E(later)}">{inner}</span>'
-    act = '' if k in PDF_ACT else f' data-act="{k}"'
+    act = '' if k in PDF_ACT or k in ('post', 'flyer') else f' data-act="{k}"'
     return f'<a class="cr-card" href="{qd_href(p, k)}"{act}>{inner}</a>'
 
 def mw_card(p, k, glyph, en, ar, ok, tab='quick', den='', dar='', color='#74AAFF'):
@@ -1053,9 +1054,12 @@ def ai_box(p):
             + f'<span class="ai-ph">{t("Start from", "ابدأ من")}</span>'
             + ''.join(f'<button type="button" class="ai-opt" data-ai-starter="{E(s)}"><span class="ai-ck"></span><span class="ai-ot">{l}</span></button>' for s, l in starters))
     return f'''<div class="ai-box" id="draft-ai" data-ai>
-<label class="ai-up" data-ai-up title="{t("Add a picture for Draft AI to read", "أضف صورة يقراها Draft AI")}"><input type="file" accept="image/png,image/jpeg,image/webp" data-ai-image hidden>
+<span class="ai-upwrap"><button type="button" class="ai-up" data-ai-up aria-haspopup="true" aria-expanded="false" title="{t("Add a picture for Draft AI to read", "أضف صورة يقراها Draft AI")}">
 <span class="ai-upin" data-ai-upempty>{suite_icon("image", 26)}<span>{t("Upload image", "ارفع صورة")}</span></span>
-<span class="ai-upimg" data-ai-upfull hidden><img alt="" data-ai-thumb><button type="button" class="ai-upx" data-ai-clear aria-label="{t("Remove the picture", "شيل الصورة")}">{suite_icon("close", 14)}</button></span></label>
+<span class="ai-upimg" data-ai-upfull hidden><img alt="" data-ai-thumb><span class="ai-upx" data-ai-clear role="button" tabindex="0" aria-label="{t("Remove the picture", "شيل الصورة")}">{suite_icon("close", 14)}</span></span></button><span class="ai-upmenu" data-ai-upmenu hidden role="menu"><input type="file" accept="image/png,image/jpeg,image/webp" data-ai-image hidden>
+<button type="button" data-ai-from="device"><span class="ai-ui">{suite_icon("upload", 20)}</span><span>{t("Your device", "جهازك")}</span></button>
+<button type="button" data-ai-from="cloud"><span class="ai-ui">{suite_app_icon("effectdraft-suite", 28)}</span><span>{t("EffectDraft Files", "ملفات EffectDraft")}<small>{t("Includes your 500 MB of cloud files", "فيها ملفاتك السحابية الـ 500MB")}</small></span></button>
+<span class="ai-pick" data-ai-pick hidden></span></span></span>
 <div class="ai-main"><label class="ai-lbl" for="ai-prompt">{t("Prompt", "الوصف")}</label>
 <textarea id="ai-prompt" data-ai-prompt maxlength="6000" rows="2" placeholder="{t("Describe what you want to make", "اوصف اللي عايز تعمله")}"></textarea>
 <div class="ai-bar">{dd("kind", f'<span data-ai-kindlabel>{t("Text", "نص")}</span>', kinds, ' class="ai-ch box"')}
@@ -1211,7 +1215,8 @@ def quickdraft_web(L, path='create/'):
     ai_card = (f'<a class="cr-card" href="{p.account("home/")}#draft-ai"><span class="cr-art">{action_art(p, "ai")}'
                f'<span class="cr-badge ok">{t("Free models", "نماذج مجانية")}</span></span><span class="cr-t">{t("Ask Draft AI", "اسأل Draft AI")}</span></a>')
     main = f'''
-<h1 class="eds-h1 big">{t("Explore new ways to create", "اكتشف طرق جديدة للإنشاء")}</h1>
+<div class="qd-head"><h1 class="eds-h1 big">{t("Explore new ways to create", "اكتشف طرق جديدة للإنشاء")}</h1>
+<a class="eds-pill blue" href="{p.href("quickdraft/editor/")}">{suite_icon("plus", 18)}{t("Start a design", "ابدأ تصميم")}</a></div>
 {hub_pills(pills, 'data-ctab')}
 {row("quick", t("Edit your images in one step", "عدّل صورك في خطوة واحدة"), ("resize", "crop", "convert", "removebg"))}
 <div data-ctabk="ai">{eds_row(ai_card, t("Try Draft AI", "جرّب Draft AI"), p.account("home/") + "#draft-ai", va)}</div>
@@ -1239,6 +1244,38 @@ def quickdraft_web(L, path='create/'):
 '''
     hub_shell(p, 'create', main, title=('Create — QuickDraft', 'إنشاء — QuickDraft'), desc=t('QuickDraft quick actions: resize, crop and convert images in your browser, free with an EffectDraft account.', 'إجراءات QuickDraft السريعة: غيّر مقاس الصور وقصها وحوّلها في المتصفح، مجانًا بحساب EffectDraft.'),
               scripts=('suite-web.js', 'cloud-files.js', 'quickdraft.js'), wide=True, bar='quickdraft' if path == 'quickdraft/' else 'home')
+
+def quickdraft_editor(L):
+    """QuickDraft editor on the web (effectdraft.com/quickdraft/editor/), arranged like a quick-design web app: the
+    EffectDraft app bar on top, QuickDraft's own header (file name, Undo / Redo, Resize, zoom, Save to Files, Download),
+    a rail of panels with their content, the canvas, and the selection's settings. All of it runs in qd-editor.js."""
+    p = Page(L, 'quickdraft/editor/'); t = p.t
+    rail = ''.join(f'<button type="button" class="qe-ri" data-panel="{k}">{suite_icon(g, 22)}<span>{label}</span></button>' for k, g, label in (
+        ('templates', 'grid', t('Templates', 'قوالب')), ('text', 'type', t('Text', 'نص')), ('photos', 'image', t('Photos', 'صور')),
+        ('elements', 'palette', t('Elements', 'عناصر')), ('uploads', 'upload', t('Uploads', 'الرفع')), ('layers', 'list', t('Layers', 'الطبقات'))))
+    shell = f'''<div class="edh eds qde" id="main" data-signin="{p.account('signin/')}" data-qde data-photos="{p.asset('img/photos/')}">
+{SPLASH.format(suite_app_icon("quickdraft", 100))}
+{app_bar(p, 'quickdraft')}
+<header class="pd-top qe-top"><a class="pd-brand" href="{p.href('quickdraft/')}">{suite_app_icon("quickdraft", 28)}<span>QuickDraft</span></a>
+<input class="qe-name" data-name aria-label="{t("Design name", "اسم التصميم")}" maxlength="80">
+<span class="qe-tools"><button type="button" class="hd-ib" data-undo aria-label="{t("Undo", "تراجع")}" title="{t("Undo", "تراجع")} (Ctrl Z)">↶</button><button type="button" class="hd-ib" data-redo aria-label="{t("Redo", "إعادة")}" title="{t("Redo", "إعادة")} (Ctrl Y)">↷</button>
+<span class="hd-wrap"><button type="button" class="qe-tb" data-dd="qe-rs" aria-expanded="false">{t("Resize", "غيّر المقاس")} <small data-sizev></small>{suite_icon("chevronDown", 14)}</button><span class="qe-pop" data-dd-pop="qe-rs" data-rspop hidden></span></span>
+<span class="qe-zoom"><button type="button" class="hd-ib sm" data-zout aria-label="{t("Zoom out", "تصغير")}">−</button><button type="button" class="qe-zv" data-zfit title="{t("Fit to screen", "على قد الشاشة")}"><span data-zoomv>100%</span></button><button type="button" class="hd-ib sm" data-zin aria-label="{t("Zoom in", "تكبير")}">+</button></span></span>
+<span class="qe-st" data-status role="status"></span>
+<div class="eds-acts"><span class="hd-wrap"><button type="button" class="eds-pill line sm" data-dd="qe-file" aria-expanded="false">{t("File", "ملف")}{suite_icon("chevronDown", 14)}</button>
+<span class="qe-pop" data-dd-pop="qe-file" hidden><button type="button" data-new>{t("New blank design", "تصميم فاضي جديد")}</button><label>{t("Open a .qdraft file", "افتح ملف .qdraft")}<input type="file" accept=".qdraft,application/json" data-openfile hidden></label>
+<button type="button" data-cloudsave>{t("Save to EffectDraft Files", "احفظ في ملفات EffectDraft")}</button></span></span>
+<span class="hd-wrap"><button type="button" class="eds-pill blue sm" data-dd="qe-dl" aria-expanded="false">{suite_icon("download", 16)}{t("Download", "نزّل")}</button>
+<span class="qe-pop" data-dd-pop="qe-dl" hidden><button type="button" data-dl="png"><b>PNG</b><small>{t("Best quality, keeps transparency", "أعلى جودة، وبيحافظ على الشفافية")}</small></button>
+<button type="button" data-dl="jpg"><b>JPG</b><small>{t("Smaller file, for sharing", "ملف أصغر، للمشاركة")}</small></button><button type="button" data-dl="pdf"><b>PDF</b><small>{t("For print and documents", "للطباعة والمستندات")}</small></button></span></span>
+{help_and_bell(p)}{account_menu(p)}</div></header>
+<div class="qe-body"><nav class="qe-rail" aria-label="QuickDraft">{rail}</nav><aside class="qe-panel" data-pbody></aside>
+<div class="qe-stage" data-stage><div class="qe-wrap" data-wrap><div class="qe-board" data-board></div><div class="qe-guides" data-guides></div>
+<div class="qe-handles" data-handles hidden>{"".join(f'<i data-h="{h}" class="h-{h}"></i>' for h in ("nw", "n", "ne", "e", "se", "s", "sw", "w"))}<i data-h="rot" class="h-rot"></i></div></div></div>
+<aside class="qe-props" data-props></aside></div></div>
+'''
+    desc = t('QuickDraft on the web: design posts, flyers, thumbnails and stories in your browser, free with an EffectDraft account.', 'QuickDraft على الويب: صمّم بوستات وفلايرات وصور مصغّرة وستوريز في متصفحك، مجانًا بحساب EffectDraft.')
+    page_frame(p, t('QuickDraft editor', 'محرر QuickDraft'), desc, shell, ('suite-web.js', 'cloud-files.js', 'pdf-core.js', 'qd-editor.js'))
 
 def pdf_tool_tile(p, tool):
     """A compact tool card, like the tool grid of a PDF web app: icon and name on one line, one line under it."""
@@ -1658,7 +1695,7 @@ if __name__ == '__main__':
         home(L); apps_index(L); suite(L); draft_ai(L); plans(L); engine(L); overview(L); fonts(L)
         for k in APP: app_page(L, k)
         for k in ('signin', 'signup', 'forgot', 'verify', 'reset'): auth_page(L, k)
-        legal(L, 'privacy'); legal(L, 'terms'); legal(L, 'refund'); account_page(L); downloads_page(L); suite_web(L); suite_home(L); suite_files(L); pdfdraft_page(L); suite_discover(L); suite_benefits(L); quickdraft_web(L); quickdraft_web(L, 'quickdraft/'); checkout_page(L)
+        legal(L, 'privacy'); legal(L, 'terms'); legal(L, 'refund'); account_page(L); downloads_page(L); suite_web(L); suite_home(L); suite_files(L); pdfdraft_page(L); suite_discover(L); suite_benefits(L); quickdraft_web(L); quickdraft_web(L, 'quickdraft/'); quickdraft_editor(L); checkout_page(L)
         help_home(L); blog_home(L); developer(L); learn_home(L); status_page(L); community_page(L)
         community_thread(L)
         exchange_page(L); exchange_listing(L); exchange_submit(L)
