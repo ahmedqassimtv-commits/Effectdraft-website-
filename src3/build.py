@@ -215,23 +215,16 @@ def filters(p):
     return f'<div class="filters reveal" id="filters" role="group" aria-label="{p.t("Filter apps", "تصفية التطبيقات")}">' + ''.join(f'<button type="button" data-cat="{E(c)}" aria-pressed="{str(i == 0).lower()}">{E(p.t("All", "الكل") if c == "All" else cat(p, c))}</button>' for i, c in enumerate(cats)) + '</div>'
 
 def plan_data(p):
+    """EffectDraft is free with an account (owner decision, 21 December 2026): one free offer, and what it needs."""
     t = p.t
-    return [(t('Standard', 'Standard'), t('$3 / month', '3$ / شهريًا'), [t('All 19 apps as each one releases, and EffectDraft Suite', 'التطبيقات الـ 19 مع صدور كل واحد منها، وEffectDraft Suite'), t('The full Draft Fonts library', 'مكتبة Draft Fonts كاملة'), t('Downloads and activation while subscribed', 'التنزيلات والتفعيل أثناء الاشتراك')], False),
-            (t('Pro', 'Pro'), t('$7 / month', '7$ / شهريًا'), [t('Everything in Standard', 'كل ما في Standard'), t('Monthly Draft AI credits, as Draft AI rolls out', 'رصيد شهري من Draft AI، مع توفّره تباعًا'), t('Priority support', 'دعم ذو أولوية'), t('Downloads and activation while subscribed', 'التنزيلات والتفعيل أثناء الاشتراك')], True)]
+    return [(t('Free', 'مجاني'), t('$0 · with an EffectDraft account', '0$ · بحساب EffectDraft'), [t('All 19 apps as each one releases, and EffectDraft Suite', 'التطبيقات الـ 19 مع صدور كل واحد منها، وEffectDraft Suite'), t('QuickDraft quick actions, right in your browser', 'إجراءات QuickDraft السريعة، في المتصفح على طول'), t('The full Draft Fonts library', 'مكتبة Draft Fonts كاملة'), t('Draft AI, as it rolls out', 'Draft AI، مع توفّره تباعًا')], True),
+            (t('What you need', 'اللي محتاجه'), t('An account', 'حساب'), [t('An email address you confirm once', 'إيميل تأكّده مرة واحدة'), t('Windows 11 for the apps and the Suite', 'Windows 11 للتطبيقات وSuite'), t('Sign in once on each computer', 'تسجّل الدخول مرة واحدة على كل جهاز'), t('No card, no trial, nothing to cancel', 'من غير كارت، ولا تجربة، ولا حاجة تلغيها')], False)]
 def plan_cards(p):
-    chk = I('check', 16); keys=['standard','pro']; cards=[]
-    for i,(a,b,xs,m) in enumerate(plan_data(p)):
-        # The 7-day free trial is Standard-only; Pro is paid from day one.
-        # Standard order: trial first, then the paid button below it.
-        # Plans wording: Standard paid is plain "Subscribe paid"; only Pro
-        # carries "all features" here. The account page keeps its own
-        # "Subscribe paid — all features" label (account_page below).
-        if keys[i] == 'standard':
-            actions = (f'<button type="button" class="btn ghost sm" style="margin-top:auto" data-trial="standard" hidden>{roll(p.t("Start 7-day free trial", "ابدأ تجربة مجانية 7 أيام"))}</button>'
-                       f'<button type="button" class="btn sm" style="margin-top:10px" data-subscribe="standard">{roll(p.t("Subscribe paid", "اشترك مدفوع"))}</button>')
-        else:
-            actions = f'<button type="button" class="btn sm" style="margin-top:auto" data-subscribe="pro">{roll(p.t("Subscribe paid — all features", "اشترك مدفوع — كل المميزات"))}</button>'
-        cards.append(f'<article class="plan{" main" if m else ""}"><h3>{E(a)}</h3><span class="price">{E(b)}</span><ul>{"".join(f"<li>{chk}<span>{E(x)}</span></li>" for x in xs)}</ul>{actions}<p class="msg" role="status"></p></article>')
+    chk = I('check', 16); cards = []
+    for i, (a, b, xs, m) in enumerate(plan_data(p)):
+        actions = (f'<a class="btn sm" style="margin-top:auto" href="{p.account("signup/")}">{roll(p.t("Create a free account", "اعمل حساب مجاني"))}</a>' if i == 0
+                   else f'<a class="btn ghost sm" style="margin-top:auto" href="{p.account("signin/")}">{roll(p.t("Sign in", "سجّل الدخول"))}</a>')
+        cards.append(f'<article class="plan{" main" if m else ""}"><h3>{E(a)}</h3><span class="price">{E(b)}</span><ul>{"".join(f"<li>{chk}<span>{E(x)}</span></li>" for x in xs)}</ul>{actions}</article>')
     return ''.join(cards)
 def waitlist(p, big=False):
     t = p.t
@@ -366,7 +359,7 @@ def home(L):
 <div class="wrap">
 <p class="kicker reveal">{p.w("plans")}</p>
 <h2 class="reveal" style="margin-top:10px">{t("Pick one app, or take them all.", "اختر تطبيقًا واحدًا، أو خذها كلها.")}</h2>
-<p class="lead reveal">{t("Standard is $3/month and Pro is $7/month for our own creative software. Join the waitlist and you will hear first.", "Standard بسعر 3 دولارات شهريًا وPro بسعر 7 دولارات شهريًا لبرامجنا الإبداعية. انضم لقائمة الانتظار وستعرف أولًا.")}</p>
+<p class="lead reveal">{t("Every EffectDraft app is free. All you need is an EffectDraft account. Join the waitlist and you will hear first.", "كل تطبيقات EffectDraft مجانية. كل اللي محتاجه حساب EffectDraft. انضم لقائمة الانتظار وهتعرف الأول.")}</p>
 <div class="cards">{plan_cards(p)}</div>
 <div class="row" style="margin-top:28px">{p.more(t("Compare the plans", "قارن الخطط"), p.href("plans/"))}</div>
 {waitlist(p)}
@@ -457,17 +450,13 @@ def draft_ai(L):
 
 def plans(L):
     p = Page(L, 'plans/'); t = p.t
-    chk = I('check', 16)
-    P = plan_data(p)
-    rows = [(t('Price', 'السعر'), [t('$3 / month', '3$ / شهريًا'), t('$7 / month', '7$ / شهريًا')]), (t('Apps', 'التطبيقات'), ['19', '19']), ('EffectDraft Suite', ['y'] * 2), ('Draft Fonts', ['y', 'y']),
-            (t('Draft AI credits', 'رصيد Draft AI'), ['n', 'y']), (t('Priority support', 'دعم ذو أولوية'), ['n', 'y'])]
-    cell = lambda v: f'<td>{chk}</td>' if v == 'y' else ('<td class="n">—</td>' if v == 'n' else f'<td>{E(v)}</td>')
-    table = f'<table class="compare"><thead><tr><th></th>{"".join(f"<th>{E(x[0])}</th>" for x in P)}</tr></thead><tbody>{"".join(f"<tr><td>{E(r)}</td>{chr(10).join(cell(v) for v in vs)}</tr>" for r, vs in rows)}</tbody></table>'
-    faq = [(t('How much is it?', 'كم السعر؟'), t('Standard is $3 a month and Pro is $7 a month. Both renew monthly until you cancel.', 'Standard بـ 3$ شهريًا وPro بـ 7$ شهريًا، ويتجددان شهريًا حتى الإلغاء.')), (t('Can I switch plans later?', 'هل يمكنني تغيير الخطة لاحقًا؟'), t('Yes. Manage or cancel your subscription any time from your account.', 'نعم، أدر اشتراكك أو ألغه في أي وقت من حسابك.')), (t('Does Draft Fonts cost extra?', 'هل Draft Fonts بتكلفة إضافية؟'), t('No. Every plan includes Draft Fonts.', 'لا، كل الخطط تتضمن Draft Fonts.'))]
-    body = head(p, t('Plans — EffectDraft', 'الخطط — EffectDraft'), t('EffectDraft plans: Standard for $3 a month and Pro for $7 a month. Compare what each one includes and subscribe.', 'خطط EffectDraft: Standard بـ 3$ شهريًا وPro بـ 7$ شهريًا. قارن ما تتضمنه كل خطة واشترك.'), 'The EffectDraft plans page: Standard and Pro plan cards, a comparison table, common questions and the waitlist form.') + nav(p, 'plans') + f'''<main id="main">
-{phero(p, p.w("plans"), t("Standard $3. Pro $7. Monthly.", "Standard بـ 3$. وPro بـ 7$. شهريًا."), t("Start with a 7-day free trial of Standard on your verified account; Pro has no free trial. Like Adobe, a Visa/payment method via Paddle is required to confirm the trial — no charge during the 7 days, then the Standard monthly price charges automatically unless you cancel before the trial ends. Both plans renew monthly; cancelling stops access immediately, with no return.", "ابدأ بتجربة مجانية 7 أيام لخطة Standard بحسابك الموثّق؛ وخطة Pro مفيهاش تجربة مجانية. زي Adobe، لازم Visa/وسيلة دفع عبر Paddle لتأكيد التجربة — مفيش خصم خلال الـ7 أيام، وبعدها سعر Standard الشهري هيتخصم تلقائيًا إلا لو لغيت قبل نهاية التجربة. الخطتان تتجددان شهريًا؛ والإلغاء بيوقف الوصول فورًا ومن غير رجوع."))}
+    faq = [(t('Is it really free?', 'هل هو مجاني فعلًا؟'), t('Yes. Every app and EffectDraft Suite are free. There is no plan to pick and nothing to pay.', 'أيوه. كل التطبيقات وEffectDraft Suite مجانية. مفيش خطة تختارها ومفيش حاجة تدفعها.')),
+           (t('Why do I need an account?', 'ليه محتاج حساب؟'), t('The apps open when you are signed in, so your settings, fonts and computers stay yours. One account works in every app.', 'التطبيقات بتفتح وانت مسجّل الدخول، عشان إعداداتك وخطوطك وأجهزتك تفضل بتاعتك. وحساب واحد بيشتغل في كل التطبيقات.')),
+           (t('Do I need a card?', 'محتاج كارت؟'), t('No. We never ask for a card or a payment method.', 'لأ. إحنا عمرنا ما بنطلب كارت ولا وسيلة دفع.')),
+           (t('When can I download?', 'إمتى أقدر أنزّل؟'), t('EffectDraft Suite and FilmDraft Pro 2027 come first, together, very soon. Join the waitlist to hear the day they open.', 'EffectDraft Suite وFilmDraft Pro 2027 جايين الأول، مع بعض، قريب جدًا. انضم لقائمة الانتظار عشان تعرف يوم ما يفتحوا.'))]
+    body = head(p, t('Free — EffectDraft', 'مجاني — EffectDraft'), t('EffectDraft is free: every app and EffectDraft Suite with an EffectDraft account. No card, no trial, nothing to cancel.', 'EffectDraft مجاني: كل التطبيقات وEffectDraft Suite بحساب EffectDraft. من غير كارت، ولا تجربة، ولا حاجة تلغيها.'), 'The EffectDraft plans page: EffectDraft is free with an account; what you get and what you need.') + nav(p, 'plans') + f'''<main id="main">
+{phero(p, p.w("plans"), t("Free. Every app.", "مجاني. كل التطبيقات."), t("Sign in with an EffectDraft account and every app is yours to use. No card, no trial, no plan to pick.", "سجّل الدخول بحساب EffectDraft وكل التطبيقات تبقى بتاعتك. من غير كارت، ولا تجربة، ولا خطة تختارها."))}
 <section class="plans" style="padding-bottom:40px"><div class="wrap"><div class="cards" style="margin-top:0">{plan_cards(p)}</div></div></section>
-<section class="sec"><div class="wrap"><p class="kicker reveal">{p.w("plans")}</p><h2 class="reveal" style="margin-top:10px">{t("Compare plans", "قارن الخطط")}</h2><div class="scroll">{table}</div></div></section>
 <section class="sec alt"><div class="wrap"><h2 class="reveal">{t("Questions", "أسئلة شائعة")}</h2><div class="cards3">{"".join(f"<div><b>{E(a)}</b><span>{E(b)}</span></div>" for a, b in faq)}</div></div></section>
 <section class="sec plans"><div class="wrap">{waitlist(p)}</div></section>
 </main>
@@ -607,7 +596,7 @@ PRIVACY = [
   ('The waitlist: your email address and the language you chose.', 'قائمة الانتظار: بريدك الإلكتروني واللغة التي اخترتها.'),
   ('Downloads: which installer you downloaded and when.', 'التنزيلات: أي ملف تثبيت نزّلته ومتى.'),
   ('Security details: your IP address, browser, device and approximate city/country each time you sign up or sign in. We keep this security log for 90 days, only the site admin can see it, and we use it to spot sign-ins that are not you, warn you and stop abuse. It is included in Download my data and deleted with your account. If an account is banned, we keep the ban reason while the ban lasts so we can show it to the account holder.', 'بيانات الأمان: عنوان IP والمتصفح والجهاز والمدينة/الدولة التقريبية في كل مرة تسجّل حسابًا أو تسجّل الدخول. نحتفظ بسجل الأمان هذا 90 يومًا، ولا يراه إلا مشرف الموقع، ونستخدمه لاكتشاف أي دخول ليس منك وتحذيرك ومنع إساءة الاستخدام. وهو موجود في "نزّل بياناتي" ويُحذف مع حسابك. وإذا حُظر حساب، نحتفظ بسبب الحظر طوال مدة الحظر لعرضه على صاحب الحساب.'),
-  ('Payments are processed by the payment provider shown at checkout, which acts as merchant of record where stated at checkout. We never see or store your full card details; that provider receives the payment data needed to complete the purchase, issue invoices, calculate taxes and handle refunds. We receive subscription status, plan, billing period and transaction references.', 'تتم معالجة المدفوعات بواسطة مزوّد الدفع الموضّح عند إتمام الدفع، ويعمل كتاجر مسجّل حيث يُذكر ذلك عند الدفع. لا نرى بيانات بطاقتك الكاملة ولا نحتفظ بها أبدًا؛ يتلقى هذا المزوّد بيانات الدفع اللازمة لإتمام الشراء وإصدار الفواتير وحساب الضرائب ومعالجة الاستردادات. ونتلقى نحن حالة الاشتراك والخطة وفترة الفوترة ومراجع المعاملات.')]),
+  ('EffectDraft is free, so we do not process payments and do not collect card or bank details.', 'EffectDraft مجاني، فإحنا ما بنعالجش أي مدفوعات ولا بنجمع بيانات بطاقات أو حسابات بنكية.')]),
  ('Why we use it', 'لماذا نستخدمها', [
   ('To create and run your account, send you sign-in codes and security alerts, give you downloads, answer you when you write to us, and keep the site safe from abuse.', 'لإنشاء حسابك وتشغيله، وإرسال رموز الدخول وتنبيهات الأمان، وإتاحة التنزيلات، والرد عليك عندما تراسلنا، وحماية الموقع من إساءة الاستخدام.'),
   ('To email you news about launches and new apps only if you asked for it. Every such email has a link to stop them.', 'لإرسال أخبار الإطلاق والتطبيقات الجديدة فقط إذا طلبت ذلك. كل رسالة منها فيها رابط لإيقافها.'),
@@ -615,7 +604,7 @@ PRIVACY = [
  ('Cookies', 'ملفات تعريف الارتباط', [
   ('We use one cookie to keep you signed in and one small flag that tells the page you are signed in. We use no advertising or tracking cookies.', 'نستخدم ملف تعريف واحدًا ليبقيك مسجّلًا، وعلامة صغيرة تخبر الصفحة أنك مسجّل. لا نستخدم ملفات تعريف للإعلانات أو التتبّع.')]),
  ('Who we share it with', 'مع من نشاركها', [
-  ('Only with companies that run parts of the service for us: Cloudflare (hosting and security), our email delivery provider, the payment provider shown at checkout (payments, invoices, taxes and refunds), and Google if you choose to sign in with it. They may use the data only to do that work.', 'فقط مع الشركات التي تشغّل أجزاء من الخدمة لنا: Cloudflare (الاستضافة والحماية)، ومزوّد إرسال البريد، ومزوّد الدفع الموضّح عند إتمام الدفع (المدفوعات والفواتير والضرائب والاستردادات)، وGoogle إذا اخترت الدخول به. ولا يحق لهم استخدام البيانات إلا لأداء هذا العمل.'),
+  ('Only with companies that run parts of the service for us: Cloudflare (hosting and security), our email delivery provider, and Google if you choose to sign in with it. They may use the data only to do that work.', 'فقط مع الشركات التي تشغّل أجزاء من الخدمة لنا: Cloudflare (الاستضافة والحماية)، ومزوّد إرسال البريد، وGoogle إذا اخترت الدخول به. ولا يحق لهم استخدام البيانات إلا لأداء هذا العمل.'),
   ('We do not sell your data, and we do not share it for advertising.', 'لا نبيع بياناتك، ولا نشاركها لأغراض إعلانية.')]),
  ('How long we keep it', 'مدة الاحتفاظ بها', [
   ('Account data stays while your account is open and is deleted within 30 days after you delete the account, except records we must keep longer for tax, accounting, fraud-prevention or legal reasons. Waitlist emails stay until you leave the list. Security logs are kept for 90 days.', 'تبقى بيانات الحساب ما دام حسابك مفتوحًا، وتُحذف خلال 30 يومًا من حذفك للحساب، باستثناء السجلات التي يجب الاحتفاظ بها مدة أطول لأسباب ضريبية أو محاسبية أو لمنع الاحتيال أو لأسباب قانونية. تبقى عناوين قائمة الانتظار حتى تخرج منها. وتُحفظ سجلات الأمان 90 يومًا.'),
@@ -634,18 +623,15 @@ TERMS = [
  ('These terms', 'هذه الشروط', [
   ('These terms cover effectdraft.com, your EffectDraft account, the waitlist and the downloads offered here. By creating an account or joining the waitlist, you agree to them.', 'تغطي هذه الشروط موقع effectdraft.com وحسابك في EffectDraft وقائمة الانتظار والتنزيلات المتاحة هنا. بإنشاء حساب أو الانضمام لقائمة الانتظار فأنت توافق عليها.'),
   ('EffectDraft is operated by Ahmed Mahrous Hussein Mahdi, sole proprietor, Egypt. Questions: support@effectdraft.com.', 'يدير EffectDraft أحمد محروس حسين مهدي، مالك فردي، مصر. للأسئلة: support@effectdraft.com.')]),
- ('What you are buying', 'ما الذي تشتريه', [
-  ('A paid plan is a subscription to EffectDraft first-party creative software — the apps we develop and operate ourselves. Draft AI is an assistant feature inside those apps that helps you edit your own projects; the plans do not sell standalone access to an AI model, and they do not include a third-party marketplace.', 'الخطة المدفوعة اشتراك في برامج EffectDraft الإبداعية التي نطوّرها ونشغّلها بأنفسنا. Draft AI ميزة مساعدة داخل هذه التطبيقات تساعدك على تحرير مشاريعك؛ والخطط لا تبيع وصولًا مستقلًا إلى نموذج ذكاء اصطناعي، ولا تشمل متجرًا لمنتجات طرف ثالث.')]),
+ ('What you get', 'إيه اللي بتاخده', [
+  ('A free EffectDraft account gives you EffectDraft first-party creative software — the apps we develop and operate ourselves — and EffectDraft Suite. Draft AI, when it arrives, is an assistant feature inside those apps that helps you edit your own projects.', 'حساب EffectDraft المجاني بيديك برامج EffectDraft الإبداعية اللي بنطوّرها ونشغّلها بنفسنا، ومعاها EffectDraft Suite. وDraft AI، لما ينزل، هيبقى ميزة مساعدة جوه التطبيقات دي بتساعدك تعدّل مشاريعك.')]),
  ('Your account', 'حسابك', [
   ('Give your real name and an email address you use. Keep your password to yourself; you are responsible for what happens in your account. One account is for one person.', 'اكتب اسمك الحقيقي وبريدًا تستخدمه. احتفظ بكلمة المرور لنفسك، فأنت مسؤول عما يحدث في حسابك. الحساب الواحد لشخص واحد.'),
   ('You must be 13 or older, or 16 or older where the law asks for that.', 'يجب أن يكون عمرك 13 عامًا فأكثر، أو 16 عامًا فأكثر حيث يشترط القانون ذلك.')]),
- ('Plans, billing and refunds', 'الخطط والفوترة والاسترداد', [
-  ('Joining the waitlist is free and does not oblige you to buy anything.', 'الانضمام لقائمة الانتظار مجاني ولا يلزمك بشراء أي شيء.'),
-  ('Paid plans are billed monthly: Standard is $3/month and Pro is $7/month. Subscriptions renew automatically each month until cancelled. Taxes may apply depending on your location.', 'الخطط المدفوعة تُفوتر شهريًا: Standard بسعر 3 دولارات شهريًا وPro بسعر 7 دولارات شهريًا. تتجدد الاشتراكات تلقائيًا كل شهر حتى الإلغاء. قد تنطبق ضرائب حسب موقعك.'),
-  ('The 7-day free trial is available on the Standard plan only (not Pro) and requires a verified account, your explicit confirmation, and a payment method (such as Visa) confirmed through the checkout of the payment provider shown there. Nothing is charged during the trial. The trial activates only after that provider confirms the payment method; when the 7 days end, the Standard monthly price is charged automatically unless you cancel before the trial ends. One trial per account.', 'التجربة المجانية لمدة 7 أيام متاحة لخطة Standard فقط (مش Pro) وتتطلب حسابًا موثّقًا وتأكيدك الصريح ووسيلة دفع (مثل Visa) مؤكدة عبر صفحة دفع مزوّد الدفع الموضّح هناك. لا يُخصم أي مبلغ أثناء التجربة. لا تتفعّل التجربة إلا بعد أن يؤكد هذا المزوّد وسيلة الدفع؛ وعند انتهاء الـ7 أيام يُخصم سعر Standard الشهري تلقائيًا ما لم تلغِ قبل نهاية التجربة. تجربة واحدة لكل حساب.'),
-  ('Cancelling is immediate and final: access, downloads and app activation stop at once, activated devices are signed out, and a cancelled subscription or trial cannot be resumed or restored. To use EffectDraft again you subscribe again from the plans page.', 'الإلغاء فوري ونهائي: الوصول والتنزيلات وتفعيل البرامج بيقفوا فورًا، والأجهزة المفعّلة بتتسجل خروجها، والاشتراك أو التجربة الملغية لا يمكن استئنافها أو استرجاعها. ولاستخدام EffectDraft تاني بتشترك من جديد من صفحة الخطط.'),
-  ('Payments are processed by the payment provider shown at checkout, which is the merchant of record and authorised reseller where stated at checkout. That provider handles payment, invoices, taxes and refunds under its own checkout terms. You can cancel anytime from your account; cancelling takes effect immediately and cannot be undone, without affecting any mandatory consumer rights you have by law.', 'تتم معالجة المدفوعات بواسطة مزوّد الدفع الموضّح عند إتمام الدفع، وهو التاجر المسجّل والموزّع المعتمد حيث يُذكر ذلك عند الدفع. يتولى هذا المزوّد الدفع والفواتير والضرائب والاستردادات وفق شروط الدفع الخاصة به. يمكنك الإلغاء في أي وقت من حسابك؛ والإلغاء يسري فورًا ولا يمكن التراجع عنه، دون أن يؤثر ذلك على أي حقوق مستهلك إلزامية يمنحها لك القانون.'),
-  ('Refunds are handled under our Refund Policy at effectdraft.com/refund/.', 'تتم الاستردادات وفق سياسة الاسترداد على effectdraft.com/refund/.')]),
+ ('Price', 'السعر', [
+  ('EffectDraft is free. You need a verified EffectDraft account to download, activate and use the apps and EffectDraft Suite. Nothing is charged and no payment method is asked for.', 'EffectDraft مجاني. محتاج حساب EffectDraft متأكّد عشان تنزّل التطبيقات وEffectDraft Suite وتفعّلها وتستخدمها. مفيش أي خصم، ومش هنطلب منك أي وسيلة دفع.'),
+  ('If a paid feature is ever offered, it will be optional and separate, and these terms will be updated and shown to you before anything could be charged.', 'لو اتعرضت في يوم أي ميزة مدفوعة، هتكون اختيارية ومنفصلة، والشروط دي هتتحدّث وتتعرض عليك قبل أي خصم ممكن.'),
+  ('Joining the waitlist is free and does not oblige you to anything.', 'الانضمام لقائمة الانتظار مجاني ومش بيلزمك بأي حاجة.')]),
  ('The apps and Draft Fonts', 'التطبيقات وDraft Fonts', [
   ('Each app comes with its own licence, shown when you install it. Fonts in Draft Fonts are used under the licence of each family; you may use them in your work but not pass the font files on.', 'لكل تطبيق رخصته الخاصة التي تظهر عند تثبيته. خطوط Draft Fonts تُستخدم وفق رخصة كل عائلة، فيمكنك استخدامها في أعمالك دون إعادة توزيع ملفات الخطوط.'),
   ('Features marked beta or preview may change or stop.', 'المزايا الموسومة بتجريبي أو معاينة قد تتغيّر أو تتوقف.')]),
@@ -666,28 +652,22 @@ TERMS = [
   ('When these terms change, we update the date at the top and email account holders about important changes. Questions go to support@effectdraft.com.', 'عندما تتغيّر هذه الشروط نحدّث التاريخ في أعلاها ونراسل أصحاب الحسابات بالتغييرات المهمة. ولأي سؤال راسلنا على support@effectdraft.com.')]),
 ]
 REFUND = [
- ('How billing works', 'كيف تتم الفوترة', [
-  ('EffectDraft subscriptions are billed monthly through the payment provider shown at checkout, which is the merchant of record and authorised reseller where stated at checkout. That provider handles payment, invoices, taxes and refunds. Standard is $3/month and Pro is $7/month, renewing automatically each month until cancelled.', 'اشتراكات EffectDraft تُفوتر شهريًا عبر مزوّد الدفع الموضّح عند إتمام الدفع، وهو التاجر المسجّل والموزّع المعتمد حيث يُذكر ذلك عند الدفع. يتولى هذا المزوّد الدفع والفواتير والضرائب والاستردادات. Standard بسعر 3 دولارات شهريًا وPro بسعر 7 دولارات شهريًا، وتتجدد تلقائيًا كل شهر حتى الإلغاء.')]),
- ('Cancelling', 'الإلغاء', [
-  ('You can cancel anytime from your account. Cancelling is immediate and final: access, downloads and app activation stop at once, activated devices are signed out, remaining days — including any remaining free-trial days — are gone, and a cancelled subscription or trial cannot be resumed or restored. To use EffectDraft again you subscribe again from the plans page.', 'يمكنك الإلغاء في أي وقت من حسابك. الإلغاء فوري ونهائي: الوصول والتنزيلات وتفعيل البرامج بيقفوا فورًا، والأجهزة المفعّلة بتتسجل خروجها، والأيام المتبقية — بما فيها أي أيام متبقية من التجربة المجانية — بتروح، والاشتراك أو التجربة الملغية لا يمكن استئنافها أو استرجاعها. ولاستخدام EffectDraft تاني بتشترك من جديد من صفحة الخطط.')]),
- ('Refunds', 'الاسترداد', [
-  ('Refund requests made within 14 days of a charge are reviewed case by case. This does not affect any statutory withdrawal or refund rights that apply to you by law, including the 14-day withdrawal right where it applies in the EU/UK.', 'طلبات الاسترداد المقدّمة خلال 14 يومًا من أي خصم تُراجع حالة بحالة. ولا يؤثر ذلك على أي حقوق قانونية في الانسحاب أو الاسترداد تنطبق عليك بموجب القانون، بما في ذلك حق الانسحاب لمدة 14 يومًا حيث ينطبق في الاتحاد الأوروبي والمملكة المتحدة.'),
-  ('If a refund is issued for a subscription charge, access to the paid plan ends.', 'إذا صدر استرداد لرسوم اشتراك، ينتهي الوصول إلى الخطة المدفوعة.'),
-  ('Duplicate charges, charges made without your authorisation, and charges for a plan that never activated are refunded in full. Cancelling alone does not create a pro-rata refund for the remaining days, except where the law requires one. Approved refunds go back to the original payment method; how long they take to appear depends on the payment provider and your bank.', 'الخصومات المكررة، والخصومات التي تمت دون تفويض منك، ورسوم خطة لم تتفعّل أبدًا تُسترد بالكامل. الإلغاء وحده لا ينشئ استردادًا نسبيًا عن الأيام المتبقية، إلا حيث يشترط القانون ذلك. وتعود الاستردادات المعتمدة إلى وسيلة الدفع الأصلية؛ ومدة ظهورها تعتمد على مزوّد الدفع والبنك الذي تتعامل معه.'),
-  ('The 7-day Standard free trial charges nothing during the trial, so there is nothing to refund for the trial itself. If you do not want the paid plan, cancel before the trial ends.', 'التجربة المجانية لمدة 7 أيام لخطة Standard لا تخصم أي مبلغ أثناء التجربة، فلا يوجد ما يُسترد عن التجربة نفسها. وإذا لم تكن تريد الخطة المدفوعة، فألغِ قبل انتهاء التجربة.')]),
- ('How to request a refund', 'كيفية طلب الاسترداد', [
-  ('Use the link in your payment receipt, or write to support@effectdraft.com with the email address on your account and the date of the charge. Please contact us before asking your bank for a chargeback so we can fix it faster.', 'استخدم الرابط في إيصال الدفع، أو راسلنا على support@effectdraft.com مع البريد الإلكتروني لحسابك وتاريخ الخصم. ويُرجى التواصل معنا قبل طلب ردّ الخصم من البنك حتى نصلح الأمر بشكل أسرع.')]),
+ ('EffectDraft is free', 'EffectDraft مجاني', [
+  ('EffectDraft, its apps and EffectDraft Suite are free with an EffectDraft account. We do not charge you and we do not ask for a payment method, so there is nothing to refund.', 'EffectDraft وتطبيقاته وEffectDraft Suite مجانية بحساب EffectDraft. إحنا ما بنخصمش منك حاجة ولا بنطلب وسيلة دفع، فمفيش حاجة تترد.'),
+  ('If you see a charge that names EffectDraft, it did not come from us. Contact support@effectdraft.com and your bank.', 'لو لقيت أي خصم باسم EffectDraft، فده مش مننا. كلّمنا على support@effectdraft.com وكلّم البنك بتاعك.')]),
+ ('If this ever changes', 'لو ده اتغيّر', [
+  ('If a paid feature is ever offered, this page will say how billing and refunds work before anything can be charged, and your statutory rights will apply.', 'لو اتعرضت أي ميزة مدفوعة في يوم، الصفحة دي هتقول إزاي الدفع والاسترداد بيشتغلوا قبل أي خصم، وحقوقك القانونية هتنطبق.')]),
 ]
 def legal(L, kind):
     p = Page(L, f'{kind}/'); t = p.t
     data, title, lead = (PRIVACY, t('Privacy policy', 'سياسة الخصوصية'), t('What we collect, why, and what you can do about it.', 'ما نجمعه، ولماذا، وما يمكنك فعله.')) if kind == 'privacy' else \
-                        (REFUND, t('Refund Policy', 'سياسة الاسترداد'), t('How cancelling and refunds work for EffectDraft subscriptions.', 'كيف يعمل الإلغاء والاسترداد لاشتراكات EffectDraft.')) if kind == 'refund' else \
+                        (REFUND, t('Refund Policy', 'سياسة الاسترداد'), t('EffectDraft is free, so nothing is charged and nothing needs refunding.', 'EffectDraft مجاني، فمفيش خصم ومفيش حاجة تترد.')) if kind == 'refund' else \
                         (TERMS, t('Terms of use', 'شروط الاستخدام'), t('The rules for using effectdraft.com and your EffectDraft account.', 'قواعد استخدام effectdraft.com وحسابك في EffectDraft.'))
     secs = ''.join(f'<section class="lg-sec" id="s{i + 1}"><h2>{i + 1}. {E(t(h, ha))}</h2>' + ''.join(f'<p>{E(t(a, b))}</p>' for a, b in ps) + '</section>' for i, (h, ha, ps) in enumerate(data))
     toc = ''.join(f'<li><a href="#s{i + 1}">{E(t(h, ha))}</a></li>' for i, (h, ha, ps) in enumerate(data))
     body = head(p, f'{title} — EffectDraft', lead, f'The EffectDraft {kind} page, in English and Arabic.') + nav(p, '') + f'''<main id="main">
 <section class="phero"><div class="wrap"><p class="kicker">{t("Legal", "قانوني")}</p><h1>{title}</h1><p class="lead">{lead}</p>
-<p class="lg-date">{t("Last updated 18 December 2026", "آخر تحديث 18 ديسمبر 2026")}</p></div></section>
+<p class="lg-date">{t("Last updated 21 December 2026", "آخر تحديث 21 ديسمبر 2026")}</p></div></section>
 <section class="sec lg"><div class="wrap lg-grid"><nav class="lg-toc" aria-label="{t("On this page", "في هذه الصفحة")}"><ol>{toc}</ol></nav><div class="lg-body">{secs}</div></div></section>
 </main>
 ''' + foot(p, [])
@@ -712,11 +692,8 @@ def account_page(L):
 {row("Google", f'<span data-me="google">{t("Not connected", "غير مربوط")}</span>', f'<a class="btn ghost sm" data-google="link" href="/api/auth/google?link=1">{roll(t("Connect", "اربط"))}</a>')}
 {row(t("Signed in on", "مسجّل على"), f'<span data-me="sessions">{t("This device", "هذا الجهاز")}</span>', btn(t("Sign out everywhere", "اخرج من كل الأجهزة"), 'data-acct="signout-all"'))}
 </article>
-<article class="ac-card"><h2>{t("Plan", "الخطة")}</h2>{row(t("Status", "الحالة"), f'<span class="ac-pill" data-me="plan">{t("On the waitlist", "في قائمة الانتظار")}</span>', f'<a class="btn ghost sm" href="{p.href("plans/")}">{roll(t("See plans", "اعرض الخطط"))}</a>')}
-{row(t("Renews / expires", "التجديد / الانتهاء"), f'<span data-me="sub-expires">{t("At launch", "عند الإطلاق")}</span>', f'<button type="button" class="btn ghost sm" data-billing="portal">{roll(t("Manage billing", "إدارة الدفع"))}</button>')}
-{row(t("Programs", "البرامج"), f'<span data-me="sub-programs">{t("Open at launch", "تفتح مع الإطلاق")}</span>')}
-{row(t("Subscription remaining", "المتبقي من الاشتراك"), f'<span data-me="sub-remaining">{t("No active subscription", "لا يوجد اشتراك نشط")}</span><span class="sub-bar" aria-hidden="true"><i data-me-bar="sub"></i></span>')}
-{row(t("Trial / cancellation", "التجربة / الإلغاء"), f'<span data-me="sub-state">{t("7-day Standard free trial available", "تجربة Standard مجانية 7 أيام متاحة")}</span>', f'<span class="ac-actions"><button type="button" class="btn sm" data-billing-action="trial" hidden>{roll(t("Start Standard free trial", "ابدأ تجربة Standard"))}</button><a class="btn sm" data-billing-action="subscribe" href="{p.href("plans/")}" hidden>{roll(t("Subscribe paid — all features", "اشترك مدفوع — كل المميزات"))}</a><button type="button" class="btn ghost sm" data-billing-action="cancel" hidden>{roll(t("Cancel subscription", "إلغاء الاشتراك"))}</button></span><p class="msg" role="status" data-billing-msg></p>', ' ac-trial-row')}
+<article class="ac-card"><h2>{t("Plan", "الخطة")}</h2>{row(t("Status", "الحالة"), f'<span class="ac-pill">{t("Free with your account", "مجاني بحسابك")}</span>', f'<a class="btn ghost sm" href="{p.href("plans/")}">{roll(t("What you get", "إيه اللي بتاخده"))}</a>')}
+{row(t("Programs", "البرامج"), f'<span>{t("Open at release, on Windows 11", "بتفتح مع الإصدار، على Windows 11")}</span>', f'<a class="btn ghost sm" href="{p.account("apps/")}">{roll(t("Your apps", "تطبيقاتك"))}</a>')}
 {row(t("News emails", "رسائل الأخبار"), f'<label class="sw"><input type="checkbox" data-acct="news" data-me-check="news"><span></span></label>')}</article>
 <article class="ac-card"><h2>{t("Your data", "بياناتك")}</h2><p class="ac-note">{t("Get a copy of everything we keep about you, as a file.", "احصل على نسخة من كل ما نحتفظ به عنك، في ملف.")}</p>
 {btn(t("Download my data", "نزّل بياناتي"), 'data-acct="export"')}</article>
@@ -735,8 +712,8 @@ def downloads_card(p):
     row = lambda label, val, act='': f'<div class="ac-row"><span class="ac-k">{label}</span><span class="ac-v">{val}</span>{act}</div>'
     return f'''<article class="ac-card" style="grid-column:1/-1"><h2>{t("Downloads", "التنزيلات")}</h2><p class="ac-note">{t("EffectDraft Suite installs and updates every app.", "EffectDraft Suite يثبّت كل التطبيقات ويحدّثها.")}</p>
 <div class="ac-dl"><a class="btn sm" data-dl="mac" href="/api/download/mac">{I("apple", 18)}{roll("macOS")}</a><a class="btn sm" data-dl="win" href="/api/download/win">{I("win", 18)}{roll("Windows")}</a></div>
-<p class="ac-note" data-me="downloads">{t("Downloads open at launch.", "التنزيل يفتح مع الإطلاق.")}</p><p><a class="btn sm" data-billing-action="subscribe" href="{p.href("plans/")}" hidden>{roll(t("Subscribe paid", "اشترك مدفوع"))}</a></p>
-<dialog class="ac-dlg" id="soonDlg" aria-labelledby="soonTitle"><h3 id="soonTitle">{t("Coming soon", "قريبًا")}</h3><p id="soonMsg">{t("Downloads open at launch. Your subscription is ready — the installers are on their way.", "التنزيل يفتح مع الإطلاق. اشتراكك جاهز، والمثبّتات في الطريق.")}</p><div class="row"><button type="button" class="btn sm" id="soonOk">{roll(t("Got it", "تمام"))}</button></div></dialog>
+<p class="ac-note" data-me="downloads">{t("Downloads open at launch.", "التنزيل يفتح مع الإطلاق.")}</p>
+<dialog class="ac-dlg" id="soonDlg" aria-labelledby="soonTitle"><h3 id="soonTitle">{t("Coming soon", "قريبًا")}</h3><p id="soonMsg">{t("Downloads open at launch. Your account is ready — the installers are on their way.", "التنزيل يفتح مع الإطلاق. حسابك جاهز، والمثبّتات في الطريق.")}</p><div class="row"><button type="button" class="btn sm" id="soonOk">{roll(t("Got it", "تمام"))}</button></div></dialog>
 <div class="ac-list">{''.join(row(t(CAT.get(a['cat'], a['cat']), CAT.get(a['cat'], a['cat'])) if L=='ar' else a['cat'], tile(a, 34) + ' ' + a['n'] + ' — ' + (t(APP[a['k']]['d'][0], APP[a['k']]['d'][1]) if a['k'] in APP else a['desc']), f'<span class="ac-pill">{t("In Suite", "في Suite")}</span>') for a in APPS)}</div></article>'''
 
 def downloads_page(L):
@@ -777,7 +754,7 @@ def help_home(L):
         if c not in cats: cats.append(c)
     items = [(t(a[4], a[5]), t(a[2], a[3]), p.sub('help', f'{a[0]}/{a[1]}/')) for a in HELP_ARTICLES]
     apps = [(a['n'], t('Help articles roll out from launch.', 'مقالات المساعدة تتوفر تباعًا بدءًا من الإطلاق.'), p.sub('help', a['k'] + '/')) for a in APPS if a['k'] != 'filmdraft-pro']
-    body = head(p, t('Help — EffectDraft', 'المساعدة — EffectDraft'), t('EffectDraft help: getting started, install and update, account and billing, troubleshooting and FilmDraft Pro articles.', 'مساعدة EffectDraft: البداية، والتثبيت والتحديث، والحساب والفواتير، والأعطال، ومقالات FilmDraft Pro.'), 'The EffectDraft help center with search and articles in English and Arabic.') + nav(p, '') + f'''<main id="main">
+    body = head(p, t('Help — EffectDraft', 'المساعدة — EffectDraft'), t('EffectDraft help: getting started, install and update, account and sign-in, troubleshooting and FilmDraft Pro articles.', 'مساعدة EffectDraft: البداية، والتثبيت والتحديث، والحساب والفواتير، والأعطال، ومقالات FilmDraft Pro.'), 'The EffectDraft help center with search and articles in English and Arabic.') + nav(p, '') + f'''<main id="main">
 {phero(p, t("Help", "المساعدة"), t("How can we help?", "كيف يمكننا مساعدتك؟"), t("This page is the EffectDraft help center: search the articles, or browse by topic and by app.", "هذه الصفحة هي مركز مساعدة EffectDraft: ابحث في المقالات، أو تصفّح حسب الموضوع والتطبيق."))}
 <section class="sec"><div class="wrap">
 <div class="wl"><form data-help-search novalidate><label class="sr" for="helpQ">{t("Search help", "ابحث في المساعدة")}</label><div class="inp"><input id="helpQ" type="search" placeholder="{E(t("Search help articles", "ابحث في مقالات المساعدة"))}" autocomplete="off"></div></form></div>
