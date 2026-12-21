@@ -288,3 +288,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 == thmanyah ==
 Thmanyah Sans and Thmanyah Serif Display (خط ثمانية) by Thmanyah. Free for personal and commercial use, including websites and apps, under Thmanyah's licence: https://ask.thmanyah.com/hc/en-001/articles/45993930027281-Thmanyah-Font-for-Everyone . The font files are used unmodified, and the Thmanyah name is not used to imply endorsement.
+
+== barlow (suite/) ==
+Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
+Licensed under the SIL Open Font License, Version 1.1 (full text in the geist section above).
+Files: suite/Barlow-Regular.woff2, suite/Barlow-Medium.woff2, suite/Barlow-SemiBold.woff2, suite/Barlow-Bold.woff2 (Latin subsets of the files in Draft Core draftui/app-fonts/effectdraft-suite/).
+
+== vazirmatn (suite/) ==
+Copyright 2015 The Vazirmatn Project Authors (https://github.com/rastikerdar/vazirmatn)
+Licensed under the SIL Open Font License, Version 1.1 (full text in the geist section above).
+Files: suite/Vazirmatn-Regular.woff2, suite/Vazirmatn-Medium.woff2, suite/Vazirmatn-Bold.woff2 (Arabic subsets).

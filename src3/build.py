@@ -729,6 +729,201 @@ def downloads_page(L):
     write(p, body)
 
 
+SUITE_DESIGN = os.path.join(SRC, 'suite-design')
+SUITE_CATS = [  # the Suite design's own categories (Apps-All board), in its order
+    ('Video and audio', 'الفيديو والصوت', ('filmdraft-pro', 'motiondraft-pro', 'audiodraft', 'draftencoder', 'characterdraft')),
+    ('Photo', 'الصور', ('fotodraft',)),
+    ('Graphic design', 'التصميم الجرافيكي', ('vectordraft', 'drawdraft', 'colordraft', 'quickdraft')),
+    ('Documents and PDF', 'المستندات وPDF', ('layoutdraft', 'documentdraft', 'pdfdraft')),
+    ('UI and UX', 'واجهات وتجربة المستخدم', ('interfacedraft',)),
+    ('3D', 'ثلاثي الأبعاد', ('modeldraft', 'texturedraft', 'materialdraft', 'scenedraft')),
+    ('Utilities', 'أدوات', ('assetdraft',)),
+]
+
+def suite_icon(glyph, size):
+    svg = open(os.path.join(SUITE_DESIGN, 'icons', glyph + '.svg'), encoding='utf-8').read()
+    return svg.replace('width="24" height="24"', f'width="{size}" height="{size}" aria-hidden="true"', 1)
+
+def suite_app_icon(k, size):
+    svg = open(os.path.join(SUITE_DESIGN, 'app-icons', k + '.svg'), encoding='utf-8').read()
+    return re.sub(r'width="1024" height="1024"', f'width="{size}" height="{size}" aria-hidden="true" style="flex-shrink:0;display:block"', svg, count=1)
+
+HUB_APPS = [  # the app switcher along the top, like the web home of the big suites: ours, in our order
+    ('home', 'effectdraft-suite'), ('quickdraft', 'quickdraft'), ('filmdraft-pro', 'filmdraft-pro'), ('motiondraft-pro', 'motiondraft-pro'),
+    ('fotodraft', 'fotodraft'), ('audiodraft', 'audiodraft'), ('vectordraft', 'vectordraft'), ('pdfdraft', 'pdfdraft')]
+
+def hub_shell(p, active, main, aside='', title=('', ''), desc='', scripts=('suite-web.js',), wide=False):
+    """EffectDraft on the web (account.effectdraft.com and effectdraft.com/create/): one shell for every signed-in page.
+    The layout follows the web home of a creative suite (app switcher, header, icon rail, rounded panel, side column);
+    the identity is EffectDraft's own: the Suite blue #74AAFF, Barlow and Vazirmatn, our icons and app icons,
+    and DraftUI's grey tokens. active: home, apps, files, create, discover."""
+    t = p.t; later = t('Coming soon', 'قادم قريبًا')
+    names = {'home': 'EffectDraft', 'quickdraft': 'QuickDraft', 'filmdraft-pro': 'FilmDraft Pro', 'motiondraft-pro': 'MotionDraft Pro',
+             'fotodraft': 'FotoDraft', 'audiodraft': 'AudioDraft', 'vectordraft': 'VectorDraft', 'pdfdraft': 'PDFDraft'}
+    def sw(k, icon):
+        href = p.account('home/') if k == 'home' else p.href('create/') if k == 'quickdraft' else p.href('apps/' + k + '/')
+        on = (k == 'home' and active in ('home', 'apps', 'files', 'discover')) or (k == 'quickdraft' and active == 'create')
+        return f'<a class="edh-sw{" on" if on else ""}" href="{href}">{suite_app_icon(icon, 40)}<span>{E(names[k])}</span></a>'
+    rail_item = lambda k, glyph, label, href: f'<a class="edh-ri{" on" if active == k else ""}" href="{href}"{" aria-current=page" if active == k else ""}><span class="edh-rb">{suite_icon(glyph, 20)}</span><span class="edh-rl">{label}</span></a>'
+    rail = (rail_item('home', 'home', t('Home', 'الرئيسية'), p.account('home/')) + rail_item('apps', 'apps', t('Apps', 'التطبيقات'), p.account('apps/'))
+            + rail_item('files', 'files', t('Files', 'الملفات'), p.account('files/')) + rail_item('create', 'sparkle', t('Create', 'إنشاء'), p.href('create/'))
+            + rail_item('discover', 'discover', t('Discover', 'اكتشف'), p.account('discover/')))
+    shell = f'''<div class="edh" id="main" data-signin="{p.account('signin/')}">
+<div class="edh-splash" aria-hidden="true">{suite_app_icon("effectdraft-suite", 72)}</div>
+<header class="edh-top"><div class="edh-launch"><button type="button" class="edh-ib" data-launch aria-expanded="false" aria-label="{t("EffectDraft apps", "تطبيقات EffectDraft")}">{suite_icon("grid", 20)}</button>
+<div class="edh-pop" data-pop hidden><div class="edh-popg">{"".join(sw(k, i) for k, i in HUB_APPS)}</div><a class="edh-popall" href="{p.account('apps/')}">{t("All 19 apps", "كل الـ 19 تطبيق")}</a></div></div>
+<a class="edh-logo" href="{p.account('home/')}"><img src="{p.asset("brand/effectdraft-logo-white.svg")}" alt="EffectDraft" width="132" height="18"></a>
+<label class="edh-search"><span class="edh-sic">{suite_icon("search", 18)}</span><input type="search" data-search{" data-go=" + chr(34) + p.account("apps/") + chr(34) if active != "apps" else ""} placeholder="{t("Search EffectDraft", "دوّر في EffectDraft")}" aria-label="{t("Search EffectDraft", "دوّر في EffectDraft")}"></label>
+<div class="edh-acts"><a class="edh-pill" href="https://get.effectdraft.com/{p.root}">{t("Desktop apps", "تطبيقات الكمبيوتر")}</a>
+<a class="edh-ib" href="https://help.effectdraft.com/{p.root}" aria-label="{t("Help", "المساعدة")}" title="{t("Help", "المساعدة")}">{suite_icon("help", 20)}</a>
+<button type="button" class="edh-ib" disabled aria-label="{t("Notifications", "الإشعارات")}" title="{t("Notifications", "الإشعارات")} — {later}">{suite_icon("bell", 20)}</button>
+<a class="edh-av" href="{p.account()}" aria-label="{t("Your account", "حسابك")}"><img data-esw="avatar" alt="" hidden><span data-esw="initial">E</span></a></div></header>
+<div class="edh-body"><nav class="edh-rail" aria-label="{t("Main", "الرئيسية")}">{rail}</nav>
+<div class="edh-panel{" wide" if wide else ""}"><main class="edh-main">{main}</main>{aside}</div></div></div>
+'''
+    body = (head(p, title[0] if p.L == 'en' else title[1], desc, desc, css=('css/draftui.css', 'css/suite-web.css'))
+            .replace('<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">', '<meta name="robots" content="noindex, nofollow">', 1)
+            .replace('<body>', '<body class="edh-page">', 1)
+            + shell + ''.join(f'<script src="{p.asset("js/" + sc)}"></script>\n' for sc in scripts) + '</body>\n</html>\n')
+    write(p, body)
+
+def hub_tabs(items, attr='data-tab'):
+    return '<div class="edh-tabs" role="tablist">' + ''.join(
+        f'<button type="button" class="edh-tab{" on" if i == 0 else ""}" {attr}="{k}" aria-selected="{str(i == 0).lower()}" role="tab">{label}</button>' for i, (k, label) in enumerate(items)) + '</div>'
+
+def hub_chip(k, glyph, label, on=False):
+    return f'<button type="button" class="edh-chip{" on" if on else ""}" data-filter="{E(k)}" aria-pressed="{str(on).lower()}">{suite_icon(glyph, 18)}<span>{label}</span></button>'
+
+QD_ACTIONS = [  # key, icon, en, ar, works now, tab
+    ('resize', 'image', 'Resize image', 'غيّر مقاس الصورة', True, 'quick'), ('crop', 'grid', 'Crop image', 'قص الصورة', True, 'quick'),
+    ('convert', 'refresh', 'Convert image', 'حوّل الصورة', True, 'quick'), ('removebg', 'sparkle', 'Remove background', 'شيل الخلفية', False, 'quick'),
+    ('gif', 'video', 'Convert to GIF', 'حوّل لـ GIF', False, 'quick'), ('trim', 'film', 'Trim video', 'قص الفيديو', False, 'quick'),
+    ('pdf', 'pdf', 'Combine PDFs', 'ادمج ملفات PDF', False, 'pdf'), ('pdfimg', 'pdf', 'PDF to image', 'PDF لصورة', False, 'pdf'),
+    ('post', 'palette', 'Social post', 'بوست سوشيال', False, 'templates'), ('flyer', 'type', 'Flyer', 'فلاير', False, 'templates')]
+
+def qd_card(p, k, glyph, en, ar, ok, href=''):
+    t = p.t; later = t('Coming soon', 'قادم قريبًا')
+    inner = f'<span class="edh-thumb">{suite_icon(glyph, 34)}</span><span class="edh-ct">{t(en, ar)}</span>' + ('' if ok else f'<span class="edh-soon">{later}</span>')
+    if not ok: return f'<span class="edh-card" aria-disabled="true" title="{E(later)}">{inner}</span>'
+    return f'<a class="edh-card" href="{href or p.href("create/") + "#" + k}" data-act="{k}">{inner}</a>'
+
+def suite_home(L):
+    """Home (account.effectdraft.com/home/)."""
+    p = Page(L, 'account/home/'); t = p.t
+    later = t('Coming soon', 'قادم قريبًا'); soon = t('Coming very soon, with the Suite', 'قادم قريبًا جدًا، مع Suite')
+    tabs = [('all', t('Featured', 'مميز')), ('Video and audio', t('Video', 'فيديو')), ('Photo', t('Imaging', 'صور')), ('Graphic design', t('Design', 'تصميم')),
+            ('Documents and PDF', t('Document', 'مستندات')), ('3D', '3D')]
+    cat_of = {k: en for en, ar, ks in SUITE_CATS for k in ks}
+    tiles = ''.join(f'<a class="edh-mini" href="{p.href("apps/" + a["k"] + "/")}" data-cat="{E(cat_of[a["k"]])}">{suite_app_icon(a["k"], 36)}<span class="nw">{E(a["n"])}</span></a>' for a in APPS)
+    cards = ''.join(qd_card(p, *a[:5]) for a in QD_ACTIONS if a[5] == 'quick')
+    main = f'''
+<section class="edh-hero"><span class="edh-hk">{t("Every effect starts as a draft", "كل أثر بيبدأ بمسودة")}</span><h1 class="edh-hh">{t("Make. Edit. Share.", "اعمل. عدّل. شارك.")}</h1>
+<div class="edh-prompt"><span class="edh-pl">Draft AI</span><textarea disabled placeholder="{t("Describe what you want to make…", "اوصف اللي عايز تعمله…")}" title="{t("Draft AI is coming soon", "Draft AI قادم قريبًا")}"></textarea>
+<button type="button" class="edh-gen" disabled title="{t("Draft AI is coming soon", "Draft AI قادم قريبًا")}">{suite_icon("sparkle", 18)}{t("Generate", "ولّد")}</button></div></section>
+{hub_tabs(tabs)}
+<section class="edh-box"><span class="edh-boxic">{suite_app_icon("effectdraft-suite", 40)}</span><div class="edh-boxt"><b>{t("Your EffectDraft apps", "تطبيقات EffectDraft بتاعتك")}</b><span>{t("Install and update every app with EffectDraft Suite, or", "ثبّت كل التطبيقات وحدّثها بـ EffectDraft Suite، أو")} <a href="{p.account("apps/")}">{t("view all apps", "شوف كل التطبيقات")}</a>.</span></div>
+<button type="button" class="edh-btn" disabled title="{E(soon)}">{t("Get EffectDraft Suite", "نزّل EffectDraft Suite")}</button></section>
+<div class="edh-minis" data-minis>{tiles}</div>
+<section class="edh-sec"><div class="edh-sh"><h2>{t("More ways to create", "طرق أكتر للإنشاء")}</h2><a href="{p.href("create/")}">{t("View all", "شوف الكل")}</a></div><div class="edh-cards">{cards}</div></section>
+'''
+    aside = f'''<aside class="edh-aside">
+<div class="edh-promo">{suite_app_icon("effectdraft-suite", 28)}<div><b>{t("Every app. Free.", "كل التطبيقات. مجانًا.")}</b><span>{t("Video, motion, photo, design, documents and 3D, with one account.", "فيديو وموشن وصور وتصميم ومستندات و3D، بحساب واحد.")}</span></div>
+<a class="edh-btn sm" href="{p.account("apps/")}">{t("See all apps", "شوف كل التطبيقات")}</a></div>
+<div class="edh-recent"><div class="edh-sh"><h2>{t("Recent files", "الملفات الأخيرة")}</h2><a class="edh-ib" href="{p.href("create/")}" aria-label="{t("Create", "إنشاء")}">{suite_icon("plus", 18)}</a></div>
+<div class="edh-empty sm">{suite_icon("files", 40)}<b>{t("No files yet", "لسه مفيش ملفات")}</b><span>{t("Files you make here stay on your computer.", "الملفات اللي بتعملها هنا بتفضل على جهازك.")}</span></div></div></aside>'''
+    hub_shell(p, 'home', main, aside, title=('Home — EffectDraft', 'الرئيسية — EffectDraft'), desc=t('Your EffectDraft home.', 'صفحتك الرئيسية في EffectDraft.'))
+
+def suite_web(L):
+    """Apps (account.effectdraft.com/apps/)."""
+    p = Page(L, 'account/apps/'); t = p.t
+    later = t('Coming soon', 'قادم قريبًا'); soon_first = ('filmdraft-pro',)
+    cat_of = {k: en for en, ar, ks in SUITE_CATS for k in ks}
+    chips = (hub_chip('all', 'apps', t('All apps', 'كل التطبيقات'), True) + hub_chip('yours', 'star', t('Your apps', 'تطبيقاتك'))
+             + hub_chip('Photo', 'image', t('Imaging', 'صور')) + hub_chip('Video and audio', 'film', t('Video', 'فيديو'))
+             + hub_chip('Graphic design', 'palette', t('Design', 'تصميم')) + hub_chip('Documents and PDF', 'pdf', t('Document', 'مستندات'))
+             + hub_chip('3D', 'cube', '3D') + hub_chip('UI and UX', 'laptop', t('UI and UX', 'واجهات')) + hub_chip('Utilities', 'library', t('Utilities', 'أدوات')))
+    def card(a):
+        first = a['k'] in soon_first
+        d = t(APP[a['k']]['d'][0], APP[a['k']]['d'][1]) if a['k'] in APP else a['desc']
+        why = t('Opens when it is released, from EffectDraft Suite', 'يفتح لما يصدر، من EffectDraft Suite')
+        return (f'<article class="edh-app" data-cat="{E(cat_of[a["k"]])}" data-name="{E(a["n"].lower())}"><div class="edh-apph">{suite_app_icon(a["k"], 40)}<div><b>{E(a["n"])}</b><span>{t("Desktop", "كمبيوتر")}</span></div>'
+                f'<button type="button" class="edh-ib" disabled aria-label="{E(t("More actions for ", "إجراءات أكتر لـ ") + a["n"])}" title="{E(why)}">{suite_icon("more", 18)}</button></div>'
+                f'<p>{E(d)}</p><a class="edh-link" href="{p.href("apps/" + a["k"] + "/")}">{t("View product details", "تفاصيل التطبيق")}</a>'
+                f'<div class="edh-appf"><span class="edh-tag{" blue" if first else ""}">{t("Coming very soon", "قادم قريبًا جدًا") if first else later}</span><button type="button" class="edh-btn sm" disabled title="{E(why)}">{t("Install", "تثبيت")}</button></div></article>')
+    main = f'''
+<div class="edh-chips">{chips}</div>
+<section class="edh-sec"><div class="edh-sh"><h2>{t("Apps", "التطبيقات")} <span class="edh-n">19</span></h2></div>
+<div class="edh-apps" data-applist>{"".join(card(a) for a in sorted(APPS, key=lambda a: a["k"] not in soon_first))}</div>
+<div class="edh-empty" data-empty hidden>{suite_icon("star", 40)}<b>{t("No apps here yet", "لسه مفيش تطبيقات هنا")}</b><span>{t("Apps you install show up here.", "التطبيقات اللي بتثبّتها هتظهر هنا.")}</span></div></section>
+'''
+    hub_shell(p, 'apps', main, title=('Apps — EffectDraft', 'التطبيقات — EffectDraft'), desc=t('Every EffectDraft app.', 'كل تطبيقات EffectDraft.'), wide=True)
+
+def suite_files(L):
+    """Files (account.effectdraft.com/files/): there is no cloud storage, so files stay on the computer."""
+    p = Page(L, 'account/files/'); t = p.t; later = t('Coming soon', 'قادم قريبًا')
+    sub = lambda glyph, label, on=False: (f'<span class="edh-si{" on" if on else ""}"{"" if on else " aria-disabled=true title=" + chr(34) + E(later) + chr(34)}>{suite_icon(glyph, 18)}<span>{label}</span></span>')
+    main = f'''
+<div class="edh-split"><nav class="edh-sub" aria-label="{t("Files", "الملفات")}">{sub("files", t("Your files", "ملفاتك"), True)}{sub("people", t("Shared with you", "متشارك معاك"))}{sub("library", t("Libraries", "المكتبات"))}{sub("history", t("History", "السجل"))}{sub("link", t("Review links", "روابط المراجعة"))}{sub("trash", t("Deleted", "المحذوف"))}
+<span class="edh-subf">{t("Stored on this computer", "متخزّن على الجهاز ده")}</span></nav>
+<div class="edh-fmain"><div class="edh-sh"><h1 class="edh-h1">{t("Your files", "ملفاتك")}</h1><a class="edh-btn ghost sm" href="{p.href("create/")}">{suite_icon("plus", 16)}{t("Add", "أضف")}</a></div>
+<div class="edh-empty big">{suite_icon("files", 72)}<b>{t("No files to show", "مفيش ملفات تتعرض")}</b><span>{t("EffectDraft keeps no files in the cloud. What you make in the apps and in QuickDraft stays on your computer.", "EffectDraft ما بيخزّنش ملفات على السحابة. اللي بتعمله في التطبيقات وفي QuickDraft بيفضل على جهازك.")}</span></div></div></div>
+'''
+    hub_shell(p, 'files', main, title=('Files — EffectDraft', 'الملفات — EffectDraft'), desc=t('Your EffectDraft files.', 'ملفاتك في EffectDraft.'), wide=True)
+
+def suite_discover(L):
+    """Discover (account.effectdraft.com/discover/): learning, community, fonts and help, all real pages."""
+    p = Page(L, 'account/discover/'); t = p.t
+    big = lambda glyph, kick, ti, li, href, btn: (f'<article class="edh-feat"><span class="edh-fic">{suite_icon(glyph, 26)}</span><span class="edh-kick">{kick}</span><b>{ti}</b><p>{li}</p>'
+                                                  f'<a class="edh-btn sm" href="{href}">{btn}</a></article>')
+    small = lambda glyph, ti, li, href: f'<a class="edh-tile" href="{href}"><span class="edh-fic">{suite_icon(glyph, 22)}</span><b>{ti}</b><span>{li}</span></a>'
+    main = f'''
+<div class="edh-sh"><div><h1 class="edh-h1">{t("Learn and discover", "اتعلّم واكتشف")}</h1><p class="edh-sub-t">{t("Lessons, help, the community and fonts, all free with your account.", "دروس ومساعدة ومجتمع وخطوط، كلها مجانية بحسابك.")}</p></div></div>
+<section class="edh-sec"><div class="edh-sh"><h2>{t("For you", "ليك")}</h2></div><div class="edh-feats">
+{big("book", "EffectDraft Learn", t("Build your skills, step by step", "طوّر مهاراتك خطوة بخطوة"), t("Short lessons for every app, in Arabic and English.", "دروس قصيرة لكل تطبيق، بالعربي والإنجليزي."), p.href("learn/"), t("Get started", "ابدأ"))}
+{big("fontF", "Draft Fonts", t("Fonts for every app", "خطوط لكل التطبيقات"), t("Browse families and packs, Arabic included.", "تصفّح العائلات والباقات، والعربي منها."), p.fonts(), t("Browse fonts", "تصفّح الخطوط"))}</div></section>
+<section class="edh-sec"><div class="edh-sh"><h2>{t("Essentials", "الأساسيات")}</h2></div><div class="edh-tiles">
+{small("help", t("Help", "المساعدة"), t("Answers for every app", "إجابات لكل تطبيق"), "https://help.effectdraft.com/" + p.root)}
+{small("people", t("Community", "المجتمع"), t("Ask and share with others", "اسأل وشارك مع غيرك"), "https://community.effectdraft.com/" + p.root)}
+{small("market", "Exchange", t("Add-ons for the apps", "إضافات للتطبيقات"), "https://exchange.effectdraft.com/" + p.root)}
+{small("note", t("Blog", "المدونة"), t("What is new", "الجديد"), "https://blog.effectdraft.com/" + p.root)}</div></section>
+'''
+    hub_shell(p, 'discover', main, title=('Discover — EffectDraft', 'اكتشف — EffectDraft'), desc=t('Learn and discover EffectDraft.', 'اتعلّم واكتشف EffectDraft.'), wide=True)
+
+def quickdraft_web(L, path='create/'):
+    """Create (effectdraft.com/create/, also /quickdraft/): QuickDraft's quick actions, each a single step that runs on
+    a canvas in the browser. Nothing is uploaded. Signed-in only, free."""
+    p = Page(L, path); t = p.t
+    tabs = [('all', t('Featured', 'مميز')), ('quick', t('Quick actions', 'إجراءات سريعة')), ('templates', t('Templates', 'قوالب')), ('pdf', 'PDF')]
+    cards = ''.join(qd_card(p, *a[:5]).replace('class="edh-card"', f'class="edh-card" data-tabk="{a[5]}"', 1) for a in QD_ACTIONS)
+    presets = [('', t('Custom', 'مخصص')), ('1080x1080', t('Square post · 1080 × 1080', 'بوست مربع · 1080 × 1080')), ('1080x1350', t('Portrait post · 1080 × 1350', 'بوست طولي · 1080 × 1350')),
+               ('1080x1920', t('Story or reel · 1080 × 1920', 'ستوري أو ريل · 1080 × 1920')), ('1280x720', t('Video thumbnail · 1280 × 720', 'صورة فيديو مصغّرة · 1280 × 720')), ('1920x1080', 'Full HD · 1920 × 1080')]
+    ratios = [('1:1', t('Square 1:1', 'مربع 1:1')), ('4:5', t('Portrait 4:5', 'طولي 4:5')), ('9:16', t('Story 9:16', 'ستوري 9:16')), ('16:9', t('Wide 16:9', 'عريض 16:9')), ('3:2', t('Photo 3:2', 'صورة 3:2'))]
+    main = f'''
+<div class="edh-sh"><div><h1 class="edh-h1">{t("Explore new ways to create", "اكتشف طرق جديدة للإنشاء")}</h1><p class="edh-sub-t">{t("QuickDraft runs in your browser. Your file never leaves your computer.", "QuickDraft بيشتغل في المتصفح. ملفك ما بيخرجش من جهازك.")}</p></div></div>
+{hub_tabs(tabs, 'data-ctab')}
+<section class="edh-sec"><div class="edh-cards" data-cards>{cards}</div></section>
+<section class="qd-tool" data-tool hidden>
+<div class="edh-sh"><h2 data-tool-title></h2><button type="button" class="edh-ib" data-close aria-label="{t("Close", "اقفل")}">{suite_icon("close", 18)}</button></div>
+<label class="qd-drop" data-drop><input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif" data-file hidden>
+<span class="qd-ic">{suite_icon("upload", 22)}</span><b>{t("Drop an image here, or browse", "اسحب صورة هنا، أو اختار من جهازك")}</b><span class="edh-muted">PNG · JPG · WebP · GIF · AVIF</span></label>
+<div class="qd-work" data-work hidden>
+<div class="qd-prev"><canvas data-canvas></canvas></div>
+<div class="qd-opts">
+<div data-opt="resize"><label class="qd-l">{t("Size", "المقاس")}<select class="qd-in" data-preset>{"".join(f'<option value="{v}">{E(n)}</option>' for v, n in presets)}</select></label>
+<div class="qd-two"><label class="qd-l">{t("Width", "العرض")}<input class="qd-in" type="number" min="1" max="12000" data-w></label><label class="qd-l">{t("Height", "الارتفاع")}<input class="qd-in" type="number" min="1" max="12000" data-h></label></div>
+<label class="qd-chk"><input type="checkbox" data-lock checked> {t("Keep proportions", "حافظ على النسبة")}</label></div>
+<div data-opt="crop"><span class="qd-l">{t("Shape", "الشكل")}</span><div class="qd-chips">{"".join(f'<button type="button" class="edh-chip sm{" on" if i == 0 else ""}" data-ratio="{v}" aria-pressed="{str(i == 0).lower()}"><span>{E(n)}</span></button>' for i, (v, n) in enumerate(ratios))}</div></div>
+<div data-opt="all"><label class="qd-l">{t("Save as", "احفظ كـ")}<select class="qd-in" data-fmt><option value="image/png">PNG</option><option value="image/jpeg">JPG</option><option value="image/webp">WebP</option></select></label>
+<label class="qd-l" data-qwrap><span>{t("Quality", "الجودة")} <span data-qval>90</span>%</span><input type="range" min="40" max="100" value="90" data-q></label></div>
+<p class="edh-muted" data-info></p>
+<div class="qd-btns"><button type="button" class="edh-btn pri" data-dl>{suite_icon("download", 16)}{t("Download", "نزّل")}</button>
+<button type="button" class="edh-btn ghost" disabled title="{t("The QuickDraft editor is coming soon", "محرر QuickDraft قادم قريبًا")}">{t("Open in editor", "افتح في المحرر")}</button>
+<button type="button" class="edh-btn ghost" data-again>{t("Another image", "صورة تانية")}</button></div>
+</div></div></section>
+'''
+    hub_shell(p, 'create', main, title=('Create — QuickDraft', 'إنشاء — QuickDraft'), desc=t('QuickDraft quick actions: resize, crop and convert images in your browser, free with an EffectDraft account.', 'إجراءات QuickDraft السريعة: غيّر مقاس الصور وقصها وحوّلها في المتصفح، مجانًا بحساب EffectDraft.'),
+              scripts=('suite-web.js', 'quickdraft.js'), wide=True)
+
 def checkout_page(L):
     p = Page(L, 'checkout/'); t = p.t
     body = (head(p, t('Checkout — EffectDraft', 'إتمام الدفع — EffectDraft'), t('Secure EffectDraft checkout powered by Paddle.', 'إتمام دفع EffectDraft بأمان عبر Paddle.'), 'The EffectDraft checkout page on checkout.effectdraft.com, powered by Paddle, in English and Arabic.').replace('<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">', '<meta name="robots" content="noindex, nofollow">', 1)
@@ -1070,6 +1265,7 @@ def notfound():
     open(os.path.join(OUT, '404.html'), 'w').write(body)
 
 if __name__ == '__main__':
+    import draftui_css; draftui_css.main()  # DraftUI tokens -> assets/css/draftui.css, before assets are copied
     if os.path.isdir(OUT): shutil.rmtree(OUT)
     os.makedirs(OUT)
     shutil.copytree(os.path.join(SRC, 'assets'), os.path.join(OUT, 'assets'))
@@ -1077,7 +1273,7 @@ if __name__ == '__main__':
         home(L); apps_index(L); suite(L); draft_ai(L); plans(L); engine(L); overview(L); fonts(L)
         for k in APP: app_page(L, k)
         for k in ('signin', 'signup', 'forgot', 'verify', 'reset'): auth_page(L, k)
-        legal(L, 'privacy'); legal(L, 'terms'); legal(L, 'refund'); account_page(L); downloads_page(L); checkout_page(L)
+        legal(L, 'privacy'); legal(L, 'terms'); legal(L, 'refund'); account_page(L); downloads_page(L); suite_web(L); suite_home(L); suite_files(L); suite_discover(L); quickdraft_web(L); quickdraft_web(L, 'quickdraft/'); checkout_page(L)
         help_home(L); blog_home(L); developer(L); learn_home(L); status_page(L); community_page(L)
         community_thread(L)
         exchange_page(L); exchange_listing(L); exchange_submit(L)

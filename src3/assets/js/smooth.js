@@ -96,7 +96,7 @@ const apply = () => {
   }), { threshold: 0, rootMargin: '0px 0px -8% 0px' });
   const ready = document.fonts ? document.fonts.ready : Promise.resolve();
   $$('main h2, .phero h1, .fx-hero h1, .fam-head h1').forEach(h => {
-    if (h.closest('.hero, .dlg, dialog') || acctPending(h)) return;
+    if (h.closest('.hero, .dlg, dialog, .esw') || acctPending(h)) return; // the web Suite keeps the app's still headings
     if (h.dataset.fx || h.children.length) return; h.dataset.fx = 1;
     h.classList.remove('reveal');
     h.dataset.plain = h.textContent.trim();
