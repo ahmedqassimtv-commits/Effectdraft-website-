@@ -168,7 +168,7 @@ if (shots.length && !still) {
 }
 
 // app icons in cards and in the moving rows: the tile leans toward the pointer and its symbol floats above it
-if (!touch && !still) {
+if (!still) {
   const reset = h => { const t = h.querySelector('.tile'); h.classList.remove('lean-on'); if (t) ['--trx', '--try', '--tl', '--gx', '--gy'].forEach(v => t.style.removeProperty(v)); };
   document.addEventListener('pointermove', e => {
     const h = e.target.closest?.('.app, .chip-app'); if (!h) return; const t = h.querySelector('.tile'); if (!t) return;
@@ -182,7 +182,7 @@ if (!touch && !still) {
 }
 
 // app cards: lit in their own colour where the pointer is, and tilted toward it
-if (!touch) document.addEventListener('pointermove', e => {
+document.addEventListener('pointermove', e => {
   const c = e.target.closest?.('.app'); if (!c) return;
   const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
   c.style.setProperty('--mx', x * 100 + '%'); c.style.setProperty('--my', y * 100 + '%');

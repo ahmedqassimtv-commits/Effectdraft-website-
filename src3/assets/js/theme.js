@@ -20,6 +20,7 @@
       b.setAttribute('aria-pressed', v === 'light' ? 'true' : 'false');
     });
   };
+  document.documentElement.classList.add('js');
   apply(read());
   var save = function (v) {
     // Domain-wide cookie: the same choice on the main site and every

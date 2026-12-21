@@ -43,9 +43,12 @@ def main() -> int:
     raw = base64.b64decode(
         "".join(open(os.path.join(ARCHIVE, c)).read() for c in chunks)
     )
+    extra = os.path.join(ARCHIVE, "thmanyah.zip.b64")
+    extra_raw = base64.b64decode(open(extra).read()) if os.path.isfile(extra) else None
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        ez = zipfile.ZipFile(io.BytesIO(extra_raw)) if extra_raw else None
         for sha, size, rel in entries:
-            data = z.read(rel)
+            data = z.read(rel) if rel in z.namelist() else ez.read(rel)
             if len(data) != size or hashlib.sha256(data).hexdigest() != sha:
                 print(f"assets: checksum mismatch {rel}", file=sys.stderr)
                 return 1

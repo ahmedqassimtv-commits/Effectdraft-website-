@@ -929,3 +929,32 @@ html[data-theme="light"] .nav ul .m-only .btn:not(.wl-joined){color:#fff}
   /* while the white panel fades out, its links keep dark text */
   html[data-theme="light"] body:has(.hero) .nav.closing:not(.solid) ul{--ink:#131316;--sub:#4b4b55}
 }
+
+/* ---- mobile repair (owner report 2026-12-21) ----
+   Phone only: desktop layout, identity and standard motion untouched.
+   The hero shine was switched off on phones, the logo split only ran on
+   hover (a phone has none), nav tap targets were under 44px, and with
+   JS late/dead the hero copy rode up over the nav while reveal content
+   stayed invisible. All of that is restored/guarded here. */
+html:not(.js) .reveal,html:not(.js) .app{opacity:1;transform:none}
+.logo.split:active .lg-a,.logo.split.tap .lg-a{transform:translate(-1.5px,-2px)}
+.logo.split:active .lg-b,.logo.split.tap .lg-b{transform:translate(1.5px,2px)}
+@media(max-width:900px){
+  .nav .wrap{gap:10px}
+  .nav .logo{padding:13px 0;margin:-13px 0;flex:none}
+  .nav .lang{min-width:46px;height:44px}
+  .nav .theme-btn{width:44px;height:44px;margin-inline-start:2px}
+  .menu-btn{width:48px;height:48px;flex:none}
+  .nav ul a{min-height:54px}
+  .hero{height:170svh}
+  .hero-pin{height:100svh}
+  .hero-photo::after{display:block}
+  .hero-copy{inset:auto 0 max(4svh,env(safe-area-inset-bottom));max-height:calc(100svh - 104px)}
+  .hero-end{padding-bottom:max(6svh,env(safe-area-inset-bottom))}
+}
+@media(max-width:900px) and (max-height:720px){
+  .hero-copy h1{font-size:clamp(32px,9.5vw,44px)}
+  .hero-copy p{margin-top:12px;font-size:15px}
+  .hero-copy .row{margin-top:18px}
+}
+@media (prefers-reduced-motion:reduce){.logo.split:active .lg-a,.logo.split:active .lg-b,.logo.split.tap .lg-a,.logo.split.tap .lg-b{transform:none}}

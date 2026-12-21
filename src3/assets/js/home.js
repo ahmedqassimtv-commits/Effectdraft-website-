@@ -1,7 +1,7 @@
 // effectdraft.com — the home page: the hero, the flagship steps, the Suite window, Draft AI and the fonts specimen.
 (() => {
 'use strict';
-const { $, $$, still } = window.ED;
+const { $, $$, still } = window.ED || { $: (s, r = document) => r.querySelector(s), $$: (s, r = document) => [...r.querySelectorAll(s)], still: matchMedia('(prefers-reduced-motion: reduce)').matches };
 const APPS = window.ED_APPS || [];
 const tile = (a, s) => `<svg class="tile" width="${s}" height="${s}" viewBox="0 0 1024 1024" aria-hidden="true"><rect width="1024" height="1024" rx="228" fill="${a.c}"/><rect width="1024" height="1024" rx="228" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="8"/><path d="${a.d}" transform="translate(256 256) scale(2.1333)" fill="#101114" fill-rule="evenodd"/></svg>`;
 
