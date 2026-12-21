@@ -386,3 +386,4 @@ a.edh-card.big:hover{box-shadow:inset 0 0 0 1.5px var(--acc)}
 .edh-avmenu a.edh-btn{background:var(--acc);color:#0b1830!important;text-align:center}
 .edh-avmenu a.edh-btn:hover{background:var(--acc2);color:#0b1830!important}
 
+.edh-pagethumb img{width:100%;height:100%;object-fit:contain;display:block;background:#fff;pointer-events:none}

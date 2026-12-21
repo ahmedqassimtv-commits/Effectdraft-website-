@@ -75,7 +75,7 @@ async function parse(input) {
     const sm = /(?:^|[\s>])stream(\r\n|\n|\r)/.exec(body);
     if (sm) {
       const sStart = start + sm.index + sm[0].length;
-      const head = body.slice(0, sm.index);
+      const head = body.slice(0, sm.index + (sm[0][0] === '>' ? 1 : 0)); // '>>stream' with no space between: keep the closing '>'
       const len = numOf(dictOf(head), 'Length');
       let sEnd = -1;
       if (len != null && len >= 0 && sStart + len <= buf.length &&
@@ -188,6 +188,7 @@ async function build(specs, opts = {}) {
   for (const spec of specs) {
     const extraNums = (spec.extra || []).map(() => nextNum++);
     const fill = s => (s || '').replace(/__REF(\d+)__/g, (m, i) => extraNums[+i] + ' 0 R');
+    const newRefs = s => (s || '').replace(/__REF(\d+)__/g, (m, i) => '__NEWOBJ' + extraNums[+i] + '__');
     (spec.extra || []).forEach((e, i) => out.set(extraNums[i], { body: fill(e.body), stream: e.stream || null }));
     let dict;
     if (spec.doc) {
@@ -202,7 +203,7 @@ async function build(specs, opts = {}) {
         const cNum = nextNum++;
         out.set(cNum, { body: '<< /Length ' + enc.encode(spec.appendContent).length + ' >>', stream: enc.encode(fill(spec.appendContent)) });
         const old = valueOf(dict, 'Contents');
-        dict = setValue(dict, 'Contents', old ? '[' + old + ' ' + cNum + ' 0 R]' : cNum + ' 0 R');
+        dict = setValue(dict, 'Contents', old ? '[' + old + ' __NEWOBJ' + cNum + '__]' : '__NEWOBJ' + cNum + '__');
       }
       if (spec.extraResources) { // merge /Font or /XObject entries into the page resources
         let res = valueOf(dict, 'Resources');
@@ -212,12 +213,14 @@ async function build(specs, opts = {}) {
           let sub = valueOf(resDict, kind);
           const sRef = sub && /^(\d+)\s+(\d+)\s+R$/.exec(sub.trim());
           let subDict = sRef ? dictOf(bodyOf(doc, sRef[1] + ' ' + sRef[2])) : (sub && sub.startsWith('<<') ? sub : '<< >>');
-          for (const [name, val] of Object.entries(entries)) subDict = setValue(subDict, name, fill(val));
+          for (const [name, val] of Object.entries(entries)) subDict = setValue(subDict, name, newRefs(val));
           resDict = setValue(resDict, kind, subDict);
         }
         dict = setValue(dict, 'Resources', resDict);
       }
-      dict = remap(doc, dict);
+      // remap first (it renumbers the source file's references), then put in the new objects' numbers:
+      // done the other way round, a new object's number was taken for a source reference and the page broke
+      dict = remap(doc, dict).replace(/__NEWOBJ(\d+)__/g, '$1 0 R');
     } else {
       const cNum = nextNum++;
       out.set(cNum, { body: '<< /Length ' + enc.encode(spec.content || '').length + ' >>', stream: enc.encode(fill(spec.content || '')) });
