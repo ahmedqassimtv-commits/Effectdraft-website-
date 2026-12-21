@@ -54,3 +54,25 @@ b.addEventListener('click', e => { e.stopPropagation(); set(pop.hidden); });
 document.addEventListener('click', e => { if (!pop.hidden && !pop.contains(e.target)) set(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') set(false); });
 })();
+
+// account picture menu: settings and sign out, in place
+(() => {
+const b = document.querySelector('[data-avbtn]'), m = document.querySelector('[data-avmenu]'); if (!b || !m) return;
+const set = open => { m.hidden = !open; b.setAttribute('aria-expanded', String(open)); };
+b.addEventListener('click', e => { e.stopPropagation(); set(m.hidden); });
+document.addEventListener('click', e => { if (!m.hidden && !m.contains(e.target)) set(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') set(false); });
+const out = m.querySelector('[data-avout]');
+if (out) out.addEventListener('click', () => fetch('/api/auth/signout', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+  .finally(() => { try { localStorage.removeItem('ed-me'); localStorage.removeItem('ed-waitlist'); } catch {} location.href = 'https://effectdraft.com/'; }));
+})();
+
+// homepage reveal on the account home, same easing, staggered like the main site
+(() => {
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+const main = document.querySelector('.edh-main'); if (!main) return;
+const els = [...main.querySelectorAll(':scope > *, .edh-cards > *, .edh-apps > *, .edh-minis > *, .edh-feats > *, .edh-tiles > *')];
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { root: main, threshold: 0, rootMargin: '0px 0px -6% 0px' });
+els.forEach((el, i) => { el.classList.add('fx'); el.style.setProperty('--d', (i % 8) * 70 + 'ms'); io.observe(el); });
+setTimeout(() => els.forEach(el => el.classList.add('in')), 2500);
+})();
