@@ -782,18 +782,21 @@ HUB_APPS = [  # the app switcher along the top, like the web home of the big sui
 APP_COLORS = [a['c'] for a in APPS]  # the 19 app colours, in app order
 
 def e_mark(size=34, cls='edh-emark'):
-    """The EffectDraft E, black tile, with the app colours moving inside the letter itself.
-    The letter is our own SUITE_E path; an animated gradient (SMIL, no JS) flows through it."""
-    flow = ['#74AAFF', '#D65BFF', '#FF5A4E', '#F0A34A', '#E4F25A', '#2FB983', '#74AAFF']
-    stops = ''.join(f'<stop offset="{i / (len(flow) - 1):.3f}" stop-color="{c}"/>' for i, c in enumerate(flow))
+    """The EffectDraft E on the opening screen, as the Suite design specifies it (HANDOFF.md, Splash): Sky blue only.
+    The letter is filled with the Light Cuts vertical gradient (#74AAFF, #A8CBFF in the middle, #5A93F2) on the
+    splash's dark ground #0A0C11, it breathes softly, and one thin white shine, cut to the letter, passes across it
+    every 4.2 s. No other colours and no heavy glow. SMIL, no JS; reduced motion stops it (CSS)."""
     gid = 'edg' + str(size) + re.sub(r'[^A-Za-z0-9]', '', cls)
     return (f'<span class="{cls}" style="width:{size}px;height:{size}px" aria-hidden="true">'
             f'<svg viewBox="0 0 240 240" width="{size}" height="{size}"><defs>'
-            f'<linearGradient id="{gid}" x1="-1" y1="0" x2="0" y2="1">'
-            f'<animate attributeName="x1" values="-1;0;-1" dur="9s" repeatCount="indefinite"/>'
-            f'<animate attributeName="x2" values="0;1;0" dur="9s" repeatCount="indefinite"/>{stops}</linearGradient></defs>'
-            f'<rect width="240" height="240" rx="54" fill="#000"/>'
-            f'<path d="{SUITE_E}" transform="translate(34 34) scale(0.7167)" fill="url(#{gid})"/></svg></span>')
+            f'<linearGradient id="{gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#74AAFF"/><stop offset=".5" stop-color="#A8CBFF"/><stop offset="1" stop-color="#5A93F2"/></linearGradient>'
+            f'<linearGradient id="{gid}s" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+            f'<clipPath id="{gid}c"><path d="{SUITE_E}" transform="translate(34 34) scale(0.7167)"/></clipPath></defs>'
+            f'<rect width="240" height="240" rx="54" fill="#0A0C11"/>'
+            f'<path d="{SUITE_E}" transform="translate(34 34) scale(0.7167)" fill="url(#{gid})">'
+            f'<animate attributeName="opacity" values="1;.82;1" dur="3.2s" repeatCount="indefinite"/></path>'
+            f'<g clip-path="url(#{gid}c)"><rect class="em-shine" x="-80" y="-20" width="60" height="280" fill="url(#{gid}s)" transform="skewX(-14)">'
+            f'<animate attributeName="x" values="-90;-90;300" keyTimes="0;.45;1" dur="4.2s" repeatCount="indefinite"/></rect></g></svg></span>')
 
 # PDFDraft tools: key, tabs, glyph, en, ar, desc en, desc ar, works in the browser now
 PDF_TOOLS = [
