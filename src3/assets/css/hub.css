@@ -80,7 +80,7 @@ html[lang=ar] .eds-h1,html[lang=ar] .eds-hh{font-family:'Thmanyah Sans',system-u
 .ai-lbl{font-size:13px;color:#c9cdd6}
 .ai-main textarea{min-height:46px;max-height:200px;resize:none;border:0;outline:0;background:none;color:#fff;font:inherit;font-size:16px;line-height:1.5;padding:2px 0}
 .ai-main textarea::placeholder{color:#e6e6e6}
-.ai-bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:auto}
+.ai-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:auto}
 .ai-dd{position:relative;display:inline-flex}
 .ai-ch{height:32px;padding:0 9px;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:6px;background:transparent;color:#f2f2f2;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .ai-ch.box{background:#ffffff1f}
@@ -265,8 +265,6 @@ html[dir=rtl] .eds-arrow.prev svg{transform:rotate(-90deg)}html[dir=rtl] .eds-ar
 .cr-art{position:relative;display:block;aspect-ratio:16/10;border-radius:12px;overflow:hidden;box-shadow:inset 0 0 0 1px #ffffff1a}
 a.cr-card:hover .cr-art{outline:2px solid #74AAFF;outline-offset:-2px}
 .cr-card[aria-disabled=true] .cr-art{filter:grayscale(.6) brightness(.8)}
-.cr-badge{position:absolute;top:12px;inset-inline-end:12px;padding:3px 10px;border-radius:99px;background:#000000a8;color:#fff;font-size:11.5px;font-weight:700}
-.cr-badge.ok{color:#9ff0c8}
 .cr-t{font-size:15.5px;font-weight:700}
 [data-ctabk][hidden]{display:none}
 [data-ctabk]:not([hidden]){display:flex;flex-direction:column}
@@ -460,7 +458,7 @@ body.pdf-tool-open .pd-pane{display:none!important}
 .qr-n input,.qr-s select{height:32px;padding:0 8px;border:0;border-radius:6px;background:#2b2b2d;color:#fff;font:inherit;font-size:13px}
 .qr-c input{width:100%;height:32px;padding:2px;border:0;border-radius:6px;background:#2b2b2d;cursor:pointer}
 .qr-r input{accent-color:#E4F25A}
-.qr-seg{display:flex;gap:4px;margin:4px 0 12px}.qr-seg button{flex:1;height:32px;border:0;border-radius:6px;background:#2b2b2d;color:#ddd;font:inherit;font-size:15px;cursor:pointer}
+.qr-seg{display:flex;gap:2px;margin:4px 0 12px;padding:3px;border-radius:10px;background:#2b2b2d}.qr-seg button{flex:1;height:32px;border:0;border-radius:7px;background:transparent;color:#ddd;font:inherit;font-size:15px;cursor:pointer}
 .qr-seg button.on{background:#E4F25A;color:#101114}
 .qr-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.qr-btns button{height:30px;padding:0 10px;border:0;border-radius:6px;background:#2b2b2d;color:#eee;font:inherit;font-size:12.5px;cursor:pointer}
 .qr-btns button:hover{background:#333336}.qr-btns .bad{color:#ff9d94}
@@ -871,4 +869,31 @@ a.cr-card:hover .cr-art{outline:0}
 .edh-ami-t b{font-size:14.5px;font-weight:500;color:#ececec}.edh-ami-t span{font-size:12px;color:#9a9a9a}
 .edh-ami.danger .edh-ami-t b{color:#ececec}
 @media (max-width:760px){.edh-avmenu{width:min(320px,calc(100vw - 20px))}}
-.eds-top{position:relative;z-index:30}.eds-rail{position:relative;z-index:5}
+.eds-top{position:relative;z-index:30}
+@media (min-width:761px){.eds-rail{position:relative;z-index:5}}
+
+/* Spacing rules for every app (measured by tools/ui_geometry.py):
+   8px is the least room between two controls, controls in one row share one
+   height, and a header drops what is least needed before anything touches */
+.eds-pill{height:36px;border-radius:18px}
+.ai-pop .ai-ot{padding-inline-end:4px}
+.cr-cap{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}.cr-note{color:#a9a9a9;font-size:12.5px;font-weight:600;white-space:nowrap}.cr-note.ok{color:#7fdcb0}
+.st-refb{gap:8px}
+@media (max-width:1180px){.qe-top .qe-name{min-width:0;flex:0 1 150px}.qe-top .eds-acts>.hd-wrap:has(>.hd-ib){display:none}.qe-top .qe-tools{gap:4px}}
+@media (max-width:760px){
+  .eds-acts{gap:8px}
+  .qde .qe-top{gap:8px}
+  .qe-tools{gap:4px}
+  .ai-ctl,.ai-row{gap:8px}
+  .ai-upmenu>button{align-items:flex-start}
+}
+@media (max-width:420px){.qe-top .eds-pill.blue{width:36px;padding:0;font-size:0;gap:0}.qe-top .eds-pill.blue svg{margin:0}}
+@media (max-width:380px){.qe-top .edh-avwrap{display:none}.qe-top .eds-pill.line{padding:0 12px}}
+.qe-top .eds-acts{gap:8px!important}
+.eds-searchwrap{min-width:0}.eds-searchwrap *{min-width:0}
+@media (max-width:760px){.qe-top .eds-acts{padding-inline-start:4px}}
+@media (max-width:380px){.qe-top .qe-tools .hd-ib{width:32px}.qe-top .qe-tb{padding-inline:4px}}
+@media (min-width:761px) and (max-width:900px){.qe-top .qe-tools{margin-inline-end:8px}.qe-top .qe-name{display:none}.qe-top .qe-zoom{display:none}.qe-top .qe-st{display:none}.qe-top{gap:8px;padding:0 12px}}
+@media (max-width:900px){.qe-top .eds-acts{margin-inline-start:auto}}
+@media (max-width:760px){button.ai-up{width:100%;padding:0 16px}}
+@media (min-width:761px){.qe-rail{width:80px}.qe-ri{width:68px;font-size:11px}}

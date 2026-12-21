@@ -1137,9 +1137,8 @@ def qd_href(p, k):
 def qd_card(p, k, glyph, en, ar, ok, tab='quick', den='', dar='', color='#74AAFF'):
     """A Create card: a big picture with the action's name under it."""
     t = p.t; later = t('Coming soon', 'قادم قريبًا')
-    inner = (f'<span class="cr-art">{action_art(p, k)}'
-             f'<span class="cr-badge{" ok" if ok else ""}">{t("In your browser", "في المتصفح") if ok else later}</span>' + (f'<span class="cr-go"><span>{t("Open", "افتح")}</span></span>' if ok else '') + '</span>'
-             f'<span class="cr-t">{t(en, ar)}</span>')
+    inner = (f'<span class="cr-art">{action_art(p, k)}' + (f'<span class="cr-go"><span>{t("Open", "افتح")}</span></span>' if ok else '') + '</span>' +
+             f'<span class="cr-cap"><span class="cr-t">{t(en, ar)}</span><span class="cr-note{" ok" if ok else ""}">{t("In your browser", "في المتصفح") if ok else later}</span></span>')
     if not ok:
         return f'<span class="cr-card" aria-disabled="true" title="{E(later)}">{inner}</span>'
     act = '' if k in PDF_ACT or k in ('post', 'flyer', 'removebg') else f' data-act="{k}"'
@@ -1349,7 +1348,7 @@ def quickdraft_web(L, path='create/'):
                ('1080x1920', t('Story or reel · 1080 × 1920', 'ستوري أو ريل · 1080 × 1920')), ('1280x720', t('Video thumbnail · 1280 × 720', 'صورة فيديو مصغّرة · 1280 × 720')), ('1920x1080', 'Full HD · 1920 × 1080')]
     ratios = [('1:1', t('Square 1:1', 'مربع 1:1')), ('4:5', t('Portrait 4:5', 'طولي 4:5')), ('9:16', t('Story 9:16', 'ستوري 9:16')), ('16:9', t('Wide 16:9', 'عريض 16:9')), ('3:2', t('Photo 3:2', 'صورة 3:2'))]
     ai_card = (f'<a class="cr-card" href="{p.account("home/")}#draft-ai"><span class="cr-art">{action_art(p, "ai")}'
-               f'<span class="cr-badge ok">{t("Free models", "نماذج مجانية")}</span></span><span class="cr-t">{t("Ask Draft AI", "اسأل Draft AI")}</span></a>')
+               f'</span><span class="cr-cap"><span class="cr-t">{t("Ask Draft AI", "اسأل Draft AI")}</span><span class="cr-note ok">{t("Free models", "نماذج مجانية")}</span></span></a>')
     main = f'''
 <div class="qd-head"><h1 class="eds-h1 big">{t("Explore new ways to create", "اكتشف طرق جديدة للإنشاء")}</h1>
 <a class="eds-pill blue" href="{p.href("quickdraft/editor/")}">{suite_icon("plus", 18)}{t("Start a design", "ابدأ تصميم")}</a></div>

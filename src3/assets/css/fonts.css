@@ -46,7 +46,7 @@
 .browse{display:grid;grid-template-columns:240px minmax(0,1fr);gap:32px;padding:32px 0 64px}
 .side{position:sticky;top:84px;align-self:start;display:flex;flex-direction:column;gap:22px;max-height:calc(100vh - 100px);overflow:auto;padding-bottom:20px}
 .side h3{font:600 14.5px var(--body);margin-bottom:10px}
-.side .opts{display:flex;flex-wrap:wrap;gap:6px}
+.side .opts{display:flex;flex-wrap:wrap;gap:8px}
 .side label{display:flex;align-items:center;gap:10px;min-height:32px;font-size:14.5px;color:var(--sub);cursor:pointer}
 .side input[type=checkbox],.side input[type=radio]{width:18px;height:18px;accent-color:#d65bff}
 .tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px;position:sticky;top:64px;z-index:5;padding:12px 0;background:var(--bg)}
@@ -109,7 +109,7 @@
 .styles{display:flex;flex-direction:column}
 .style{display:grid;grid-template-columns:150px minmax(0,1fr);gap:20px;align-items:center;padding:18px 0;border-bottom:1px solid var(--line)}
 .style span{color:var(--sub);font-size:14px}
-.style div{font-size:var(--fs,44px);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.style div{font-size:var(--fs,44px);line-height:1.3;padding-block:.12em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .glyphs{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;margin-top:20px}
 .glyphs span{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:30px;border-radius:10px;background:var(--card)}
 .ot{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
@@ -314,3 +314,9 @@ html[data-theme="light"][dir=rtl] .range input::-webkit-slider-runnable-track{ba
 .fam .tools{position:static!important;display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;padding:18px 0;background:none;box-shadow:none}
 .fam .tools .field{flex:1 1 300px!important}.fam .tools .range{flex:0 1 auto}
 @media (max-width:640px){.fam .tools .range{flex:1 1 100%}.fam .tools .range input{flex:1}}
+
+/* spacing rules: see tools/ui_geometry.py */
+.fx-main .tools .field{box-sizing:border-box;height:44px;min-height:44px}.fx-main .tools .field input{min-height:0;height:100%}
+.tools .sort-btn,.tools .ib,.fam .tools .field{box-sizing:border-box;height:44px;min-height:44px}
+.pack{min-width:0}.pack>*{min-width:0}
+[dir=rtl] .fam-head h1{text-align:right}.style div[dir=rtl]{line-height:1.7;padding-block:0}
