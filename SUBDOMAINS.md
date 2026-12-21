@@ -1,6 +1,6 @@
 # الدومينات الفرعية لـ effectdraft.com: المواصفات الكاملة للـ agent المنفّذ
 
-آخر تحديث: 20 ديسمبر 2026. صاحب القرار: المالك (أحمد قاسم). الملف ده مكتوب لـ agent جديد هيبني كل الدومينات الفرعية للموقع بنفس نظام Adobe. اقراه كله قبل أي تعديل.
+آخر تحديث: 22 ديسمبر 2026 (عناوين برامج الويب). صاحب القرار: المالك (أحمد قاسم). الملف ده مكتوب لـ agent جديد هيبني كل الدومينات الفرعية للموقع بنفس نظام Adobe. اقراه كله قبل أي تعديل.
 
 ---
 
@@ -51,6 +51,13 @@
 | `fonts.effectdraft.com` | fonts.adobe.com | مكتبة Draft Fonts: تصفّح، وباقات، ومشاريع ويب | صفحة `fonts/` مع `fonts-data.js` و`fonts.js` |
 | `checkout.effectdraft.com` | commerce.adobe.com | صفحة الدفع (overlay بتاع Paddle) | صفحة `checkout/`، noindex. **مقفولة لحد ما Paddle يوافق** |
 | `get.effectdraft.com` و`downloads.effectdraft.com` | adobe.com/download | تحميل المثبّت بعد التأكد من الدخول والاشتراك | `/mac` و`/win` من R2، وبيرجّع 503 `not_yet` لحد الإطلاق |
+| `pdf.effectdraft.com` | acrobat.adobe.com | PDFDraft على الويب | `/account/pdfdraft/`، والعربي `/ar`. الرجوع بعد الدخول لنفس البرنامج |
+| `ai.effectdraft.com` | firefly.adobe.com | Draft AI على الويب | `/account/ai/`، والعربي `/ar` |
+| `quick.effectdraft.com` | express.adobe.com | QuickDraft، والمحرر على `/editor` | `/quickdraft/` و`/quickdraft/editor/`، والعربي `/ar` و`/ar/editor` |
+| `foto.effectdraft.com` | photoshop.adobe.com | FotoDraft على الويب | `/fotodraft/`، والعربي `/ar` |
+| `www.effectdraft.com` | www.adobe.com | تحويل للعنوان الأساسي | 301 لـ`effectdraft.com` بنفس المسار والاستعلام (GET/HEAD غير API) |
+
+عناوين البرامج دي هي اللي روابط الموقع بتشاور عليها من 22 ديسمبر 2026، والعناوين القديمة (`account.../pdfdraft` و`/ai` و`effectdraft.com/quickdraft/` و`/fotodraft/`) فضلت شغالة من غير تحويل، عشان التثبيتات والتصميمات المحفوظة مربوطة بعنوانها.
 
 ---
 
@@ -115,10 +122,9 @@
 - **متوقف ليه:** الـ SDK لسه ما فتحش. وكمان Paddle رفض الحساب لما شاف كلمة Marketplace، فأي متجر محتاج قرار من المالك بمزوّد دفع الأول.
 - **يتعمل دلوقتي:** ولا حاجة. ممنوع حتى صفحة «قريباً» من غير إذن المالك.
 
-### 3.8 `ai.effectdraft.com` ← firefly.adobe.com (متوقف)
+### 3.8 `ai.effectdraft.com` ← firefly.adobe.com (شغال)
 - **الغرض:** Draft AI على الويب.
-- **متوقف ليه:** خدمة الذكاء الاصطناعي نفسها مش موجودة، وتصنيف Paddle بيتأثر بـ «Generative AI».
-- **يتعمل دلوقتي:** ولا حاجة. صفحة `/draft-ai/` الموجودة كفاية.
+- **الحالة:** شغال من ديسمبر 2026 على `/account/ai/`، والعربي `/ar`، والرجوع بعد الدخول لنفس البرنامج. الدفع اتلغى نهائيًا، فمفيش تصنيف دفع يوقفه.
 
 ### 3.9 `review.effectdraft.com` ← Frame.io (بعد الإطلاق)
 - **الغرض:** روابط مراجعة: المستخدم يرفع نسخة، والعميل يعلّق على فريم بعينه، والتعليقات ترجع البرنامج.
@@ -184,7 +190,7 @@
 | 5 | `/about/` و`/contact/` و`/security/` | يتبني دلوقتي |
 | 6 | `status.effectdraft.com` | يتبني دلوقتي، وبلّغ المالك عن الـ cron |
 | 7 | `community.effectdraft.com` (صفحة انتظار، وبعدين المنتدى) | الصفحة دلوقتي، والمنتدى بعد موافقة المالك على تصميم الدخول |
-| 8 | `review.` و`assets.` و`admin.` و`exchange.` و`ai.` | متوقفين على قرارات المالك والإطلاق |
+| 8 | `review.` و`assets.` و`admin.` و`exchange.` | متوقفين على قرارات المالك والإطلاق |
 
 ## 7. محتاج من المالك
 
@@ -192,5 +198,5 @@
 - **cron الـ status:** موافقة على مهمة كل 5 دقايق.
 - **دخول المنتدى:** موافقة على تصميم الدخول بين الدومينات.
 - **الأسعار:** خطط التعليم والفرق.
-- **المتجر وDraft AI على الويب:** قرار بمزوّد دفع.
+- **المتجر:** قرار من المالك. Draft AI على الويب شغال، والدفع ملغي نهائيًا.
 - **اسم برنامج التثبيت:** إذن بتغيير «EffectDraft Suite» لـ «EffectDraft Space» في الصفحات الموجودة.
