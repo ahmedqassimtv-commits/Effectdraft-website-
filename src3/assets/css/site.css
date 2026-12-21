@@ -963,3 +963,17 @@ html:not(.js) .reveal,html:not(.js) .app{opacity:1;transform:none}
 .promises .pr svg{color:#74AAFF;margin-bottom:6px}.promises .pr b{font-size:17px;font-weight:700}.promises .pr span{color:var(--sub);font-size:14.5px;line-height:1.6}
 @media (max-width:900px){.promises .pr-grid{grid-template-columns:1fr}}
 .code{grid-template-columns:repeat(6,minmax(0,1fr))}.code input{min-width:0;box-sizing:border-box}@media (max-width:420px){.code{gap:6px}}
+
+/* Spacing rules (measured by tools/ui_geometry.py): one height for the header's
+   buttons, 8px at least between controls, and nothing wider than its column */
+input,select,textarea{min-width:0;max-width:100%}
+.nav .theme-btn{width:40px;height:40px}.nav .lang{min-width:46px;height:40px}
+@media(max-width:900px){.nav .theme-btn,.nav .lang{height:44px}.nav .theme-btn{width:44px}}
+@media(max-width:380px){
+  .nav .wrap{gap:8px;padding-inline:14px}
+  .nav .lang{min-width:44px;padding:0 8px}.nav .theme-btn{margin-inline-start:0}
+  .nav .menu-btn{width:44px;margin-inline-end:-8px}
+  .nav .logo img,.nav .logo svg{max-width:120px;height:auto}
+  .wl{padding:22px 18px}.wl form>*,.wl .inp{min-width:0;max-width:100%}.wl .inp{flex-wrap:wrap}.wl .inp input{flex-basis:160px}.wl>*{min-width:0}
+  .gallery figcaption{font-size:12.5px}
+}

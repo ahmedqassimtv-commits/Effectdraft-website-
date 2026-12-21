@@ -26,7 +26,7 @@ fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' }).then(r => {
   $$('[data-me-email]').forEach(el => { el.textContent = email; });
   const plan = u.owner ? T('Owner', 'المالك')
     : (u.subscription && u.subscription.label) || u.plan || T('Free with your account', 'مجاني بحسابك');
-  $$('[data-me-plan]').forEach(el => { el.textContent = plan === 'waitlist' || plan === 'free'
+  $$('[data-me-plan]').forEach(el => { el.textContent = /^(waitlist|free)$/i.test(plan)
     ? T('Free with your account', 'مجاني بحسابك') : plan; });
   document.dispatchEvent(new CustomEvent('ed-me', { detail: u }));
 }).catch(ready);
@@ -187,7 +187,8 @@ pdfTabs.forEach(b => b.addEventListener('click', () => $$('.eds-rowwrap').forEac
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 const main = $('.edh-main'); if (!main) return;
 const els = [...main.querySelectorAll(':scope > *, .edh-cards > *, .edh-apps > *, .edh-minis > *, .edh-feats > *, .edh-tiles > *, .ap-grid > *, .eds-esss > *, .eds-feats > *, .mw-grid > *')];
-const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }),
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { const el = e.target; el.classList.add('in'); io.unobserve(el); setTimeout(() => { el.classList.remove('fx'); el.style.removeProperty('--d'); }, 1500); } // done: the entrance timing must not slow the hover
+  }),
   { root: main, threshold: 0, rootMargin: '0px 0px -6% 0px' });
 els.forEach((el, i) => { el.classList.add('fx'); el.style.setProperty('--d', (i % 8) * 70 + 'ms'); io.observe(el); });
 setTimeout(() => els.forEach(el => el.classList.add('in')), 2500);

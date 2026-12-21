@@ -6,7 +6,7 @@ window.EDAnimHide = (el, hide) => {
   if (!el) return; clearTimeout(el._edT);
   if (!hide) { el.classList.remove('ed-out'); el.hidden = false; return; }
   if (el.hidden) return;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { el.hidden = true; return; }
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.hasAttribute('data-less-motion')) { el.hidden = true; return; }
   el.classList.add('ed-out'); el._edT = setTimeout(() => { el.hidden = true; el.classList.remove('ed-out'); }, 160);
 };
 (() => {
@@ -24,12 +24,15 @@ document.addEventListener('click', () => pairs.forEach((_, j) => set(j, false)))
 document.addEventListener('keydown', e => { if (e.key === 'Escape') pairs.forEach((_, j) => set(j, false)); });
 const cust = $('[data-ab-customize]'), box = $('[data-ab-cust]');
 if (cust && box) cust.addEventListener('click', () => { box.hidden = !box.hidden; cust.setAttribute('aria-expanded', String(!box.hidden)); });
-let hide = []; try { hide = JSON.parse(localStorage.getItem('ed-bar-hide') || '[]'); } catch (e) {}
+// the choice is a cookie on .effectdraft.com, so the bar is the same on every EffectDraft address
+let hide = []; try { const m = document.cookie.match(/(?:^|;\s*)ed_bar_hide=([^;]*)/); hide = m ? decodeURIComponent(m[1]).split(',').filter(Boolean) : JSON.parse(localStorage.getItem('ed-bar-hide') || '[]'); } catch (e) {}
+const keep = () => { try { localStorage.setItem('ed-bar-hide', JSON.stringify(hide)); document.cookie = 'ed_bar_hide=' + encodeURIComponent(hide.join(',')) + '; Path=/; Domain=.effectdraft.com; Max-Age=31536000; SameSite=Lax; Secure'; } catch (e) {} };
 const apply = () => $$('[data-ab-app]').forEach(a => { a.hidden = hide.includes(a.dataset.abApp) && !a.classList.contains('on'); });
 $$('[data-ab-show]').forEach(c => { c.checked = !hide.includes(c.dataset.abShow);
   c.addEventListener('change', () => { hide = $$('[data-ab-show]').filter(x => !x.checked).map(x => x.dataset.abShow);
-    try { localStorage.setItem('ed-bar-hide', JSON.stringify(hide)); } catch (e) {} apply(); }); });
+    keep(); apply(); }); });
 apply();
+window.EDBar = { hidden: () => [...hide], set: (k, show) => { hide = hide.filter(x => x !== k); if (!show) hide.push(k); keep(); apply(); $$('[data-ab-show]').forEach(c => { c.checked = !hide.includes(c.dataset.abShow); }); } };
 })();
 
 // Panels inside the web apps scroll with the browser's own scrolling: an eased wheel made them lag behind the mouse.
@@ -51,7 +54,7 @@ const wire = rail => {
   const upd = () => { const x = Math.abs(rail.scrollLeft), max = rail.scrollWidth - rail.clientWidth - 2;
     prev.classList.toggle('off', x <= 2); next.classList.toggle('off', max <= 0 || x >= max); };
   const page = s => { const card = rail.firstElementChild, step = card ? card.getBoundingClientRect().width + 14 : 300;
-    const n = Math.max(1, Math.floor((rail.clientWidth - 160) / step)); rail.scrollBy({ left: s * sign * n * step, behavior: 'smooth' }); };
+    const n = Math.max(1, Math.floor((rail.clientWidth + 16) / step)); rail.scrollBy({ left: s * sign * n * step, behavior: 'smooth' }); };
   prev.addEventListener('click', () => page(-1)); next.addEventListener('click', () => page(1));
   rail.addEventListener('scroll', upd, { passive: true }); addEventListener('resize', upd); setTimeout(upd, 60); upd();
   // drag with the mouse (a click on a card or button still works: a drag only starts after 6 px)

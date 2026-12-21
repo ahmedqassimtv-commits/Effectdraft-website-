@@ -119,8 +119,7 @@ function controlsFor(el) {
 function meter(used, quota) {
   const pct = Math.min(100, quota ? used / quota * 100 : 0);
   return '<div class="edh-meter"><div class="edh-meterbar"><i style="width:' + pct.toFixed(1) + '%"></i></div>' +
-    '<span>' + fmtSize(used) + ' ' + T('of', 'من') + ' ' + fmtSize(quota) + ' · ' +
-    T('500 MB free with your account', '500MB مجانًا مع حسابك') + '</span></div>';
+    '<span>' + fmtSize(used) + ' ' + T('of', 'من') + ' ' + fmtSize(quota) + ' ' + T('used', 'مستخدم') + '</span></div>';
 }
 const empty = (title, sub) => '<div class="edh-empty"><b>' + esc(title) + '</b><span>' + esc(sub) + '</span></div>';
 const unavailableNote = () => '<p class="edh-note" role="status">' +
