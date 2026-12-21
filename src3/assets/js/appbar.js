@@ -22,3 +22,32 @@ $$('[data-ab-show]').forEach(c => { c.checked = !hide.includes(c.dataset.abShow)
     try { localStorage.setItem('ed-bar-hide', JSON.stringify(hide)); } catch (e) {} apply(); }); });
 apply();
 })();
+
+// The same smooth wheel as effectdraft.com (smooth.js: ease .085 toward where the wheel is going), for the panels
+// that scroll inside the web apps — the page itself does not scroll there, so smooth.js has nothing to move.
+(() => {
+if (matchMedia('(prefers-reduced-motion: reduce)').matches || matchMedia('(pointer: coarse)').matches) return;
+if (!document.querySelector('.edh')) return;
+const runs = new WeakMap();
+const scroller = el => { for (; el && el !== document.body; el = el.parentElement) {
+  if (el.matches('textarea,select,input,.qe-stage')) return null;
+  const cs = getComputedStyle(el); if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 1) return el; } return null; };
+addEventListener('wheel', e => {
+  if (e.ctrlKey || e.defaultPrevented || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+  const el = scroller(e.target); if (!el) return;
+  const dy = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? el.clientHeight : 1);
+  const max = el.scrollHeight - el.clientHeight;
+  let r = runs.get(el);
+  if (!r) { r = { cur: el.scrollTop, to: el.scrollTop, on: false }; runs.set(el, r); }
+  if (!r.on) { r.cur = el.scrollTop; r.to = el.scrollTop; }
+  const to = Math.max(0, Math.min(max, r.to + dy));
+  if (to === r.to && (to === 0 || to === max)) return; // at the end: let the outer page have it
+  e.preventDefault(); r.to = to;
+  if (r.on) return; r.on = true;
+  const step = () => { r.cur += (r.to - r.cur) * .085; if (Math.abs(r.to - r.cur) < .4) { r.cur = r.to; r.on = false; }
+    el.scrollTop = r.cur; if (r.on) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}, { passive: false });
+// a scroll the user makes another way (scrollbar, keys) moves the target too
+addEventListener('scroll', e => { const r = runs.get(e.target); if (r && !r.on) { r.cur = r.to = e.target.scrollTop; } }, true);
+})();

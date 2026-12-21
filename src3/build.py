@@ -510,7 +510,7 @@ def overview(L):
 def fonts(L):
     p = Page(L, 'fonts/'); t = p.t
     links = [('browse', t('Browse all', 'تصفح الكل')), ('packs', t('Font packs', 'باقات الخطوط')), ('foundries', t('Foundries', 'المصممون')), ('web', t('Web projects', 'مشاريع الويب')), ('about', t('About', 'عن المكتبة'))]
-    body = head(p, 'Draft Fonts — EffectDraft', t('Draft Fonts: Arabic, Latin and Japanese typefaces for every EffectDraft app and for the web.', 'Draft Fonts: خطوط عربية ولاتينية ويابانية لكل تطبيقات EffectDraft وللويب.'), 'Draft Fonts, the EffectDraft font library: browse typefaces by classification, language, weight and width, try your own text, open a family page, add families or packs, and create web projects with embed code, in English and Arabic.', ['css/fonts.css', 'css/appbar.css'], router=True) + f'''{app_bar(p, "draftfonts")}<header class="nav solid" id="nav" data-fixed>
+    body = head(p, 'Draft Fonts — EffectDraft', t('Draft Fonts: Arabic, Latin and Japanese typefaces for every EffectDraft app and for the web.', 'Draft Fonts: خطوط عربية ولاتينية ويابانية لكل تطبيقات EffectDraft وللويب.'), 'Draft Fonts, the EffectDraft font library: browse typefaces by classification, language, weight and width, try your own text, open a family page, add families or packs, and create web projects with embed code, in English and Arabic.', ['css/fonts.css', 'css/appbar.css'], router=True).replace(f'<link rel="icon" href="{p.asset("brand/favicon.svg")}" type="image/svg+xml">', f'<link rel="icon" href="{p.asset("brand/app-draftfonts.svg")}" type="image/svg+xml">', 1) + f'''{app_bar(p, "draftfonts")}<header class="nav solid" id="nav" data-fixed>
 <div class="wrap">
 <a href="{p.fonts()}" class="fx-brand" aria-label="Draft Fonts">{suite_app_icon("draftfonts", 28)}<span>Draft Fonts</span></a>
 <ul id="menu"><li class="pill" aria-hidden="true"></li>{"".join(f'<li><a href="#{h}" data-v="{h}">{roll(n)}</a></li>' for h, n in links)}</ul>
@@ -921,8 +921,13 @@ EMPTY_FILES = ('<svg width="150" height="120" viewBox="0 0 150 120" fill="none" 
                '<path d="M96 92l20 12 20-12-20-10z"/><path d="M96 100l20 12 20-12"/><path d="M8 90c0-8 14-12 24-8s16 14 6 18-30 0-30-10z"/>'
                '<circle cx="18" cy="96" r="2.5"/><circle cx="28" cy="98" r="2.5"/><path d="M112 4l20 20-30 30-14 4 4-14z"/></svg>')
 
-def page_frame(p, title, desc, shell, scripts):
-    body = (head(p, title, desc, desc, css=('css/draftui.css', 'css/suite-web.css', 'css/appbar.css', 'css/hub.css'))
+APP_FAVICON = {'pdfdraft': 'pdfdraft', 'quickdraft': 'quickdraft', 'draftai': 'draftai'}
+
+def page_frame(p, title, desc, shell, scripts, icon=''):
+    """Every EffectDraft web app page. icon: the app whose icon is the tab's icon (PDFDraft shows PDFDraft's, …)."""
+    h = head(p, title, desc, desc, css=('css/draftui.css', 'css/suite-web.css', 'css/appbar.css', 'css/hub.css'))
+    if icon: h = h.replace(f'<link rel="icon" href="{p.asset("brand/favicon.svg")}" type="image/svg+xml">', f'<link rel="icon" href="{p.asset("brand/app-" + icon + ".svg")}" type="image/svg+xml">', 1)
+    body = (h
             .replace('<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">', '<meta name="robots" content="noindex, nofollow">', 1)
             .replace('<body>', '<body class="edh-page">', 1)
             + shell + f'<script type="application/json" id="edh-index">{search_index(p)}</script>\n'
@@ -957,7 +962,7 @@ def hub_shell(p, active, main, aside='', title=('', ''), desc='', scripts=('suit
 <div class="eds-body"><nav class="eds-rail" aria-label="{t("Main", "الرئيسية")}">{rail}</nav>
 <div class="eds-panels{" wide" if wide else ""}"><main class="edh-main eds-main">{main}</main>{aside}</div></div></div>
 '''
-    page_frame(p, title[0] if p.L == 'en' else title[1], desc, shell, scripts)
+    page_frame(p, title[0] if p.L == 'en' else title[1], desc, shell, scripts, icon='quickdraft' if bar == 'quickdraft' else '')
 
 def hub_tabs(items, attr='data-tab'):
     return '<div class="edh-tabs" role="tablist">' + ''.join(
@@ -1304,7 +1309,7 @@ def ai_studio(L):
 </main></div>
 <div class="st-colmenu" data-colmenu hidden></div><div class="st-detail" data-detail hidden></div><div class="st-toast" data-toast hidden role="status"></div></div>
 '''
-    page_frame(p, 'Draft AI', t('Draft AI on the web: free models for scripts, titles, captions and answers about your pictures.', 'Draft AI على الويب: نماذج مجانية للسكريبتات والعناوين والكابشن والإجابات عن صورك.'), shell, ('suite-web.js', 'cloud-files.js', 'ai-studio.js'))
+    page_frame(p, 'Draft AI', t('Draft AI on the web: free models for scripts, titles, captions and answers about your pictures.', 'Draft AI على الويب: نماذج مجانية للسكريبتات والعناوين والكابشن والإجابات عن صورك.'), shell, ('suite-web.js', 'cloud-files.js', 'ai-studio.js'), icon='draftai')
 
 def quickdraft_editor(L):
     """QuickDraft editor on the web (effectdraft.com/quickdraft/editor/), arranged like a quick-design web app: the
@@ -1336,7 +1341,7 @@ def quickdraft_editor(L):
 <aside class="qe-props" data-props></aside></div></div>
 '''
     desc = t('QuickDraft on the web: design posts, flyers, thumbnails and stories in your browser, free with an EffectDraft account.', 'QuickDraft على الويب: صمّم بوستات وفلايرات وصور مصغّرة وستوريز في متصفحك، مجانًا بحساب EffectDraft.')
-    page_frame(p, t('QuickDraft editor', 'محرر QuickDraft'), desc, shell, ('suite-web.js', 'cloud-files.js', 'pdf-core.js', 'qd-editor.js'))
+    page_frame(p, t('QuickDraft editor', 'محرر QuickDraft'), desc, shell, ('suite-web.js', 'cloud-files.js', 'pdf-core.js', 'qd-editor.js'), icon='quickdraft')
 
 def pdf_tool_tile(p, tool):
     """A compact tool card, like the tool grid of a PDF web app: icon and name on one line, one line under it."""
@@ -1405,7 +1410,7 @@ def pdfdraft_page(L):
 <main class="edh-main pd-main">{work}{home}{docs}{allpane}</main></div>
 '''
     desc = t('PDFDraft on the web: merge, split, organize, sign and convert PDFs in your browser.', 'PDFDraft على الويب: ادمج وقسّم ورتّب ووقّع وحوّل ملفات PDF في متصفحك.')
-    page_frame(p, 'PDFDraft', desc, shell, ('suite-web.js', 'cloud-files.js', 'pdf-core.js', 'pdfdraft.js'))
+    page_frame(p, 'PDFDraft', desc, shell, ('suite-web.js', 'cloud-files.js', 'pdf-core.js', 'pdfdraft.js'), icon='pdfdraft')
 
 def checkout_page(L):
     p = Page(L, 'checkout/'); t = p.t
