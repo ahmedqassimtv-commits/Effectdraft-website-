@@ -155,7 +155,17 @@ root.addEventListener('click', ev => {
       { id: 'a', type: 'rect', x: 0, y: 0, w: 1080, h: 1350, rot: 0, opacity: 1, fill: '#1d47b8', stroke: '#111111', strokeW: 0, radius: 0, hidden: false },
       { id: 'b', type: 'text', x: 80, y: 120, w: 920, h: 420, rot: 0, opacity: 1, text: head, font: 'Thmanyah Sans', size: 96, weight: 700, italic: false, align: 'start', color: '#FFFFFF', lineH: 1.05, letter: 0, hidden: false },
       { id: 'c', type: 'text', x: 84, y: 620, w: 900, h: 560, rot: 0, opacity: 1, text: body, font: 'Thmanyah Sans', size: 40, weight: 400, italic: false, align: 'start', color: '#DCE6FF', lineH: 1.4, letter: 0, hidden: false }] };
-    try { localStorage.setItem('ed-qd-doc', JSON.stringify({ doc, name: head.slice(0, 40) })); } catch (x) {} location.href = t.href; }
+    const payload = { doc, name: head.slice(0, 40) };
+    try { localStorage.setItem('ed-qd-doc', JSON.stringify(payload)); } catch (x) {}
+    // The editor may live on another host (quick.), where this origin's
+    // localStorage is invisible, so the same JSON also travels in the hash
+    // (base64url of UTF-8, so Arabic survives; hashes never reach a server).
+    let href = t.href;
+    try { const bytes = new TextEncoder().encode(JSON.stringify(payload));
+      let bin = ''; bytes.forEach(b => bin += String.fromCharCode(b));
+      href = t.href.split('#')[0] + '#doc=' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    } catch (x) {}
+    location.href = href; }
   if (d.tocol) colMenu(t, d.tocol);
   if (d.colpick) { const [eid, cid] = d.colpick.split('|'); const e = findE(eid); if (cid === 'new') { const n = prompt(T('Name the new collection', 'سمّي المجموعة الجديدة')); if (!n) return; const c = { id: uid(), name: n.trim().slice(0, 60) }; cols.push(c); keep(CK, cols); e.cols.push(c.id); }
     else if (e.cols.includes(cid)) e.cols = e.cols.filter(x => x !== cid); else e.cols.push(cid);
