@@ -31,12 +31,20 @@ function meta(remaining, limit) {
     : T(remaining + ' of ' + limit + ' free answers left today · renews at midnight UTC', 'باقي ' + remaining + ' من ' + limit + ' إجابة مجانية النهاردة · بتتجدد نص الليل UTC');
 }
 const byId = id => models.find(m => m.id === id) || { id, label: id, color: '#74AAFF' };
+// one plain line under each model: who made it and what it is good at (never an app name, which said nothing about the model)
+const MAKER = { nvidia: 'NVIDIA', google: 'Google', 'meta-llama': 'Meta', meta: 'Meta', mistralai: 'Mistral', qwen: 'Alibaba Qwen', deepseek: 'DeepSeek', openai: 'OpenAI', microsoft: 'Microsoft', 'z-ai': 'Zhipu', moonshotai: 'Moonshot', openrouter: 'OpenRouter' };
+function about(m) {
+  if (m.id === 'openrouter/free') return T('Picks a free model for each request, and switches if one is busy', 'بيختار نموذج مجاني لكل طلب، وبيبدّل لو واحد مشغول');
+  const by = MAKER[String(m.id).split('/')[0]] || String(m.id).split('/')[0];
+  const big = /(\d{3,})b/i.test(m.id + m.label) || /ultra|large|pro/i.test(m.label), small = /mini|nano|small|\b[1-9]b\b/i.test(m.id + m.label);
+  const what = m.vision ? T('text and pictures', 'نص وصور') : /code|coder/i.test(m.id) ? T('code', 'الكود') : big ? T('long, careful answers', 'إجابات طويلة ومظبوطة') : small ? T('quick answers', 'إجابات سريعة') : T('everyday writing', 'الكتابة اليومية');
+  return (AR ? 'من ' + by + ' · لـ' + what : by + ' · ' + 'good for ' + what);
+}
 function drawModels() {
   const opt = m => '<button type="button" class="ai-opt' + (m.id === model ? ' on' : '') + '" data-model="' + esc(m.id) + '" role="menuitemradio" aria-checked="' + (m.id === model) + '"' +
     (image && !m.vision && m.id !== 'openrouter/free' ? ' disabled' : '') + '>' +
     '<span class="ai-ck">✓</span><span class="ai-mi" style="background:' + esc(m.color || '#74AAFF') + '"></span>' +
-    '<span class="ai-ot">' + esc(m.label) + '<small>' + esc(m.app ? m.app + ' · ' : '') + esc(AR ? (m.noteAr || m.note || '') : (m.note || '')) +
-    (m.vision ? ' · ' + T('reads pictures', 'بيقرا الصور') : '') + '</small></span></button>';
+    '<span class="ai-ot"><span>' + esc(m.label) + (m.vision ? '<span class="ai-tag">' + T('Reads pictures', 'بيقرا الصور') + '</span>' : '') + '</span><small>' + esc(about(m)) + '</small></span></button>';
   const auto = models.filter(m => m.id === 'openrouter/free'), rest = models.filter(m => m.id !== 'openrouter/free');
   modelsEl.innerHTML = '<span class="ai-ph">' + T('EffectDraft picks', 'اختيار EffectDraft') + '<small>' + T('Chooses a free model for you', 'بيختارلك نموذج مجاني') + '</small></span>' +
     auto.map(opt).join('') + '<span class="ai-sep"></span>' +
