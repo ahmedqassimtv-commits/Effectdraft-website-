@@ -76,12 +76,13 @@ function remember(name, size, kind) {
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ext = n => (String(n).split('.').pop() || '').toLowerCase();
+const short = f => kindOf(f) === 'PDF' ? 'PDF' : (ext(f.name) || 'FILE').toUpperCase().slice(0, 4);
 const kindOf = f => /pdf/i.test(f.type) || ext(f.name) === 'pdf' ? 'PDF'
   : /^image\//.test(f.type) ? T('Image', 'صورة') : (ext(f.name) || T('File', 'ملف')).toUpperCase();
 
 function row(f, opts = {}) {
   return '<article class="edh-file" data-file="' + esc(f.id) + '">' +
-    '<span class="edh-fileic' + (kindOf(f) === 'PDF' ? ' pdf' : '') + '">' + esc(kindOf(f).slice(0, 4)) + '</span>' +
+    '<span class="edh-fileic' + (kindOf(f) === 'PDF' ? ' pdf' : '') + '">' + esc(short(f)) + '</span>' +
     '<div class="edh-filet"><b title="' + esc(f.name) + '">' + esc(f.name) + '</b>' +
     '<span>' + fmtSize(f.size) + (f.updatedAt || f.createdAt ? ' · ' + fmtDate(f.updatedAt || f.createdAt) : '') +
     (f.shared ? ' · ' + T('Shared', 'متشارك') : '') + '</span></div>' +
@@ -91,6 +92,29 @@ function row(f, opts = {}) {
       '<a class="edh-ib" href="' + esc(f.downloadUrl || downloadUrl(f.id)) + '" download aria-label="' + T('Download', 'نزّل') + '" title="' + T('Download', 'نزّل') + '">↓</a>' +
       '<button type="button" class="edh-ib" data-del="' + esc(f.id) + '" aria-label="' + T('Delete', 'احذف') + '" title="' + T('Delete', 'احذف') + '">✕</button>') +
     '</article>';
+}
+const isImg = f => /^image\//.test(f.type) || /^(png|jpe?g|webp|gif|avif|bmp)$/.test(ext(f.name));
+const typeOf = f => kindOf(f) === 'PDF' ? 'pdf' : isImg(f) ? 'image' : 'other';
+const appOf = f => typeOf(f) === 'pdf' ? 'pdfdraft' : isImg(f) ? 'quickdraft' : '';
+const APP_TILE = { pdfdraft: '#FF5A4E', quickdraft: '#E4F25A' };
+const appBadge = f => { const a = appOf(f); return a ? '<span class="fv-app" style="width:22px;height:22px;background:' + APP_TILE[a] + '"></span>' : ''; };
+function tile(f, opts = {}) {
+  const local = opts.local, href = local ? '#' : esc(f.downloadUrl || downloadUrl(f.id));
+  const th = !local && isImg(f) ? '<img loading="lazy" alt="" src="' + href + '">' : '<span class="fv-ext">' + esc(short(f)) + '</span>';
+  return '<a class="fv-tile" href="' + href + '"' + (local ? ' aria-disabled="true"' : ' download') + ' title="' + esc(f.name) + '">' +
+    '<span class="fv-th">' + th + appBadge(f) + '</span><b>' + esc(f.name) + '</b><small>' + esc(kindOf(f)) + '</small></a>';
+}
+function trow(f, opts = {}) {
+  return '<div class="pd-tr" role="row"><span class="pd-n" role="cell"><span class="pd-ic">' + esc(short(f)) + '</span><b title="' + esc(f.name) + '">' + esc(f.name) + '</b></span>' +
+    '<span role="cell">' + (f.shared ? T('Shared', 'متشارك') : T('Only you', 'إنت بس')) + '</span>' +
+    '<span role="cell">' + esc(fmtDate(f.updatedAt || f.createdAt)) + '</span><span role="cell">' + fmtSize(f.size) + '</span></div>';
+}
+const EMPTY_ART = '<svg width="150" height="120" viewBox="0 0 150 120" fill="none" stroke="#bdbdbd" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="6" y="36" width="44" height="34" rx="4"/><path d="M10 64l12-12 10 9 6-5 10 8"/><circle cx="38" cy="46" r="4"/><circle cx="76" cy="66" r="24"/><path d="M76 54v24M64 66h24" stroke="#74AAFF"/><path d="M98 50h34l-8 8M115 50v34"/><path d="M96 92l20 12 20-12-20-10z"/><path d="M96 100l20 12 20-12"/><path d="M112 4l20 20-30 30-14 4 4-14z"/></svg>';
+// the toolbar that belongs to a list: the nearest ancestor holding a type select, a search box or a view button
+function controlsFor(el) {
+  let s = el.parentElement;
+  while (s && !s.querySelector('[data-cloud-type],[data-cloud-q],[data-cloud-viewbtn]')) s = s.parentElement;
+  return s;
 }
 function meter(used, quota) {
   const pct = Math.min(100, quota ? used / quota * 100 : 0);
@@ -111,6 +135,7 @@ async function render(root = document) {
   if (!lists.length && !meters.length) return list();
   const data = await list();
   meters.forEach(m => { m.innerHTML = meter(data.usedBytes, data.quotaBytes); });
+  root.querySelectorAll('[data-cloud-used]').forEach(u => { u.textContent = fmtSize(data.usedBytes) + ' ' + T('used of', 'مستخدم من') + ' ' + fmtSize(data.quotaBytes); });
   const local = localRecent().map(r => ({ id: 'local:' + r.name, name: r.name, size: r.size, type: '', createdAt: r.at }));
   for (const el of lists) {
     const kind = el.dataset.cloudList, limit = +(el.dataset.limit || 0);
@@ -118,9 +143,22 @@ async function render(root = document) {
       : kind === 'shared' ? data.files.filter(f => f.shared) : data.files;
     if (kind === 'recent' && !rows.length && local.length) rows = local;
     const isLocal = rows.length && String(rows[0].id).startsWith('local:');
+    const c = controlsFor(el), sel = c && c.querySelector('[data-cloud-type]'), q = c && c.querySelector('[data-cloud-q]');
+    const want = el.dataset.type || (sel ? sel.value : 'all'), needle = q ? q.value.trim().toLowerCase() : '';
+    if (want !== 'all') rows = rows.filter(f => typeOf(f) === want);
+    if (needle) rows = rows.filter(f => f.name.toLowerCase().includes(needle));
+    if (c && c.dataset.sort === 'name') rows = [...rows].sort((a, b) => a.name.localeCompare(b.name));
     if (limit) rows = rows.slice(0, limit);
-    el.innerHTML = (data.unavailable && kind !== 'starred' && kind !== 'shared' ? unavailableNote() : '') +
-      (rows.length ? '<div class="edh-files">' + rows.map(f => row(f, { local: isLocal })).join('') + '</div>'
+    const view = el.dataset.view || 'list';
+    const body = view === 'grid' ? '<div class="fv-grid">' + rows.map(f => tile(f, { local: isLocal })).join('') + '</div>'
+      : view === 'table' ? rows.map(f => trow(f)).join('')
+      : '<div class="edh-files">' + rows.map(f => row(f, { local: isLocal })).join('') + '</div>';
+    const art = el.dataset.emptyArt && !needle && want === 'all';
+    el.innerHTML = (data.unavailable && kind !== 'starred' && kind !== 'shared' && view !== 'table' ? unavailableNote() : '') +
+      (rows.length ? body : art ? '<div class="fv-empty">' + EMPTY_ART + '<b>' + T('No files to show', 'مفيش ملفات تتعرض') + '</b><span>' +
+          esc(data.unavailable ? T('When cloud storage opens, your files will live here.', 'لما التخزين السحابي يفتح، ملفاتك هتعيش هنا.')
+            : T('Add a file, or make one with PDFDraft or QuickDraft.', 'أضف ملف، أو اعمل واحد بـ PDFDraft أو QuickDraft.')) + '</span></div>'
+        : (needle || want !== 'all') ? empty(T('Nothing matches', 'مفيش حاجة مطابقة'), T('Try another name or type.', 'جرّب اسم أو نوع تاني.'))
         : empty(kind === 'starred' ? T('Nothing starred yet', 'لسه مفيش نجمة')
             : kind === 'shared' ? T('Nothing shared with you', 'مفيش حاجة متشاركة معاك')
             : T('No files yet', 'لسه مفيش ملفات'),
@@ -157,7 +195,19 @@ function wireUpload(root = document) {
     });
   });
 }
+function wireControls(root = document) {
+  root.querySelectorAll('[data-cloud-type],[data-cloud-q]').forEach(c => { if (c.dataset.wired) return; c.dataset.wired = '1';
+    c.addEventListener(c.tagName === 'SELECT' ? 'change' : 'input', () => render()); });
+  root.querySelectorAll('[data-cloud-sort]').forEach(b => { if (b.dataset.wired) return; b.dataset.wired = '1';
+    b.addEventListener('click', () => { const c = controlsFor(b.closest('[data-files-pane],[data-cloud]') || b) || b.parentElement;
+      const host = b.closest('.fl-pane,[data-cloud]') || document.body; host.dataset.sort = host.dataset.sort === 'name' ? '' : 'name';
+      b.setAttribute('aria-label', host.dataset.sort === 'name' ? T('Sort: by name', 'الترتيب: بالاسم') : T('Sort: newest first', 'الترتيب: الأحدث الأول'));
+      b.classList.toggle('on', host.dataset.sort === 'name'); render(); }); });
+  root.querySelectorAll('[data-cloud-viewbtn]').forEach(b => { if (b.dataset.wired) return; b.dataset.wired = '1';
+    b.addEventListener('click', () => { const host = b.closest('.fl-pane,.eds-recent,[data-cloud]') || document;
+      host.querySelectorAll('[data-cloud-list]').forEach(l => { l.dataset.view = l.dataset.view === 'grid' ? 'list' : 'grid'; }); render(); }); });
+}
 window.EDCloud = { list, upload, remove, star, downloadUrl, fmtSize, fmtDate, remember, localRecent, render, wireUpload, QUOTA, T };
-document.addEventListener('DOMContentLoaded', () => { render(); wireUpload(); });
-if (document.readyState !== 'loading') { render(); wireUpload(); }
+document.addEventListener('DOMContentLoaded', () => { render(); wireUpload(); wireControls(); });
+if (document.readyState !== 'loading') { render(); wireUpload(); wireControls(); }
 })();

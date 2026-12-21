@@ -1,7 +1,7 @@
 /* Draft Fonts — effectdraft.com/fonts */
 /* selection in the app colours: --sel/--sel-ink are set per family in fonts.js */
 .fx-main ::selection{background:var(--sel,#d65bff);color:var(--sel-ink,#fff)}
-.fx-brand{font:600 17px var(--head);margin-inline-start:-14px;padding-inline-start:14px;border-inline-start:1px solid var(--line2);height:22px;display:flex;align-items:center}
+.fx-brand{gap:10px;font:700 18px var(--head);color:#fff;height:22px;display:flex;align-items:center}
 .nav .count{display:inline-flex;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--ink);color:#0b0b0d;font-size:12.5px;align-items:center;justify-content:center}
 .fx-main{padding-top:64px;min-height:80vh;outline:none}
 .fx-hero{padding:clamp(56px,9vw,120px) 0 40px}
@@ -153,7 +153,7 @@ pre.code{margin:0;padding:16px;border-radius:12px;background:#0b0b0d;box-shadow:
 .steps3>div{display:flex;flex-direction:column;gap:8px;padding-top:18px;border-top:1px solid var(--line2)}
 .steps3 b{font:600 17px var(--head)}.steps3 p{color:var(--sub);font-size:15px}
 @media(max-width:800px){.steps3{grid-template-columns:1fr}}
-[dir=rtl] .fx-brand{margin-inline-start:-14px}
+
 [dir=rtl] .fcard .spec{text-align:start}
 .fcard,.pack,.found a,.row,.proj{transition:transform .35s var(--ease),box-shadow .35s}
 .fcard:hover,.pack:hover,.found a:hover{transform:translateY(-3px)}
@@ -201,3 +201,49 @@ html[data-theme="light"] .pill[aria-pressed="true"]{color:#fff}
   .fx-main{padding-top:72px}
   .fx-hero{padding-top:36px}
 }
+
+.fx-brand svg{border-radius:6px}
+
+/* the EffectDraft app bar sits above Draft Fonts' own header, like every EffectDraft web app */
+.ab{position:fixed;top:0;left:0;right:0}
+.ab~.nav{top:56px}
+.ab~main,.ab~.fx-main{margin-top:56px}
+@media (max-width:760px){.ab~.nav{top:52px}.ab~main,.ab~.fx-main{margin-top:52px}}
+.fx-brand svg{border-radius:7px}
+
+/* Draft Fonts look (owner, 21 Dec 2026): its own violet fading into the page behind the hero, and every family on
+   the shelves shown as a picture — a coloured specimen poster on top, the name under it, like the big font services */
+body:has(.ab) .fx-main{background:radial-gradient(70% 520px at 15% 0%,#7C6CFF8c,#7C6CFF00 70%) no-repeat,radial-gradient(55% 460px at 90% 0%,#3b6cff66,#3b6cff00 70%) no-repeat,
+  linear-gradient(180deg,#2a1f6e 0,#16123a 300px,#0000 640px) no-repeat}
+html[data-theme="light"] body:has(.ab) .fx-main{background:radial-gradient(70% 520px at 15% 0%,#7C6CFF55,#7C6CFF00 70%) no-repeat,linear-gradient(180deg,#e6e1ff 0,#fff0 640px) no-repeat}
+.fcard .poster{display:none}
+.rail .fcard{padding:0;gap:0;overflow:hidden;border-radius:10px}
+.rail .fcard .spec{display:none}
+.rail .fcard .poster{display:flex;order:-1}
+.rail .fcard .top{padding:14px 16px 4px}
+.rail .fcard .tag{padding:0 16px 14px}
+.poster{position:relative;height:200px;overflow:hidden;box-sizing:border-box;flex-direction:column;justify-content:flex-end;padding:18px 20px}
+.ps-name{position:relative;z-index:2;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.02}
+.ps-by{position:relative;z-index:2;margin-top:6px;font:500 12.5px var(--head);opacity:.85}
+.ps-glyph .ps-giant{position:absolute;z-index:1;right:-18px;top:-62px;font-size:250px;line-height:1;letter-spacing:-.04em}
+[dir=rtl] .ps-glyph .ps-giant{right:auto;left:-18px}
+.ps-duo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(1.25) brightness(1.05);mix-blend-mode:multiply}
+.ps-duo .ps-tint{position:absolute;inset:0;mix-blend-mode:screen;opacity:.55}
+.ps-duo::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#0009,#0000 60%)}
+.ps-fall{justify-content:flex-start;gap:0;padding:16px 0 0 20px}[dir=rtl] .ps-fall{padding:16px 20px 0 0}
+.ps-row{display:block;white-space:nowrap;font-size:42px;line-height:1.08;letter-spacing:-.01em}
+.ps-fall .ps-by{position:absolute;left:20px;bottom:14px}[dir=rtl] .ps-fall .ps-by{left:auto;right:20px}
+.ps-split{flex-direction:row;padding:0}
+.ps-field{position:relative;width:38%;flex-shrink:0;display:grid;place-items:center;overflow:hidden}
+.ps-mid{font-size:170px;line-height:1}
+.ps-col{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between;padding:18px 18px 16px}
+.ps-line{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;font-size:17px;line-height:1.3}
+.ps-text{justify-content:space-between}
+.ps-para{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:31px;line-height:1.08;letter-spacing:-.01em;text-wrap:balance}
+.ps-sig{font-size:15px;opacity:.9}
+.ps-disc .ps-circle{position:absolute;width:190px;height:190px;border-radius:50%;right:-36px;top:-50px;display:grid;place-items:center;overflow:hidden}
+[dir=rtl] .ps-disc .ps-circle{right:auto;left:-40px}
+.ps-disc .ps-circle span{font-size:150px;line-height:1;transform:translate(-12px,18px);color:inherit}
+
+.ps-name{-webkit-line-clamp:2;display:-webkit-box;-webkit-box-orient:vertical}
+.ps-duo .ps-name{white-space:normal}
