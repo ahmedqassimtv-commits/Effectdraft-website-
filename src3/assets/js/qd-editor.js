@@ -80,8 +80,51 @@ function startFrom(tpl, size) {
   else { const z = SIZES.find(s => s[0] === size) || SIZES[0]; doc = { w: z[2], h: z[3], bg: '#FFFFFF', els: [] }; }
   name = tpl ? (TPL_LIST.find(t => t[0] === tpl) || [0, name])[1] : name;
 }
+// A design handed over from Draft AI arrives in the hash (#doc=, base64url
+// of UTF-8 JSON) because localStorage does not cross hosts. It is rebuilt
+// from known properties only: rect/text elements, finite clamped numbers,
+// #RRGGBB colours, whitelisted fonts/alignments. Anything else is ignored.
+const hashDoc = () => {
+  const m = /#doc=([A-Za-z0-9_-]+)/.exec(location.hash || '');
+  if (!m || m[1].length >= 20000) return null;
+  try {
+    const bin = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
+    const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
+    const d = o && o.doc;
+    if (!d || typeof d.w !== 'number' || typeof d.h !== 'number' || d.w < 16 || d.w > 8000 || d.h < 16 || d.h > 8000
+      || !Array.isArray(d.els) || d.els.length > 50) return null;
+    const num = (v, a, b, f) => typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : f;
+    const col = (v, f) => typeof v === 'string' && /^#[0-9A-Fa-f]{6}$/.test(v) ? v : f;
+    const id = v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,24}$/.test(v) ? v : uid();
+    const els = [];
+    for (const e of d.els) {
+      if (!e || (e.type !== 'rect' && e.type !== 'text')) return null;
+      const base = { id: id(e.id), type: e.type, x: num(e.x, -8000, 8000, 0), y: num(e.y, -8000, 8000, 0),
+        w: num(e.w, 1, 8000, 100), h: num(e.h, 1, 8000, 100), rot: num(e.rot, -360, 360, 0),
+        opacity: num(e.opacity, 0, 1, 1), hidden: e.hidden === true };
+      if (e.type === 'rect') els.push(Object.assign(base, { fill: col(e.fill, '#74AAFF'), stroke: col(e.stroke, '#111111'),
+        strokeW: num(e.strokeW, 0, 100, 0), radius: num(e.radius, 0, 2000, 0) }));
+      else els.push(Object.assign(base, { text: typeof e.text === 'string' ? e.text.slice(0, 2000) : '',
+        font: FONTS.includes(e.font) ? e.font : 'Thmanyah Sans', size: num(e.size, 6, 500, 72),
+        weight: num(e.weight, 100, 900, 700), italic: e.italic === true,
+        align: ['start', 'center', 'end', 'left', 'right'].includes(e.align) ? e.align : 'start',
+        color: col(e.color, '#111111'), lineH: num(e.lineH, .5, 3, 1.1), letter: num(e.letter, -10, 50, 0),
+        shadow: num(e.shadow, 0, 50, 0), outline: num(e.outline, 0, 50, 0), outlineColor: col(e.outlineColor, '#ffffff'),
+        hl: col(e.hl, ''), upper: e.upper === true, locked: e.locked === true }));
+    }
+    return { doc: { w: d.w, h: d.h, bg: col(d.bg, '#FFFFFF'), els },
+      name: typeof o.name === 'string' ? o.name.slice(0, 80) : '' };
+  } catch (e) { return null; }
+};
 try { const kept = JSON.parse(localStorage.getItem(KEY) || 'null');
-  if (q.get('template') || q.get('size')) startFrom(q.get('template'), q.get('size'));
+  const handed = hashDoc();
+  if (handed && !(kept && kept.doc && !q.get('template') && !q.get('size')
+      && !confirm(T('Open the design from Draft AI? It will replace the design saved in this browser.',
+                    'تفتح التصميم اللي جاي من Draft AI؟ هيستبدل التصميم المحفوظ في المتصفح ده.')))) {
+    doc = handed.doc; if (handed.name) name = handed.name;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  }
+  else if (q.get('template') || q.get('size')) startFrom(q.get('template'), q.get('size'));
   else if (kept && kept.doc) { doc = kept.doc; name = kept.name || name; } else startFrom('post'); } catch (e) { startFrom('post'); }
 hist = [snap()];
 
