@@ -153,12 +153,12 @@ async function render(root = document) {
     const body = view === 'grid' ? '<div class="fv-grid">' + rows.map(f => tile(f, { local: isLocal })).join('') + '</div>'
       : view === 'table' ? rows.map(f => trow(f)).join('')
       : '<div class="edh-files">' + rows.map(f => row(f, { local: isLocal })).join('') + '</div>';
-    const art = el.dataset.emptyArt && !needle && want === 'all';
+    const art = el.dataset.emptyArt && !needle && (!sel || sel.value === 'all');
     el.innerHTML = (data.unavailable && kind !== 'starred' && kind !== 'shared' && view !== 'table' ? unavailableNote() : '') +
       (rows.length ? body : art ? '<div class="fv-empty">' + EMPTY_ART + '<b>' + T('No files to show', 'مفيش ملفات تتعرض') + '</b><span>' +
           esc(data.unavailable ? T('When cloud storage opens, your files will live here.', 'لما التخزين السحابي يفتح، ملفاتك هتعيش هنا.')
             : T('Add a file, or make one with PDFDraft or QuickDraft.', 'أضف ملف، أو اعمل واحد بـ PDFDraft أو QuickDraft.')) + '</span></div>'
-        : (needle || want !== 'all') ? empty(T('Nothing matches', 'مفيش حاجة مطابقة'), T('Try another name or type.', 'جرّب اسم أو نوع تاني.'))
+        : (needle || (sel && sel.value !== 'all')) ? empty(T('Nothing matches', 'مفيش حاجة مطابقة'), T('Try another name or type.', 'جرّب اسم أو نوع تاني.'))
         : empty(kind === 'starred' ? T('Nothing starred yet', 'لسه مفيش نجمة')
             : kind === 'shared' ? T('Nothing shared with you', 'مفيش حاجة متشاركة معاك')
             : T('No files yet', 'لسه مفيش ملفات'),

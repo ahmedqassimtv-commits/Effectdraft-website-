@@ -29,6 +29,7 @@ function drawModels() {
     <p class="st-gh">${T('Free models', 'نماذج مجانية')}<small>${T('Made by others, free through OpenRouter', 'عاملاها شركات تانية، مجانية عن طريق OpenRouter')}</small></p>${models.filter(m => m.id !== 'openrouter/free').map(card).join('')}`;
   $('[data-model2]').innerHTML = models.filter(m => m.id !== model).map(m => `<option value="${esc(m.id)}"${m.id === model2 ? ' selected' : ''}>${esc(m.label)}</option>`).join('');
   if (!model2 || model2 === model) model2 = ($('[data-model2]').value || '');
+  const mn = $('[data-mname]'); if (mn) mn.textContent = byId(model).label + (compare ? ' + 1' : '');
   cost();
 }
 $('[data-models]').addEventListener('click', e => { const b = e.target.closest('[data-model]'); if (!b || b.disabled) return; model = b.dataset.model; drawModels(); });
@@ -221,6 +222,12 @@ $('[data-cols]').addEventListener('click', ev => { const t = ev.target.closest('
   if (d.colren) { const c = cols.find(x => x.id === d.colren), n = prompt(T('New name', 'الاسم الجديد'), c.name); if (n && n.trim()) { c.name = n.trim().slice(0, 60); keep(CK, cols); } }
   if (d.coldel && confirm(T('Delete this collection? The answers stay in your history.', 'تحذف المجموعة؟ الإجابات هتفضل في السجل.'))) { cols = cols.filter(x => x.id !== d.coldel); hist.forEach(e => { e.cols = e.cols.filter(x => x !== d.coldel); }); keep(CK, cols); keep(HK, hist); openCol = null; }
   drawCols(); });
+
+// phones: the settings open as a sheet from the prompt bar
+const side = $('[data-side]');
+$('[data-sideopen]').addEventListener('click', () => side.classList.add('open'));
+$('[data-sideclose]').addEventListener('click', () => side.classList.remove('open'));
+side.addEventListener('click', e => { if (e.target.closest('[data-model]') && innerWidth < 980) setTimeout(() => side.classList.remove('open'), 150); });
 
 // start: the latest answers in the feed, from this browser
 if (hist.length) { $('[data-empty]').hidden = true; feed.innerHTML = hist.slice(0, 6).map(e => turnHtml(e.prompt, e.thumb, [entryHtml(e)])).join(''); }

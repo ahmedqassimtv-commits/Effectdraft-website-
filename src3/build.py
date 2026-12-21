@@ -907,7 +907,7 @@ def help_and_bell(p):
     hi = lambda href, label: f'<a href="{href}">{label}</a>'
     return f'''<span class="hd-wrap"><button type="button" class="hd-ib" data-help aria-expanded="false" aria-label="{t("Help", "المساعدة")}" title="{t("Help", "المساعدة")}">{suite_icon("help", 20)}</button>
 <span class="hd-menu" data-help-pop hidden role="menu">{hi("https://help.effectdraft.com/" + p.root, t("Get help", "اطلب مساعدة"))}{hi("https://community.effectdraft.com/" + p.root, t("Ask the community", "اسأل المجتمع"))}
-{hi(p.href("learn/"), t("Learn EffectDraft apps", "اتعلّم تطبيقات EffectDraft"))}{hi(p.href("contact/"), t("Contact us", "كلّمنا"))}
+<a href="#" data-whatsnew>{t("What\u2019s new", "الجديد")}</a>{hi(p.href("learn/"), t("Learn EffectDraft apps", "اتعلّم تطبيقات EffectDraft"))}{hi(p.href("contact/"), t("Contact us", "كلّمنا"))}
 {hi(p.href("terms/"), t("Legal notices", "الإشعارات القانونية"))}{hi("https://status.effectdraft.com/" + p.root, t("EffectDraft status", "حالة EffectDraft"))}</span></span>
 <span class="hd-wrap"><button type="button" class="hd-ib" data-notif aria-expanded="false" aria-label="{t("Notifications", "الإشعارات")}" title="{t("Notifications", "الإشعارات")}">{suite_icon("bell", 20)}</button>
 <span class="hd-notif" data-notif-pop hidden><span class="hd-nh"><b>{t("Notifications", "الإشعارات")}</b><button type="button" class="hd-ib sm" data-notif-close aria-label="{t("Close", "اقفل")}">{suite_icon("close", 16)}</button></span>
@@ -921,6 +921,38 @@ EMPTY_FILES = ('<svg width="150" height="120" viewBox="0 0 150 120" fill="none" 
                '<path d="M96 92l20 12 20-12-20-10z"/><path d="M96 100l20 12 20-12"/><path d="M8 90c0-8 14-12 24-8s16 14 6 18-30 0-30-10z"/>'
                '<circle cx="18" cy="96" r="2.5"/><circle cx="28" cy="98" r="2.5"/><path d="M112 4l20 20-30 30-14 4 4-14z"/></svg>')
 
+WHATSNEW = {  # per web app: version, then (side label, title, text, picture, button, link) in both languages
+    'pdfdraft': ('1', [(('Your PDFs, in your browser', 'ملفات PDF في متصفحك'), ('Every PDF tool, right here', 'كل أدوات PDF هنا'),
+                     ('Merge, organize, sign and convert — your file stays on your computer while a tool works.', 'ادمج ورتّب ووقّع وحوّل — ملفك بيفضل على جهازك والأداة شغالة.'), 'pdf-merge', ('Merge PDFs', 'ادمج PDF'), '#merge'),
+                    (('Pages in order', 'الصفحات بالترتيب'), ('Move, rotate and delete pages', 'حرّك ودوّر واحذف الصفحات'),
+                     ('Put pages in the order you want and save a clean copy.', 'رتّب الصفحات زي ما تحب واحفظ نسخة نضيفة.'), 'pdf-organize', ('Organize pages', 'رتّب الصفحات'), '#organize'),
+                    (('Text out of a PDF', 'الكلام من PDF'), ('Pull the words out', 'طلّع الكلام'),
+                     ('Copy the text of any PDF, page by page.', 'انسخ كلام أي PDF، صفحة صفحة.'), 'pdf-text', ('PDF to text', 'PDF لنص'), '#extract-text')]),
+    'quickdraft': ('1', [(('Design in the browser', 'صمّم في المتصفح'), ('Posts, flyers and thumbnails', 'بوستات وفلايرات وصور مصغّرة'),
+                     ('Start from a template or a blank size, add text, photos and shapes, and download PNG, JPG or PDF.', 'ابدأ من قالب أو مقاس فاضي، أضف نص وصور وأشكال، ونزّل PNG أو JPG أو PDF.'), 'post', ('Start a design', 'ابدأ تصميم'), 'editor'),
+                    (('Resize without stretching', 'غيّر المقاس من غير مط'), ('Change only the page', 'غيّر الصفحة بس'),
+                     ('Resize can scale your design, or keep it exactly as it is.', 'تغيير المقاس ممكن يكبّر التصميم، أو يسيبه زي ما هو.'), 'resize', '', ''),
+                    (('Quick actions', 'إجراءات سريعة'), ('Resize, crop and convert in one step', 'غيّر المقاس وقص وحوّل في خطوة'),
+                     ('For a photo that just needs one change.', 'لصورة محتاجة تعديل واحد بس.'), 'crop', '', '')]),
+    'draftai': ('1', [(('Compare two models', 'قارن نموذجين'), ('Two answers, side by side', 'إجابتين جنب بعض'),
+                     ('Send one prompt to two free models and keep the better answer.', 'ابعت سؤال واحد لنموذجين مجانيين وخد الأحسن.'), 'ai', '', ''),
+                    (('History that keeps up', 'سجل مظبوط'), ('Find any answer in a second', 'لاقي أي إجابة في ثانية'),
+                     ('Search words, filter by model and date range, star, and export everything.', 'دوّر بالكلام، وفلتر بالنموذج والتاريخ، وحط نجمة، وصدّر كل حاجة.'), 'pdf-text', ('Open History', 'افتح السجل'), '#history'),
+                    (('From answer to design', 'من إجابة لتصميم'), ('Design it in QuickDraft', 'صمّمه في QuickDraft'),
+                     ('Any answer opens in QuickDraft as a ready post.', 'أي إجابة بتفتح في QuickDraft كبوست جاهز.'), 'post', '', '')]),
+}
+
+def whatsnew_json(p, app):
+    if app not in WHATSNEW: return ''
+    v, items = WHATSNEW[app]; t = p.t
+    def href(h):
+        if not h: return ''
+        if h == 'editor': return p.href('quickdraft/editor/')
+        return h
+    data = {'app': app, 'v': v, 'items': [{'t': t(*a), 'h': t(*b), 'p': t(*c), 'img': p.asset('img/actions/' + img + '.jpg'), 'cta': t(*cta) if cta else '', 'href': href(h)}
+                                          for a, b, c, img, cta, h in items]}
+    return '<script type="application/json" id="ed-whatsnew">' + json.dumps(data, ensure_ascii=False).replace('</', '<\\/') + '</script>'
+
 APP_FAVICON = {'pdfdraft': 'pdfdraft', 'quickdraft': 'quickdraft', 'draftai': 'draftai'}
 
 def page_frame(p, title, desc, shell, scripts, icon=''):
@@ -930,8 +962,8 @@ def page_frame(p, title, desc, shell, scripts, icon=''):
     body = (h
             .replace('<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">', '<meta name="robots" content="noindex, nofollow">', 1)
             .replace('<body>', '<body class="edh-page">', 1)
-            + shell + f'<script type="application/json" id="edh-index">{search_index(p)}</script>\n'
-            + ''.join(f'<script src="{p.asset("js/" + sc)}"></script>\n' for sc in ('appbar.js',) + tuple(scripts)) + '</body>\n</html>\n')
+            + shell + f'<script type="application/json" id="edh-index">{search_index(p)}</script>\n' + whatsnew_json(p, icon)
+            + ''.join(f'<script src="{p.asset("js/" + sc)}"></script>\n' for sc in ('appbar.js',) + tuple(scripts) + (('whatsnew.js',) if icon in WHATSNEW else ())) + '</body>\n</html>\n')
     write(p, body)
 
 SPLASH = '<div class="edh-splash" aria-hidden="true">{}</div>'
@@ -1280,7 +1312,7 @@ def ai_studio(L):
 <nav class="pd-nav"><button type="button" class="pn-i on" data-nav="generate">{t("Generate", "ولّد")}</button><button type="button" class="pn-i" data-nav="history">{t("History", "السجل")}</button><button type="button" class="pn-i" data-nav="collections">{t("Collections", "المجموعات")}</button></nav>
 <div class="eds-acts" style="margin-inline-start:auto">{help_and_bell(p)}{account_menu(p)}</div></header>
 <div class="st-body-wrap">
-<aside class="st-side">
+<aside class="st-side" data-side><div class="st-sidehead"><b>{t("Settings", "الإعدادات")}</b><button type="button" class="hd-ib" data-sideclose aria-label="{t("Close", "اقفل")}">{suite_icon("close", 18)}</button></div>
 <h3>{t("Model", "النموذج")}</h3><div class="st-models" data-models></div>
 <label class="st-tog"><input type="checkbox" data-compare> <span>{t("Compare with a second model", "قارن بنموذج تاني")}</span></label>
 <label class="st-sel" data-model2wrap hidden><span>{t("Second model", "النموذج التاني")}</span><select data-model2></select></label>
@@ -1304,7 +1336,7 @@ def ai_studio(L):
 <label class="st-tog"><input type="checkbox" data-hstar> <span>{t("Starred", "بنجمة")}</span></label><select class="fl-sel" data-horder><option value="new">{t("Newest first", "الأحدث الأول")}</option><option value="old">{t("Oldest first", "الأقدم الأول")}</option></select></div>
 <div class="st-list" data-hlist></div></div>
 <div data-view="collections" class="st-colv" hidden><h1 class="eds-h1">{t("Collections", "المجموعات")}</h1><div data-cols></div></div>
-<div class="st-bar" data-promptbar><div class="st-pb"><textarea data-prompt rows="1" maxlength="6000" placeholder="{t("Describe what you want to make", "اوصف اللي عايز تعمله")}" aria-label="{t("Prompt", "الوصف")}"></textarea>
+<div class="st-bar" data-promptbar><div class="st-pb"><button type="button" class="st-setbtn" data-sideopen aria-label="{t("Settings", "الإعدادات")}">{suite_icon("sort", 20)}<span data-mname>Auto</span></button><textarea data-prompt rows="1" maxlength="6000" placeholder="{t("Describe what you want to make", "اوصف اللي عايز تعمله")}" aria-label="{t("Prompt", "الوصف")}"></textarea>
 <button type="button" class="ai-gen" data-gen>{suite_icon("sparkle", 18)}<span>{t("Generate", "ولّد")}</span></button></div><p class="st-cost" data-cost></p></div>
 </main></div>
 <div class="st-colmenu" data-colmenu hidden></div><div class="st-detail" data-detail hidden></div><div class="st-toast" data-toast hidden role="status"></div></div>
