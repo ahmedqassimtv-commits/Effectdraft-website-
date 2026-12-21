@@ -1,7 +1,7 @@
 /* The EffectDraft app bar: the top strip of every EffectDraft web app (Home, QuickDraft, PDFDraft, Draft Fonts).
    Same place and behaviour as the app strip of the big suites; our colours: Suite blue on deep navy. */
 .ab{position:relative;z-index:60;height:56px;flex-shrink:0;display:flex;align-items:center;gap:6px;padding:0 10px;box-sizing:border-box;
-  background:linear-gradient(90deg,#08101f 0%,#0d1b36 22%,#15305f 50%,#0d1b36 78%,#08101f 100%);
+  background:linear-gradient(90deg,var(--ab0,#08101f) 0%,var(--ab1,#0d1b36) 22%,var(--ab2,#15305f) 50%,var(--ab1,#0d1b36) 78%,var(--ab0,#08101f) 100%);
   font-family:'Thmanyah Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 html[lang=ar] .ab{font-family:'Thmanyah Sans',system-ui,sans-serif}
 .ab-grid{width:40px;height:40px;flex-shrink:0;display:grid;place-items:center;border:0;border-radius:10px;background:transparent;color:#fff;cursor:pointer}
@@ -62,7 +62,7 @@ html[lang=ar] .ab{font-family:'Thmanyah Sans',system-ui,sans-serif}
 .rail-wrap{position:relative}
 .rail-arrow{position:absolute;top:calc(50% - 44px);z-index:3;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:#fff;color:#111;cursor:pointer;box-shadow:0 1px 2px #0000002e,0 8px 24px #00000040;transition:opacity .2s,transform .2s,visibility .2s}
 .rail-arrow:hover{transform:scale(1.06)}.rail-arrow:active{transform:scale(.96)}
-.rail-arrow.prev{inset-inline-start:max(8px,calc(50vw - 642px))}.rail-arrow.next{inset-inline-end:max(8px,calc(50vw - 642px))}
+.rail-arrow.prev{inset-inline-start:-22px}.rail-arrow.next{inset-inline-end:-22px}
 .rail-wrap:has(.poster) .rail-arrow{top:78px}
 .rail-arrow.off{opacity:0;visibility:hidden;transform:scale(.85)}
 .rail-wrap:not(:hover) .rail-arrow:not(:focus-visible){opacity:.0}.rail-wrap:hover .rail-arrow:not(.off){opacity:1}
@@ -80,3 +80,15 @@ html[lang=ar] .ab{font-family:'Thmanyah Sans',system-ui,sans-serif}
 .ab-grid svg,.ab-i.more .ab-dots{transition:transform .2s cubic-bezier(.2,.8,.2,1),background-color .15s}
 .ab-grid:hover svg{transform:scale(1.12)}
 @media (prefers-reduced-motion:reduce){.ab-i>svg,.ab-app>svg,.ab-grid svg{transition:none}.ab-i:hover>svg,.ab-app:hover>svg{transform:none}}
+
+/* the bar takes the colour of the app that is open */
+.ab-draftai{--ab0:#0a0f26;--ab1:#141f4d;--ab2:#24389a}.ab-quickdraft{--ab0:#10130a;--ab1:#232a10;--ab2:#424d15}
+.ab-fotodraft{--ab0:#06171a;--ab1:#0b2a30;--ab2:#12505a}.ab-pdfdraft{--ab0:#1a0a09;--ab1:#371311;--ab2:#66211d}.ab-draftfonts{--ab0:#100d22;--ab1:#201a48;--ab2:#3a2f86}
+/* going from page to page: the bar, the header and the rail stay still, only the page changes */
+@view-transition{navigation:auto}
+.ab{view-transition-name:ed-bar}.eds-top{view-transition-name:ed-top}.eds-rail{view-transition-name:ed-rail}
+::view-transition-group(*){animation-duration:.2s}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}
+/* Preferences > Less motion, and the system's own setting */
+[data-less-motion] *,[data-less-motion] *::before,[data-less-motion] *::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important}
+@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}

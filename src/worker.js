@@ -1665,6 +1665,9 @@ export default {
     if (url.host === 'account.effectdraft.com') {
       const map = { '/':'/account/', '/ar':'/ar/account/', '/apps':'/account/apps/', '/ar/apps':'/ar/account/apps/', '/home':'/account/home/', '/ar/home':'/ar/account/home/', '/files':'/account/files/', '/ar/files':'/ar/account/files/', '/pdfdraft':'/account/pdfdraft/', '/ar/pdfdraft':'/ar/account/pdfdraft/', '/discover':'/account/discover/', '/ar/discover':'/ar/account/discover/', '/benefits':'/account/benefits/', '/ar/benefits':'/ar/account/benefits/', '/ai':'/account/ai/', '/ar/ai':'/ar/account/ai/', '/signin':'/account/signin/', '/signup':'/account/signup/', '/verify':'/account/verify/', '/forgot':'/account/forgot/', '/reset':'/account/reset/',
         '/ar/signin':'/ar/account/signin/', '/ar/signup':'/ar/account/signup/', '/ar/verify':'/ar/account/verify/', '/ar/forgot':'/ar/account/forgot/', '/ar/reset':'/ar/account/reset/' };
+      // the account sections, each its own page (owner decision 21 Dec 2026)
+      const section = path.match(/^(\/ar)?\/(profile|security|privacy|plan|preferences)$/);
+      if (section) map[path] = `${section[1] || ''}/account/${section[2]}/`;
       if (map[path]) { const u = new URL(req.url); u.pathname = map[path]; return env.ASSETS.fetch(new Request(u, req)); }
       if (path === '/downloads' || path === '/account/downloads') return Response.redirect('https://get.effectdraft.com/', 302);
       if (path === '/ar/downloads' || path === '/ar/account/downloads') return Response.redirect('https://get.effectdraft.com/ar/', 302);

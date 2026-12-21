@@ -46,7 +46,7 @@ const fill = (u, authoritative = false) => {
         : T('Free trial already used.', 'التجربة المجانية اتستخدمت قبل كده.'); }
     else if (k === 'downloads') { const sb = u.subscription;
       el.textContent = isOwner ? T('Owner account — management only.', 'حساب المالك — إدارة فقط.')
-        : u.downloadsOpen ? T(`Your subscription is active — ${sb?.daysRemaining ?? ''} days left. Downloads and app activation are open.`, `اشتراكك نشط — باقي ${sb?.daysRemaining ?? ''} يوم. التنزيلات وتفعيل البرامج مفتوحين.`) : T('Downloads and app activation need an active subscription.', 'التنزيلات وتفعيل البرامج محتاجين اشتراك نشط.'); }
+        : u.downloadsOpen ? T('Downloads are open with your account.', 'التنزيلات مفتوحة بحسابك.') : T('Downloads open when the apps are released. Nothing to pay.', 'التنزيل بيفتح مع إصدار البرامج. ومفيش حاجة تدفعها.'); }
     else if (k === 'email') el.textContent = u.email || '';
   });
   $$('[data-me-bar]').forEach(b => { const sb = u.subscription;
@@ -86,8 +86,8 @@ fetch('/api/me', { credentials: 'same-origin' }).then(r => {
 const soonDlg = $('#soonDlg');
 const showSoon = needSub => { if (!soonDlg) return;
   const m = $('#soonMsg'), h = $('#soonTitle');
-  if (needSub && !isOwner) { if (h) h.textContent = T('Subscription needed', 'محتاج اشتراك');
-    if (m) m.textContent = T('Downloads and app activation need an active subscription.', 'التنزيلات وتفعيل البرامج محتاجين اشتراك نشط.'); }
+  if (needSub && !isOwner) { if (h) h.textContent = T('Coming soon', 'قريبًا');
+    if (m) m.textContent = T('Downloads open when the apps are released. Nothing to pay.', 'التنزيل بيفتح مع إصدار البرامج. ومفيش حاجة تدفعها.'); }
   else if (isOwner) { if (h) h.textContent = T('Coming soon', 'قريبًا');
     if (m) m.textContent = T('Owner account — management only.', 'التنزيل يفتح مع الإطلاق. حساب المالك — إدارة فقط، والمثبّتات في الطريق.'); }
   if (!soonDlg.open) soonDlg.showModal(); };
@@ -253,5 +253,25 @@ $$('[data-billing-action]').forEach(b => b.addEventListener('click', async () =>
     img.src = url(P[+b.dataset.i]);
   });
 })();
+// Preferences: theme, motion and the apps in the bar. Each choice applies and saves at once.
+document.querySelectorAll('[data-pref]').forEach(g => {
+  const kind = g.dataset.pref, P = window.EDPrefs; if (!P) return;
+  const now = () => kind === 'theme' ? P.theme() : P.less() ? 'less' : 'full', opts = [...g.querySelectorAll('[data-val]')];
+  const mark = v => opts.forEach(b => { const on = b.dataset.val === v; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
+  const set = v => { kind === 'theme' ? P.setTheme(v) : P.setLess(v === 'less'); mark(v); };
+  mark(now()); opts.forEach(b => b.addEventListener('click', () => set(b.dataset.val)));
+  g.addEventListener('keydown', e => { if (!/^Arrow/.test(e.key)) return; e.preventDefault(); const i = opts.indexOf(document.activeElement), n = opts[(i + 1) % opts.length]; n.focus(); set(n.dataset.val); });
+});
+addEventListener('DOMContentLoaded', () => barSwitches()); // appbar.js is deferred
+function barSwitches() { if (!window.EDBar) return; const h = window.EDBar.hidden();
+  $$('[data-bar-app]').forEach(i => { i.checked = !h.includes(i.dataset.barApp); i.onchange = () => window.EDBar.set(i.dataset.barApp, i.checked); }); }
+barSwitches();
+$$('[data-clear]').forEach(b => { const keys = b.dataset.clear.split(','), has = () => keys.some(k => { try { return localStorage.getItem(k) != null; } catch { return false; } });
+  const sync = () => { b.disabled = !has(); if (b.disabled) b.textContent = T('Nothing saved', 'مفيش حاجة محفوظة'); }; sync();
+  b.addEventListener('click', () => { keys.forEach(k => { try { localStorage.removeItem(k); } catch {} }); sync(); }); });
+const store = $('[data-ax-store]');
+if (store) fetch('/api/cloud/files', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(j => { if (!j) return;
+  const used = j.usedBytes ?? j.used ?? 0, all = j.quotaBytes ?? j.quota ?? 524288000, mb = n => n < 1048576 ? Math.ceil(n / 1024) + T(' KB', ' كيلوبايت') : Math.round(n / 1048576) + T(' MB', ' ميجابايت');
+  store.querySelector('i').style.width = Math.min(100, 100 * used / all) + '%'; store.querySelector('[data-ax-used]').textContent = T(`${mb(used)} of ${mb(all)} used`, `مستخدم ${mb(used)} من ${mb(all)}`); }).catch(() => {});
 })();
 
