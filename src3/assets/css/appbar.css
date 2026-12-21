@@ -34,3 +34,18 @@ html[lang=ar] .ab{font-family:'Thmanyah Sans',Barlow,Vazirmatn,system-ui,sans-se
   .ab-pop{top:48px;inset-inline:6px;width:auto}
   .ab-g{grid-template-columns:repeat(3,1fr)}
 }
+.ab-morewrap{position:relative;display:flex}
+.ab-i.more{width:52px;justify-content:center;padding-top:0}
+.ab-i.more .ab-dots{width:30px;height:30px;display:grid;place-items:center;border-radius:7px}
+.ab-i.more[aria-expanded=true] .ab-dots{background:#e8e8e8;color:#111}
+.ab-menu{position:absolute;z-index:70;top:52px;left:0;min-width:220px;padding:8px 0;border-radius:8px;background:#232325;box-shadow:0 16px 44px #000b,inset 0 0 0 1px #ffffff14}
+.ab-menu[hidden]{display:none}
+.ab-menu>a,.ab-menu>button{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:10px 18px;border:0;background:none;color:#ececec!important;font:inherit;font-size:14.5px;text-align:start;cursor:pointer;text-decoration:none!important}
+.ab-menu>a:hover,.ab-menu>button:hover{background:#ffffff12}
+.ab-xi{width:26px;height:26px;display:grid;place-items:center;border-radius:6px;background:#2f3a55;color:#A8CBFF}
+.ab-sep{display:block;height:1px;margin:6px 14px;background:#ffffff1f}
+.ab-cust{display:flex;flex-direction:column;padding:2px 18px 8px}.ab-cust[hidden]{display:none}
+.ab-ck{display:flex;align-items:center;gap:10px;padding:6px 0;color:#dcdcdc;font-size:14px;cursor:pointer}
+.ab-ck svg{border-radius:5px}
+.ab-ck input{accent-color:#74AAFF;width:16px;height:16px}
+.ab-i[hidden]{display:none}

@@ -844,17 +844,26 @@ def web_apps(p):
             ('motiondraft-pro', 'MotionDraft Pro', p.href('apps/motiondraft-pro/')), ('vectordraft', 'VectorDraft', p.href('apps/vectordraft/'))]
 
 def app_bar(p, active):
-    """The top bar of every EffectDraft web app (Home, QuickDraft, PDFDraft, Draft Fonts). It never changes and never
-    goes away, so the way back is always one click. Grid at the start opens every app; ⋯ at the end does the same."""
+    """The top bar of every EffectDraft web app (Home, QuickDraft, PDFDraft, Draft Fonts). Only apps that run on the
+    web sit in it (owner, 21 Dec 2026). The nine dots open every app, web and desktop; ⋯ opens more web services,
+    Customize (choose which apps the bar shows, kept on this browser) and View all apps."""
     t = p.t
-    items = ''.join(f'<a class="ab-i{" on" if k == active else ""}" href="{h}"{" aria-current=page" if k == active else ""}>{draft_icon(k, 24)}<span>{E(n)}</span></a>'
-                    for k, n, h in web_apps(p))
-    web = ''.join(f'<a class="ab-app" href="{h}">{draft_icon(k, 40)}<span>{E(n)}</span></a>' for k, n, h in web_apps(p)[:4])
+    web = web_apps(p)[:4]
+    items = ''.join(f'<a class="ab-i{" on" if k == active else ""}" href="{h}" data-ab-app="{k}"{" aria-current=page" if k == active else ""}>{draft_icon(k, 24)}<span>{E(n)}</span></a>'
+                    for k, n, h in web)
+    webg = ''.join(f'<a class="ab-app" href="{h}">{draft_icon(k, 40)}<span>{E(n)}</span></a>' for k, n, h in web)
     desk = ''.join(f'<a class="ab-app" href="{p.href("apps/" + a["k"] + "/")}">{suite_app_icon(a["k"], 40)}<span>{E(a["n"])}</span></a>' for a in APPS)
+    exch = f'<span class="ab-xi">{suite_icon("market", 18)}</span>'
+    custom = ''.join(f'<label class="ab-ck"><input type="checkbox" data-ab-show="{k}" checked>{draft_icon(k, 22)}<span>{E(n)}</span></label>' for k, n, h in web[1:])
+    dots = '<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" fill="currentColor">' + ''.join(f'<circle cx="{x}" cy="{y}" r="2.3"/>' for y in (4, 11, 18) for x in (4, 11, 18)) + '</svg>'
     return f'''<nav class="ab" aria-label="{t("EffectDraft apps", "تطبيقات EffectDraft")}">
-<button type="button" class="ab-grid" data-ab-launch aria-expanded="false" aria-label="{t("All EffectDraft apps", "كل تطبيقات EffectDraft")}"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" fill="currentColor"><circle cx="4" cy="4" r="2.3"/><circle cx="11" cy="4" r="2.3"/><circle cx="18" cy="4" r="2.3"/><circle cx="4" cy="11" r="2.3"/><circle cx="11" cy="11" r="2.3"/><circle cx="18" cy="11" r="2.3"/><circle cx="4" cy="18" r="2.3"/><circle cx="11" cy="18" r="2.3"/><circle cx="18" cy="18" r="2.3"/></svg></button>
-<div class="ab-items">{items}<button type="button" class="ab-i more" data-ab-launch aria-expanded="false" aria-label="{t("More apps", "تطبيقات أكتر")}"><span class="ab-dots">···</span></button></div>
-<div class="ab-pop" data-ab-pop hidden><p class="ab-h">{t("On the web", "على الويب")}</p><div class="ab-g">{web}</div>
+<button type="button" class="ab-grid" data-ab-launch aria-expanded="false" aria-label="{t("All EffectDraft apps", "كل تطبيقات EffectDraft")}">{dots}</button>
+<div class="ab-items">{items}<button type="button" class="ab-i more" data-ab-more aria-expanded="false" aria-label="{t("More", "المزيد")}"><span class="ab-dots">···</span></button>
+</div>
+<span class="ab-menu" data-ab-more-pop hidden role="menu"><a href="https://exchange.effectdraft.com/{p.root}">{exch}<span>Exchange</span></a><span class="ab-sep"></span>
+<button type="button" data-ab-customize aria-expanded="false">{t("Customize", "تخصيص")}</button><span class="ab-cust" data-ab-cust hidden>{custom}</span>
+<a href="{p.account('apps/')}">{t("View all apps", "شوف كل التطبيقات")}</a></span>
+<div class="ab-pop" data-ab-pop hidden><p class="ab-h">{t("On the web", "على الويب")}</p><div class="ab-g">{webg}</div>
 <p class="ab-h">{t("Desktop apps", "تطبيقات الكمبيوتر")}</p><div class="ab-g">{desk}</div>
 <a class="ab-all" href="{p.account('apps/')}">{t("View all apps", "شوف كل التطبيقات")}</a></div></nav>'''
 
