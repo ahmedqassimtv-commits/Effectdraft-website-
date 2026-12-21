@@ -596,7 +596,9 @@ PRIVACY = [
   ('The waitlist: your email address and the language you chose.', 'قائمة الانتظار: بريدك الإلكتروني واللغة التي اخترتها.'),
   ('Downloads: which installer you downloaded and when.', 'التنزيلات: أي ملف تثبيت نزّلته ومتى.'),
   ('Security details: your IP address, browser, device and approximate city/country each time you sign up or sign in. We keep this security log for 90 days, only the site admin can see it, and we use it to spot sign-ins that are not you, warn you and stop abuse. It is included in Download my data and deleted with your account. If an account is banned, we keep the ban reason while the ban lasts so we can show it to the account holder.', 'بيانات الأمان: عنوان IP والمتصفح والجهاز والمدينة/الدولة التقريبية في كل مرة تسجّل حسابًا أو تسجّل الدخول. نحتفظ بسجل الأمان هذا 90 يومًا، ولا يراه إلا مشرف الموقع، ونستخدمه لاكتشاف أي دخول ليس منك وتحذيرك ومنع إساءة الاستخدام. وهو موجود في "نزّل بياناتي" ويُحذف مع حسابك. وإذا حُظر حساب، نحتفظ بسبب الحظر طوال مدة الحظر لعرضه على صاحب الحساب.'),
-  ('EffectDraft is free, so we do not process payments and do not collect card or bank details.', 'EffectDraft مجاني، فإحنا ما بنعالجش أي مدفوعات ولا بنجمع بيانات بطاقات أو حسابات بنكية.')]),
+  ('EffectDraft is free, so we do not process payments and do not collect card or bank details.', 'EffectDraft مجاني، فإحنا ما بنعالجش أي مدفوعات ولا بنجمع بيانات بطاقات أو حسابات بنكية.'),
+  ('Your cloud files: the files you choose to upload to your EffectDraft storage (500 MB with every account), with their names, sizes and dates. They are stored with Cloudflare and only your account can reach them. Tools that run in your browser, like PDFDraft and QuickDraft, do not upload your file to run — a file goes to your storage only when you save it there.', 'ملفاتك السحابية: الملفات اللي تختار ترفعها لتخزين EffectDraft بتاعك (500 MB مع كل حساب)، بأسمائها وأحجامها وتواريخها. بتتخزن عند Cloudflare وحسابك بس هو اللي يوصلها. الأدوات اللي بتشتغل في متصفحك، زي PDFDraft وQuickDraft، ما بترفعش ملفك عشان تشتغل — الملف بيروح لتخزينك بس لما تحفظه هناك بنفسك.'),
+  ('Draft AI: the text you write in the Draft AI box is sent to OpenRouter and the free model that answers you, so it can write the answer. We do not keep your Draft AI text or the answers on our servers; we only count how many answers you used today, so the daily limit works. Do not put passwords, keys or other secrets in the Draft AI box.', 'Draft AI: النص اللي بتكتبه في صندوق Draft AI بيتبعت لـ OpenRouter وللنموذج المجاني اللي بيرد عليك، عشان يكتب الإجابة. إحنا ما بنحتفظش بنصك ولا بالإجابات على سيرفراتنا؛ بنعدّ بس كام إجابة استخدمتها النهاردة عشان الحد اليومي يشتغل. ما تحطش كلمات مرور أو مفاتيح أو أي أسرار في صندوق Draft AI.')]),
  ('Why we use it', 'لماذا نستخدمها', [
   ('To create and run your account, send you sign-in codes and security alerts, give you downloads, answer you when you write to us, and keep the site safe from abuse.', 'لإنشاء حسابك وتشغيله، وإرسال رموز الدخول وتنبيهات الأمان، وإتاحة التنزيلات، والرد عليك عندما تراسلنا، وحماية الموقع من إساءة الاستخدام.'),
   ('To email you news about launches and new apps only if you asked for it. Every such email has a link to stop them.', 'لإرسال أخبار الإطلاق والتطبيقات الجديدة فقط إذا طلبت ذلك. كل رسالة منها فيها رابط لإيقافها.'),
@@ -604,10 +606,10 @@ PRIVACY = [
  ('Cookies', 'ملفات تعريف الارتباط', [
   ('We use one cookie to keep you signed in and one small flag that tells the page you are signed in. We use no advertising or tracking cookies.', 'نستخدم ملف تعريف واحدًا ليبقيك مسجّلًا، وعلامة صغيرة تخبر الصفحة أنك مسجّل. لا نستخدم ملفات تعريف للإعلانات أو التتبّع.')]),
  ('Who we share it with', 'مع من نشاركها', [
-  ('Only with companies that run parts of the service for us: Cloudflare (hosting and security), our email delivery provider, and Google if you choose to sign in with it. They may use the data only to do that work.', 'فقط مع الشركات التي تشغّل أجزاء من الخدمة لنا: Cloudflare (الاستضافة والحماية)، ومزوّد إرسال البريد، وGoogle إذا اخترت الدخول به. ولا يحق لهم استخدام البيانات إلا لأداء هذا العمل.'),
+  ('Only with companies that run parts of the service for us: Cloudflare (hosting, security and your cloud files), our email delivery provider, Google if you choose to sign in with it, and — only for the text you send to Draft AI — OpenRouter and the model provider that answers. They may use the data only to do that work, under their own privacy terms; free model providers may log Draft AI text under those terms, which is why secrets do not belong in the box.', 'فقط مع الشركات التي تشغّل أجزاء من الخدمة لنا: Cloudflare (الاستضافة والحماية وملفاتك السحابية)، ومزوّد إرسال البريد، وGoogle إذا اخترت الدخول به، و— للنص اللي تبعته لـ Draft AI بس — OpenRouter ومزوّد النموذج اللي بيرد. ولا يحق لهم استخدام البيانات إلا لأداء هذا العمل، وفق شروط الخصوصية بتاعتهم؛ ومزوّدو النماذج المجانية ممكن يسجّلوا نص Draft AI وفق الشروط دي، وعشان كده الأسرار ما تتحطش في الصندوق.'),
   ('We do not sell your data, and we do not share it for advertising.', 'لا نبيع بياناتك، ولا نشاركها لأغراض إعلانية.')]),
  ('How long we keep it', 'مدة الاحتفاظ بها', [
-  ('Account data stays while your account is open and is deleted within 30 days after you delete the account, except records we must keep longer for tax, accounting, fraud-prevention or legal reasons. Waitlist emails stay until you leave the list. Security logs are kept for 90 days.', 'تبقى بيانات الحساب ما دام حسابك مفتوحًا، وتُحذف خلال 30 يومًا من حذفك للحساب، باستثناء السجلات التي يجب الاحتفاظ بها مدة أطول لأسباب ضريبية أو محاسبية أو لمنع الاحتيال أو لأسباب قانونية. تبقى عناوين قائمة الانتظار حتى تخرج منها. وتُحفظ سجلات الأمان 90 يومًا.'),
+  ('Account data stays while your account is open and is deleted within 30 days after you delete the account, except records we must keep longer for tax, accounting, fraud-prevention or legal reasons. Waitlist emails stay until you leave the list. Security logs are kept for 90 days. Your cloud files stay until you delete them or delete your account, and then they are deleted with it. The Draft AI daily counter is deleted within a few days.', 'تبقى بيانات الحساب ما دام حسابك مفتوحًا، وتُحذف خلال 30 يومًا من حذفك للحساب، باستثناء السجلات التي يجب الاحتفاظ بها مدة أطول لأسباب ضريبية أو محاسبية أو لمنع الاحتيال أو لأسباب قانونية. تبقى عناوين قائمة الانتظار حتى تخرج منها. وتُحفظ سجلات الأمان 90 يومًا. ملفاتك السحابية بتفضل لحد ما تحذفها أو تحذف حسابك، وساعتها بتتحذف معاه. وعدّاد Draft AI اليومي بيتحذف خلال كام يوم.'),
   ('Our providers may process data outside Egypt, including in the EU/UK and the United States, under their data-protection terms and the safeguards the law requires. We process data to perform our contract with you, with your consent where we ask for it, to meet legal duties, and for our legitimate interest in running and securing the service.', 'قد يعالج مزوّدونا البيانات خارج مصر، بما في ذلك الاتحاد الأوروبي والمملكة المتحدة والولايات المتحدة، وفق شروط حماية البيانات لديهم والضمانات التي يشترطها القانون. نعالج البيانات لتنفيذ عقدنا معك، وبموافقتك حيث نطلبها، وللوفاء بالتزامات قانونية، ولمصلحتنا المشروعة في تشغيل الخدمة وتأمينها.')]),
  ('Your rights', 'حقوقك', [
   ('You can see, correct, download and delete your data. Most of it is on your account page: Download my data and Delete account. For anything else, write to support@effectdraft.com and we will answer within 30 days.', 'يمكنك الاطلاع على بياناتك وتصحيحها وتنزيلها وحذفها. معظم ذلك في صفحة حسابك: "نزّل بياناتي" و"احذف الحساب". ولأي طلب آخر راسلنا على support@effectdraft.com وسنرد خلال 30 يومًا.'),
@@ -624,7 +626,7 @@ TERMS = [
   ('These terms cover effectdraft.com, your EffectDraft account, the waitlist and the downloads offered here. By creating an account or joining the waitlist, you agree to them.', 'تغطي هذه الشروط موقع effectdraft.com وحسابك في EffectDraft وقائمة الانتظار والتنزيلات المتاحة هنا. بإنشاء حساب أو الانضمام لقائمة الانتظار فأنت توافق عليها.'),
   ('EffectDraft is operated by Ahmed Mahrous Hussein Mahdi, sole proprietor, Egypt. Questions: support@effectdraft.com.', 'يدير EffectDraft أحمد محروس حسين مهدي، مالك فردي، مصر. للأسئلة: support@effectdraft.com.')]),
  ('What you get', 'إيه اللي بتاخده', [
-  ('A free EffectDraft account gives you EffectDraft first-party creative software — the apps we develop and operate ourselves — and EffectDraft Suite. Draft AI, when it arrives, is an assistant feature inside those apps that helps you edit your own projects.', 'حساب EffectDraft المجاني بيديك برامج EffectDraft الإبداعية اللي بنطوّرها ونشغّلها بنفسنا، ومعاها EffectDraft Suite. وDraft AI، لما ينزل، هيبقى ميزة مساعدة جوه التطبيقات دي بتساعدك تعدّل مشاريعك.')]),
+  ('A free EffectDraft account gives you EffectDraft first-party creative software — the apps we develop and operate ourselves — and EffectDraft Suite, 500 MB of cloud storage for your files, and Draft AI, an assistant that answers with free models up to a daily limit that renews each day. If the model you pick is busy, Draft AI may answer with another free model instead. Keep your own copies of important files: cloud storage is not a backup.', 'حساب EffectDraft المجاني بيديك برامج EffectDraft الإبداعية اللي بنطوّرها ونشغّلها بنفسنا، ومعاها EffectDraft Suite، و500 MB تخزين سحابي لملفاتك، وDraft AI، مساعد بيرد بنماذج مجانية لحد حد يومي بيتجدد كل يوم. لو النموذج اللي اخترته مشغول، Draft AI ممكن يرد بنموذج مجاني تاني بدلًا منه. احتفظ بنسخك من الملفات المهمة: التخزين السحابي مش نسخة احتياطية.')]),
  ('Your account', 'حسابك', [
   ('Give your real name and an email address you use. Keep your password to yourself; you are responsible for what happens in your account. One account is for one person.', 'اكتب اسمك الحقيقي وبريدًا تستخدمه. احتفظ بكلمة المرور لنفسك، فأنت مسؤول عما يحدث في حسابك. الحساب الواحد لشخص واحد.'),
   ('You must be 13 or older, or 16 or older where the law asks for that.', 'يجب أن يكون عمرك 13 عامًا فأكثر، أو 16 عامًا فأكثر حيث يشترط القانون ذلك.')]),
@@ -752,39 +754,152 @@ HUB_APPS = [  # the app switcher along the top, like the web home of the big sui
     ('home', 'effectdraft-suite'), ('quickdraft', 'quickdraft'), ('filmdraft-pro', 'filmdraft-pro'), ('motiondraft-pro', 'motiondraft-pro'),
     ('fotodraft', 'fotodraft'), ('audiodraft', 'audiodraft'), ('vectordraft', 'vectordraft'), ('pdfdraft', 'pdfdraft')]
 
-def hub_shell(p, active, main, aside='', title=('', ''), desc='', scripts=('suite-web.js',), wide=False):
+APP_COLORS = [a['c'] for a in APPS]  # the 19 app colours, in app order
+
+def e_mark(size=34, cls='edh-emark'):
+    """The EffectDraft E, black tile, with the app colours moving inside the letter itself.
+    The letter is our own SUITE_E path; an animated gradient (SMIL, no JS) flows through it."""
+    stops = ''.join(f'<stop offset="{i / (len(APP_COLORS) - 1):.3f}" stop-color="{c}"/>' for i, c in enumerate(APP_COLORS))
+    gid = 'edg' + str(size) + re.sub(r'[^A-Za-z0-9]', '', cls)
+    return (f'<span class="{cls}" style="width:{size}px;height:{size}px" aria-hidden="true">'
+            f'<svg viewBox="0 0 240 240" width="{size}" height="{size}"><defs>'
+            f'<linearGradient id="{gid}" x1="-1" y1="0" x2="0" y2="1">'
+            f'<animate attributeName="x1" values="-1;0;-1" dur="9s" repeatCount="indefinite"/>'
+            f'<animate attributeName="x2" values="0;1;0" dur="9s" repeatCount="indefinite"/>{stops}</linearGradient></defs>'
+            f'<rect width="240" height="240" rx="54" fill="#000"/>'
+            f'<path d="{SUITE_E}" transform="translate(34 34) scale(0.7167)" fill="url(#{gid})"/></svg></span>')
+
+# PDFDraft tools: key, tabs, glyph, en, ar, desc en, desc ar, works in the browser now
+PDF_TOOLS = [
+    ('merge', ('discover', 'tools'), 'pdf', 'Merge PDFs', 'ادمج ملفات PDF', 'Put several PDFs into one file, in the order you pick.', 'اجمع كذا ملف PDF في ملف واحد، بالترتيب اللي تختاره.', True),
+    ('split', ('tools',), 'grid', 'Split PDF', 'قسّم PDF', 'By ranges, or every page into its own file (ZIP).', 'بنطاقات، أو كل صفحة في ملف لوحدها (ZIP).', True),
+    ('organize', ('discover', 'edit'), 'list', 'Organize pages', 'رتّب الصفحات', 'Move, rotate and delete pages, then save.', 'حرّك الصفحات ودوّرها واحذف منها، وبعدين احفظ.', True),
+    ('rotate', ('tools', 'edit'), 'refresh', 'Rotate pages', 'دوّر الصفحات', 'Turn every page, or only the ones you name.', 'دوّر كل الصفحات، أو اللي تسميها بس.', True),
+    ('delete-pages', ('tools', 'edit'), 'trash', 'Delete pages', 'احذف صفحات', 'Remove the pages you do not need.', 'شيل الصفحات اللي مش محتاجها.', True),
+    ('extract-pages', ('tools',), 'files', 'Extract pages', 'استخرج صفحات', 'Save chosen pages as a new PDF.', 'احفظ صفحات مختارة كـ PDF جديد.', True),
+    ('crop', ('edit',), 'grid', 'Crop pages', 'قص الصفحات', 'Trim the margins of every page.', 'قلّل هوامش كل الصفحات.', True),
+    ('page-numbers', ('edit',), 'type', 'Page numbers', 'أرقام الصفحات', 'Stamp a number on every page.', 'حط رقم على كل صفحة.', True),
+    ('watermark', ('edit',), 'sparkle', 'Watermark', 'علامة مائية', 'A word across every page, light or strong.', 'كلمة على كل صفحة، خفيفة أو واضحة.', True),
+    ('sign', ('edit',), 'sparkle', 'Sign', 'وقّع', 'Draw your signature and place it on a page.', 'ارسم توقيعك وحطه على صفحة.', True),
+    ('stamp', ('edit',), 'type', 'Add text', 'أضف نص', 'Stamp a line of text on a page (Latin letters).', 'حط سطر نص على صفحة (حروف لاتينية).', True),
+    ('metadata', ('tools', 'edit'), 'note', 'Title and author', 'العنوان والمؤلف', 'Read and change the file information.', 'اقرأ وغيّر بيانات الملف.', True),
+    ('compress', ('tools',), 'cloud', 'Make it smaller', 'صغّر الحجم', 'Drop what the pages do not use and re-pack plain streams.', 'شيل اللي الصفحات مش بتستخدمه واعد ضغط اللي ينفع.', True),
+    ('extract-text', ('discover', 'tools', 'convert'), 'book', 'PDF to text', 'PDF لنص', 'Pull the words out of the file, page by page.', 'طلّع الكلام من الملف، صفحة صفحة.', True),
+    ('extract-images', ('tools', 'convert'), 'image', 'Extract images', 'استخرج الصور', 'Save the pictures inside the PDF (ZIP).', 'احفظ الصور اللي جوه الـ PDF (ZIP).', True),
+    ('images-to-pdf', ('discover', 'convert'), 'image', 'Images to PDF', 'صور إلى PDF', 'JPG, PNG and WebP into one PDF.', 'JPG وPNG وWebP في PDF واحد.', True),
+    ('text-to-pdf', ('convert',), 'note', 'Text to PDF', 'نص إلى PDF', 'Turn plain text into a clean PDF (Latin letters).', 'حوّل نص عادي لـ PDF نضيف (حروف لاتينية).', True),
+    ('pdf-to-images', ('convert',), 'image', 'PDF to images', 'PDF لصور', 'Render every page as a picture. Needs the page renderer.', 'حوّل كل صفحة لصورة. محتاج محرك عرض الصفحات.', False),
+    ('pdf-to-word', ('convert',), 'note', 'PDF to Word', 'PDF لوورد', 'An editable document from the PDF.', 'مستند قابل للتعديل من الـ PDF.', False),
+    ('pdf-to-excel', ('convert',), 'grid', 'PDF to Excel', 'PDF لإكسل', 'Tables out of the PDF, into a sheet.', 'الجداول من الـ PDF لجدول بيانات.', False),
+    ('ocr', ('tools', 'convert'), 'search', 'OCR — read scans', 'OCR — اقرأ الممسوح', 'Make scanned pages searchable.', 'خلّي الصفحات الممسوحة قابلة للبحث.', False),
+    ('protect', ('tools',), 'link', 'Password protect', 'احمِ بكلمة مرور', 'Lock the file, or unlock one you own.', 'اقفل الملف، أو افتح ملف بتاعك.', False),
+    ('edit-text', ('edit',), 'type', 'Edit the text', 'عدّل النص', 'Change words already on the page.', 'غيّر كلام موجود أصلًا في الصفحة.', False),
+    ('forms', ('edit',), 'list', 'Fill a form', 'املأ نموذج', 'Fill the fields of a PDF form.', 'املأ خانات نموذج PDF.', False),
+]
+PDF_TOOL = {x[0]: x for x in PDF_TOOLS}
+
+def pdf_tool_card(p, tool):
+    t = p.t; k, tabs, glyph, en, ar, den, dar, ok = tool
+    inner = (f'<span class="edh-thumb pdf">{suite_icon(glyph, 40)}'
+             f'<span class="edh-badge{" ok" if ok else ""}">{t("Works in your browser", "بيشتغل في المتصفح") if ok else t("Coming soon", "قادم قريبًا")}</span></span>'
+             f'<span class="edh-ct">{t(en, ar)}</span><span class="edh-cd">{t(den, dar)}</span>')
+    if not ok:
+        return f'<span class="edh-card big" aria-disabled="true" data-pdf-card="{k}">{inner}</span>'
+    return f'<a class="edh-card big" href="{p.account("pdfdraft/")}#{k}" data-pdf-tool="{k}">{inner}</a>'
+
+def search_index(p):
+    """Everything the header search can find: apps, PDF tools, quick actions and pages."""
+    t = p.t; rows = []
+    for a in APPS:
+        href = p.account('pdfdraft/') if a['k'] == 'pdfdraft' else p.href('create/') if a['k'] == 'quickdraft' else p.href('apps/' + a['k'] + '/')
+        rows.append({'t': a['n'], 's': t('App', 'تطبيق') + ' · ' + cat(p, a['cat']), 'h': href, 'k': 'app', 'c': a['c']})
+    for tool in PDF_TOOLS:
+        if tool[7]:
+            rows.append({'t': t(tool[3], tool[4]), 's': 'PDFDraft · ' + t(tool[5], tool[6]),
+                         'h': p.account('pdfdraft/') + '#' + tool[0], 'k': 'pdf', 'c': '#FF5A4E'})
+    for a in QD_ACTIONS:
+        if a[4] and not a[0].startswith('pdf'):
+            rows.append({'t': t(a[2], a[3]), 's': 'QuickDraft · ' + t(a[6], a[7]),
+                         'h': p.href('create/') + '#' + a[0], 'k': 'quick', 'c': a[8]})
+    for label, href in [('Draft AI', p.account('home/') + '#draft-ai'),
+                        (t('Your files', 'ملفاتك'), p.account('files/')), (t('Your apps', 'تطبيقاتك'), p.account('apps/')),
+                        (t('Create', 'إنشاء'), p.href('create/')), (t('Discover', 'اكتشف'), p.account('discover/')),
+                        (t('Account settings', 'إعدادات الحساب'), p.account()), (t('Downloads', 'التنزيلات'), p.account('downloads/')),
+                        (t('Help', 'المساعدة'), 'https://help.effectdraft.com/' + p.root),
+                        (t('Learn', 'تعلّم'), p.href('learn/')), (t('Draft Fonts', 'Draft Fonts'), p.fonts())]:
+        rows.append({'t': label, 's': 'EffectDraft', 'h': href, 'k': 'page', 'c': '#74AAFF'})
+    return json.dumps(rows, ensure_ascii=False).replace('</', '<\\/')
+
+
+def hub_shell(p, active, main, aside='', title=('', ''), desc='', scripts=('suite-web.js', 'cloud-files.js'), wide=False):
     """EffectDraft on the web (account.effectdraft.com and effectdraft.com/create/): one shell for every signed-in page.
-    The layout follows the web home of a creative suite (app switcher, header, icon rail, rounded panel, side column);
-    the identity is EffectDraft's own: the Suite blue #74AAFF, Barlow and Vazirmatn, our icons and app icons,
-    and DraftUI's grey tokens. active: home, apps, files, create, discover."""
+    head() already loads css/type.css + css/site.css on every page (Thmanyah for Arabic); suite-web.css
+    must therefore not override the Arabic family — it only lays the shell out. active: home, apps,
+    files, pdfdraft, create, discover."""
     t = p.t; later = t('Coming soon', 'قادم قريبًا')
     names = {'home': 'EffectDraft', 'quickdraft': 'QuickDraft', 'filmdraft-pro': 'FilmDraft Pro', 'motiondraft-pro': 'MotionDraft Pro',
              'fotodraft': 'FotoDraft', 'audiodraft': 'AudioDraft', 'vectordraft': 'VectorDraft', 'pdfdraft': 'PDFDraft'}
+    def app_href(k):
+        return (p.account('home/') if k == 'home' else p.href('create/') if k == 'quickdraft'
+                else p.account('pdfdraft/') if k == 'pdfdraft' else p.href('apps/' + k + '/'))
+    def is_on(k):
+        return ((k == 'home' and active in ('home', 'apps', 'files', 'discover')) or
+                (k == 'quickdraft' and active == 'create') or (k == 'pdfdraft' and active == 'pdfdraft'))
     def sw(k, icon):
-        href = p.account('home/') if k == 'home' else p.href('create/') if k == 'quickdraft' else p.href('apps/' + k + '/')
-        on = (k == 'home' and active in ('home', 'apps', 'files', 'discover')) or (k == 'quickdraft' and active == 'create')
-        return f'<a class="edh-sw{" on" if on else ""}" href="{href}">{suite_app_icon(icon, 40)}<span>{E(names[k])}</span></a>'
+        return f'<a class="edh-sw{" on" if is_on(k) else ""}" href="{app_href(k)}">{suite_app_icon(icon, 40)}<span>{E(names[k])}</span></a>'
+    strip = ''.join(f'<a class="edh-strip-i{" on" if is_on(k) else ""}" href="{app_href(k)}" title="{E(names[k])}">{suite_app_icon(icon, 26)}<span>{E(names[k])}</span></a>'
+                    for k, icon in HUB_APPS)
+    desk = ''.join(f'<a class="edh-desk-i" href="{p.href("apps/" + a["k"] + "/")}">{suite_app_icon(a["k"], 30)}<span>{E(a["n"])}</span></a>' for a in APPS)
     rail_item = lambda k, glyph, label, href: f'<a class="edh-ri{" on" if active == k else ""}" href="{href}"{" aria-current=page" if active == k else ""}><span class="edh-rb">{suite_icon(glyph, 20)}</span><span class="edh-rl">{label}</span></a>'
     rail = (rail_item('home', 'home', t('Home', 'الرئيسية'), p.account('home/')) + rail_item('apps', 'apps', t('Apps', 'التطبيقات'), p.account('apps/'))
-            + rail_item('files', 'files', t('Files', 'الملفات'), p.account('files/')) + rail_item('create', 'sparkle', t('Create', 'إنشاء'), p.href('create/'))
+            + rail_item('files', 'files', t('Files', 'الملفات'), p.account('files/')) + rail_item('pdfdraft', 'pdf', 'PDFDraft', p.account('pdfdraft/'))
+            + rail_item('create', 'sparkle', t('Create', 'إنشاء'), p.href('create/'))
             + rail_item('discover', 'discover', t('Discover', 'اكتشف'), p.account('discover/')))
+    menu_item = lambda href, glyph, label, sub='': (f'<a class="edh-ami" href="{href}"><span class="edh-ami-ic">{suite_icon(glyph, 18)}</span>'
+        f'<span class="edh-ami-t"><b>{label}</b>{f"<span>{sub}</span>" if sub else ""}</span></a>')
+    account_menu = f'''<span class="edh-avmenu" data-avmenu hidden role="menu">
+<span class="edh-am-head"><span class="edh-av lg"><img data-esw="avatar" alt="" hidden><span data-esw="initial">E</span></span>
+<span class="edh-am-id"><b data-me-name>{t("Your account", "حسابك")}</b><span data-me-email dir="ltr"></span>
+<span class="edh-am-plan" data-me-plan>{t("Free with your account", "مجاني بحسابك")}</span></span></span>
+<a class="edh-btn sm edh-am-manage" href="{p.account()}">{t("Manage your account", "إدارة حسابك")}</a>
+<span class="edh-am-store" data-cloud-meter></span>
+<span class="edh-am-sep"></span>
+{menu_item(p.account(), 'user', t('Profile and settings', 'الملف والإعدادات'))}
+{menu_item(p.account('apps/'), 'apps', t('Your apps', 'تطبيقاتك'), t('All 19, free', 'الـ 19 كلهم، مجانًا'))}
+{menu_item(p.account('files/'), 'files', t('Files and storage', 'الملفات والتخزين'), '500 MB')}
+{menu_item(p.account('pdfdraft/'), 'pdf', 'PDFDraft', t('PDF tools on the web', 'أدوات PDF على الويب'))}
+{menu_item(p.account('downloads/'), 'download', t('Downloads', 'التنزيلات'))}
+{menu_item(p.href('plans/'), 'sparkle', t('What you get', 'إيه اللي بتاخده'), t('Free, no card', 'مجاني، من غير كارت'))}
+<span class="edh-am-sep"></span>
+{menu_item('https://help.effectdraft.com/' + p.root, 'help', t('Help', 'المساعدة'))}
+<a class="edh-ami" href="{p.other()}"><span class="edh-ami-ic">{suite_icon('type', 18)}</span><span class="edh-ami-t"><b>{t('العربية', 'English')}</b></span></a>
+<button type="button" class="edh-ami danger" data-avout><span class="edh-ami-ic">{suite_icon('close', 18)}</span><span class="edh-ami-t"><b>{t('Sign out', 'تسجيل الخروج')}</b></span></button>
+</span>'''
     shell = f'''<div class="edh" id="main" data-signin="{p.account('signin/')}">
-<div class="edh-splash" aria-hidden="true">{suite_app_icon("effectdraft-suite", 72)}</div>
+<div class="edh-splash" aria-hidden="true">{e_mark(84, 'edh-emark splash')}</div>
 <header class="edh-top"><div class="edh-launch"><button type="button" class="edh-ib" data-launch aria-expanded="false" aria-label="{t("EffectDraft apps", "تطبيقات EffectDraft")}">{suite_icon("grid", 20)}</button>
-<div class="edh-pop" data-pop hidden><div class="edh-popg">{"".join(sw(k, i) for k, i in HUB_APPS)}</div><a class="edh-popall" href="{p.account('apps/')}">{t("All 19 apps", "كل الـ 19 تطبيق")}</a></div></div>
-<a class="edh-logo" href="{p.account('home/')}"><img src="{p.asset("brand/effectdraft-logo-white.svg")}" alt="EffectDraft" width="132" height="18"></a>
-<label class="edh-search"><span class="edh-sic">{suite_icon("search", 18)}</span><input type="search" data-search{" data-go=" + chr(34) + p.account("apps/") + chr(34) if active != "apps" else ""} placeholder="{t("Search EffectDraft", "دوّر في EffectDraft")}" aria-label="{t("Search EffectDraft", "دوّر في EffectDraft")}"></label>
-<div class="edh-acts"><a class="edh-pill" href="https://get.effectdraft.com/{p.root}">{t("Desktop apps", "تطبيقات الكمبيوتر")}</a>
+<div class="edh-pop" data-pop hidden><p class="edh-pop-h">{t("EffectDraft apps", "تطبيقات EffectDraft")}</p><div class="edh-popg">{"".join(sw(k, i) for k, i in HUB_APPS)}</div>
+<a class="edh-popall" href="{p.account('apps/')}">{t("All 19 apps", "كل الـ 19 تطبيق")}</a></div></div>
+<a class="edh-logo" href="{p.account('home/')}" aria-label="EffectDraft">{e_mark(30)}<img src="{p.asset("brand/effectdraft-logo-white.svg")}" alt="EffectDraft" width="132" height="18"></a>
+<nav class="edh-strip" aria-label="{t("Apps", "التطبيقات")}">{strip}</nav>
+<div class="edh-searchwrap"><label class="edh-search"><span class="edh-sic">{suite_icon("search", 18)}</span><input type="search" data-search autocomplete="off" placeholder="{t("Search apps, tools and pages", "دوّر في التطبيقات والأدوات والصفحات")}" aria-label="{t("Search EffectDraft", "دوّر في EffectDraft")}"><kbd>Ctrl K</kbd></label>
+<div class="edh-searchpop" data-search-pop hidden></div></div>
+<div class="edh-acts"><span class="edh-desk-wrap"><button type="button" class="edh-pill" data-desktop aria-expanded="false">{suite_icon("laptop", 16)}{t("Desktop apps", "تطبيقات الكمبيوتر")}</button>
+<span class="edh-desk" data-desk-pop hidden><span class="edh-desk-h">{suite_app_icon("effectdraft-suite", 36)}<span><b>EffectDraft Suite</b><span>{t("Installs and updates every app on Windows 11.", "بيثبّت كل التطبيقات ويحدّثها على Windows 11.")}</span></span>
+<a class="edh-btn sm" href="https://get.effectdraft.com/{p.root}">{t("Get Suite", "نزّل Suite")}</a></span>
+<span class="edh-desk-g">{desk}</span>
+<a class="edh-popall" href="{p.account('apps/')}">{t("See all apps and what is coming", "شوف كل التطبيقات واللي جاي")}</a></span></span>
 <a class="edh-ib" href="https://help.effectdraft.com/{p.root}" aria-label="{t("Help", "المساعدة")}" title="{t("Help", "المساعدة")}">{suite_icon("help", 20)}</a>
 <button type="button" class="edh-ib" disabled aria-label="{t("Notifications", "الإشعارات")}" title="{t("Notifications", "الإشعارات")} — {later}">{suite_icon("bell", 20)}</button>
-<span class="edh-avwrap"><button type="button" class="edh-av" data-avbtn aria-haspopup="true" aria-expanded="false" aria-label="{t("Your account", "حسابك")}"><img data-esw="avatar" alt="" hidden><span data-esw="initial">E</span></button><span class="edh-avmenu" data-avmenu hidden><a href="{p.account()}">{t("Settings", "الإعدادات")}</a><button type="button" data-avout>{t("Sign out", "تسجيل الخروج")}</button></span></span></div></header>
+<span class="edh-avwrap"><button type="button" class="edh-av" data-avbtn aria-haspopup="true" aria-expanded="false" aria-label="{t("Your account", "حسابك")}"><img data-esw="avatar" alt="" hidden><span data-esw="initial">E</span></button>{account_menu}</span></div></header>
 <div class="edh-body"><nav class="edh-rail" aria-label="{t("Main", "الرئيسية")}">{rail}</nav>
 <div class="edh-panel{" wide" if wide else ""}"><main class="edh-main">{main}</main>{aside}</div></div></div>
+<script type="application/json" id="edh-index">{search_index(p)}</script>
 '''
     body = (head(p, title[0] if p.L == 'en' else title[1], desc, desc, css=('css/draftui.css', 'css/suite-web.css'))
             .replace('<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">', '<meta name="robots" content="noindex, nofollow">', 1)
             .replace('<body>', '<body class="edh-page">', 1)
-            + shell + ''.join(f'<script src="{p.asset("js/" + sc)}"></script>\n' for sc in scripts) + '</body>\n</html>\n')
+             + shell + ''.join(f'<script src="{p.asset("js/" + sc)}"></script>\n' for sc in scripts) + '</body>\n</html>\n')
     write(p, body)
 
 def hub_tabs(items, attr='data-tab'):
@@ -794,18 +909,31 @@ def hub_tabs(items, attr='data-tab'):
 def hub_chip(k, glyph, label, on=False):
     return f'<button type="button" class="edh-chip{" on" if on else ""}" data-filter="{E(k)}" aria-pressed="{str(on).lower()}">{suite_icon(glyph, 18)}<span>{label}</span></button>'
 
-QD_ACTIONS = [  # key, icon, en, ar, works now, tab
-    ('resize', 'image', 'Resize image', 'غيّر مقاس الصورة', True, 'quick'), ('crop', 'grid', 'Crop image', 'قص الصورة', True, 'quick'),
-    ('convert', 'refresh', 'Convert image', 'حوّل الصورة', True, 'quick'), ('removebg', 'sparkle', 'Remove background', 'شيل الخلفية', False, 'quick'),
-    ('gif', 'video', 'Convert to GIF', 'حوّل لـ GIF', False, 'quick'), ('trim', 'film', 'Trim video', 'قص الفيديو', False, 'quick'),
-    ('pdf', 'pdf', 'Combine PDFs', 'ادمج ملفات PDF', False, 'pdf'), ('pdfimg', 'pdf', 'PDF to image', 'PDF لصورة', False, 'pdf'),
-    ('post', 'palette', 'Social post', 'بوست سوشيال', False, 'templates'), ('flyer', 'type', 'Flyer', 'فلاير', False, 'templates')]
+QD_ACTIONS = [  # key, icon, en, ar, works now, tab, desc en, desc ar, colour
+    ('resize', 'image', 'Resize image', 'غيّر مقاس الصورة', True, 'quick', 'Exact pixels, or a ready size for a post, story or thumbnail.', 'بكسلات بالظبط، أو مقاس جاهز لبوست أو ستوري أو صورة مصغّرة.', '#E4F25A'),
+    ('crop', 'grid', 'Crop image', 'قص الصورة', True, 'quick', 'Square, portrait, story, wide or photo shape.', 'مربع، طولي، ستوري، عريض أو شكل صورة.', '#39C9D6'),
+    ('convert', 'refresh', 'Convert image', 'حوّل الصورة', True, 'quick', 'PNG, JPG and WebP, with the quality you pick.', 'PNG وJPG وWebP، بالجودة اللي تختارها.', '#2FB983'),
+    ('pdf-merge', 'pdf', 'Merge PDFs', 'ادمج ملفات PDF', True, 'pdf', 'Several PDFs into one file, in PDFDraft.', 'كذا ملف PDF في ملف واحد، في PDFDraft.', '#FF5A4E'),
+    ('pdf-images', 'image', 'Images to PDF', 'صور إلى PDF', True, 'pdf', 'Turn pictures into one PDF, in PDFDraft.', 'حوّل الصور لـ PDF واحد، في PDFDraft.', '#F3743F'),
+    ('pdf-organize', 'list', 'Organize PDF pages', 'رتّب صفحات PDF', True, 'pdf', 'Move, rotate and delete pages, in PDFDraft.', 'حرّك الصفحات ودوّرها واحذف منها، في PDFDraft.', '#D65BFF'),
+    ('pdf-text', 'book', 'PDF to text', 'PDF لنص', True, 'pdf', 'Pull the words out of a PDF, in PDFDraft.', 'طلّع الكلام من PDF، في PDFDraft.', '#F0A34A'),
+    ('removebg', 'sparkle', 'Remove background', 'شيل الخلفية', False, 'quick', 'Cut the subject out of the picture.', 'قص العنصر من الصورة.', '#9DB4FF'),
+    ('gif', 'video', 'Convert to GIF', 'حوّل لـ GIF', False, 'quick', 'A short clip as a looping GIF.', 'مقطع قصير كـ GIF بيلف.', '#62E8C0'),
+    ('trim', 'film', 'Trim video', 'قص الفيديو', False, 'quick', 'Keep the part you want, drop the rest.', 'خلّي الجزء اللي عايزه وشيل الباقي.', '#F0A34A'),
+    ('post', 'palette', 'Social post', 'بوست سوشيال', False, 'templates', 'Start from a ready post layout.', 'ابدأ من تصميم بوست جاهز.', '#E86DB1'),
+    ('flyer', 'type', 'Flyer', 'فلاير', False, 'templates', 'A one-page flyer, ready to print.', 'فلاير صفحة واحدة، جاهز للطباعة.', '#978DA7')]
 
-def qd_card(p, k, glyph, en, ar, ok, href=''):
+def qd_card(p, k, glyph, en, ar, ok, tab='quick', den='', dar='', color='#74AAFF'):
     t = p.t; later = t('Coming soon', 'قادم قريبًا')
-    inner = f'<span class="edh-thumb">{suite_icon(glyph, 34)}</span><span class="edh-ct">{t(en, ar)}</span>' + ('' if ok else f'<span class="edh-soon">{later}</span>')
-    if not ok: return f'<span class="edh-card" aria-disabled="true" title="{E(later)}">{inner}</span>'
-    return f'<a class="edh-card" href="{href or p.href("create/") + "#" + k}" data-act="{k}">{inner}</a>'
+    inner = (f'<span class="edh-thumb" style="--tc:{color}">{suite_icon(glyph, 44)}'
+             f'<span class="edh-badge{" ok" if ok else ""}">{t("In your browser", "في المتصفح") if ok else later}</span></span>'
+             f'<span class="edh-ct">{t(en, ar)}</span><span class="edh-cd">{t(den, dar)}</span>')
+    if not ok:
+        return f'<span class="edh-card big" aria-disabled="true" title="{E(later)}">{inner}</span>'
+    if k.startswith('pdf-'):
+        tool = {'pdf-merge': 'merge', 'pdf-images': 'images-to-pdf', 'pdf-organize': 'organize', 'pdf-text': 'extract-text'}[k]
+        return f'<a class="edh-card big" href="{p.account("pdfdraft/")}#{tool}">{inner}</a>'
+    return f'<a class="edh-card big" href="{p.href("create/")}#{k}" data-act="{k}">{inner}</a>'
 
 def suite_home(L):
     """Home (account.effectdraft.com/home/)."""
@@ -815,23 +943,35 @@ def suite_home(L):
             ('Documents and PDF', t('Document', 'مستندات')), ('3D', '3D')]
     cat_of = {k: en for en, ar, ks in SUITE_CATS for k in ks}
     tiles = ''.join(f'<a class="edh-mini" href="{p.href("apps/" + a["k"] + "/")}" data-cat="{E(cat_of[a["k"]])}">{suite_app_icon(a["k"], 36)}<span class="nw">{E(a["n"])}</span></a>' for a in APPS)
-    cards = ''.join(qd_card(p, *a[:5]) for a in QD_ACTIONS if a[5] == 'quick')
+    cards = ''.join(qd_card(p, *a) for a in QD_ACTIONS if a[5] == 'quick' and a[4])
+    pdf_cards = ''.join(pdf_tool_card(p, PDF_TOOL[k]) for k in ('merge', 'images-to-pdf', 'organize', 'extract-text'))
     main = f'''
 <section class="edh-hero"><span class="edh-hk">{t("Every effect starts as a draft", "كل أثر بيبدأ بمسودة")}</span><h1 class="edh-hh">{t("Make. Edit. Share.", "اعمل. عدّل. شارك.")}</h1>
-<div class="edh-prompt"><span class="edh-pl">Draft AI</span><textarea disabled placeholder="{t("Describe what you want to make…", "اوصف اللي عايز تعمله…")}" title="{t("Draft AI is coming soon", "Draft AI قادم قريبًا")}"></textarea>
-<button type="button" class="edh-gen" disabled title="{t("Draft AI is coming soon", "Draft AI قادم قريبًا")}">{suite_icon("sparkle", 18)}{t("Generate", "ولّد")}</button></div></section>
+<div class="edh-ai" id="draft-ai" data-ai><div class="edh-prompt"><span class="edh-pl">Draft AI</span><textarea data-ai-prompt maxlength="6000" placeholder="{t("Describe what you want to make…", "اوصف اللي عايز تعمله…")}" aria-label="Draft AI"></textarea>
+<div class="edh-ai-models" data-ai-models role="radiogroup" aria-label="{t("Draft AI model, by app", "نموذج Draft AI، حسب البرنامج")}"></div>
+<button type="button" class="edh-gen" data-ai-send>{suite_icon("sparkle", 18)}{t("Generate", "ولّد")}</button></div>
+<div class="edh-ai-starters">
+<button type="button" class="edh-ai-starter" data-ai-starter="{t("Write a 30-second FilmDraft Pro script about ", "اكتب سكريبت 30 ثانية لـ FilmDraft Pro عن ")}" data-ai-model="nvidia/nemotron-3-ultra-550b-a55b:free">{t("FilmDraft script", "سكريبت FilmDraft")}</button>
+<button type="button" class="edh-ai-starter" data-ai-starter="{t("Summarise this text from my files: ", "لخّص النص ده من ملفاتي: ")}" data-ai-model="dots-studio/dots-3-note-preview:free">{t("Summarise from my files", "لخّص من ملفاتي")}</button>
+<button type="button" class="edh-ai-starter" data-ai-starter="{t("Arabic captions for a FotoDraft photo of ", "كابشن عربي لصورة FotoDraft عن ")}" data-ai-model="google/gemma-4-31b-it:free">{t("FotoDraft captions", "كابشن FotoDraft")}</button>
+<button type="button" class="edh-ai-starter" data-ai-starter="{t("Help me organise this PDF in PDFDraft: ", "ساعدني أرتب الـ PDF ده في PDFDraft: ")}" data-ai-model="nvidia/nemotron-3.5-super-vl:free">{t("Organise a PDF", "رتّب PDF")}</button>
+<a class="edh-ai-starter link" href="{p.account("files/")}">{t("Your files · 500 MB", "ملفاتك · 500 MB")}</a></div>
+<p class="edh-ai-meta" data-ai-meta>{t("Free models · 20 answers a day", "نماذج مجانية · 20 إجابة في اليوم")}</p>
+<div class="edh-ai-result" data-ai-result hidden aria-live="polite"></div></div></section>
 {hub_tabs(tabs)}
 <section class="edh-box"><span class="edh-boxic">{suite_app_icon("effectdraft-suite", 40)}</span><div class="edh-boxt"><b>{t("Your EffectDraft apps", "تطبيقات EffectDraft بتاعتك")}</b><span>{t("Install and update every app with EffectDraft Suite, or", "ثبّت كل التطبيقات وحدّثها بـ EffectDraft Suite، أو")} <a href="{p.account("apps/")}">{t("view all apps", "شوف كل التطبيقات")}</a>.</span></div>
 <button type="button" class="edh-btn" disabled title="{E(soon)}">{t("Get EffectDraft Suite", "نزّل EffectDraft Suite")}</button></section>
 <div class="edh-minis" data-minis>{tiles}</div>
-<section class="edh-sec"><div class="edh-sh"><h2>{t("More ways to create", "طرق أكتر للإنشاء")}</h2><a href="{p.href("create/")}">{t("View all", "شوف الكل")}</a></div><div class="edh-cards">{cards}</div></section>
+<section class="edh-sec"><div class="edh-sh"><h2>{t("More ways to create", "طرق أكتر للإنشاء")}</h2><a href="{p.href("create/")}">{t("View all", "شوف الكل")}</a></div><div class="edh-cards big">{cards}</div></section>
+<section class="edh-sec"><div class="edh-sh"><h2>PDFDraft {t("on the web", "على الويب")}</h2><a href="{p.account("pdfdraft/")}">{t("Open PDFDraft", "افتح PDFDraft")}</a></div><div class="edh-cards big">{pdf_cards}</div></section>
 '''
     aside = f'''<aside class="edh-aside">
 <div class="edh-promo">{suite_app_icon("effectdraft-suite", 28)}<div><b>{t("Every app. Free.", "كل التطبيقات. مجانًا.")}</b><span>{t("Video, motion, photo, design, documents and 3D, with one account.", "فيديو وموشن وصور وتصميم ومستندات و3D، بحساب واحد.")}</span></div>
 <a class="edh-btn sm" href="{p.account("apps/")}">{t("See all apps", "شوف كل التطبيقات")}</a></div>
 <div class="edh-recent"><div class="edh-sh"><h2>{t("Recent files", "الملفات الأخيرة")}</h2><a class="edh-ib" href="{p.href("create/")}" aria-label="{t("Create", "إنشاء")}">{suite_icon("plus", 18)}</a></div>
-<div class="edh-empty sm">{suite_icon("files", 40)}<b>{t("No files yet", "لسه مفيش ملفات")}</b><span>{t("Files you make here stay on your computer.", "الملفات اللي بتعملها هنا بتفضل على جهازك.")}</span></div></div></aside>'''
-    hub_shell(p, 'home', main, aside, title=('Home — EffectDraft', 'الرئيسية — EffectDraft'), desc=t('Your EffectDraft home.', 'صفحتك الرئيسية في EffectDraft.'))
+<div data-cloud-list="recent" data-limit="5"></div><a class="edh-link" href="{p.account("files/")}">{t("View all files", "شوف كل الملفات")}</a></div></aside>'''
+    hub_shell(p, 'home', main, aside, title=('Home — EffectDraft', 'الرئيسية — EffectDraft'), desc=t('Your EffectDraft home.', 'صفحتك الرئيسية في EffectDraft.'),
+              scripts=('suite-web.js', 'cloud-files.js', 'draft-ai.js'))
 
 def suite_web(L):
     """Apps (account.effectdraft.com/apps/)."""
@@ -849,7 +989,10 @@ def suite_web(L):
         return (f'<article class="edh-app" data-cat="{E(cat_of[a["k"]])}" data-name="{E(a["n"].lower())}"><div class="edh-apph">{suite_app_icon(a["k"], 40)}<div><b>{E(a["n"])}</b><span>{t("Desktop", "كمبيوتر")}</span></div>'
                 f'<button type="button" class="edh-ib" disabled aria-label="{E(t("More actions for ", "إجراءات أكتر لـ ") + a["n"])}" title="{E(why)}">{suite_icon("more", 18)}</button></div>'
                 f'<p>{E(d)}</p><a class="edh-link" href="{p.href("apps/" + a["k"] + "/")}">{t("View product details", "تفاصيل التطبيق")}</a>'
-                f'<div class="edh-appf"><span class="edh-tag{" blue" if first else ""}">{t("Coming very soon", "قادم قريبًا جدًا") if first else later}</span><button type="button" class="edh-btn sm" disabled title="{E(why)}">{t("Install", "تثبيت")}</button></div></article>')
+                f'<div class="edh-appf"><span class="edh-tag{" blue" if first else ""}">{t("Coming very soon", "قادم قريبًا جدًا") if first else later}</span>' +
+                (f'<a class="edh-btn sm" href="{p.account("pdfdraft/")}">{t("Open on the web", "افتح على الويب")}</a>' if a['k'] == 'pdfdraft'
+                 else f'<a class="edh-btn sm" href="{p.href("create/")}">{t("Open on the web", "افتح على الويب")}</a>' if a['k'] == 'quickdraft'
+                 else f'<button type="button" class="edh-btn sm" disabled title="{E(why)}">{t("Install", "تثبيت")}</button>') + '</div></article>')
     main = f'''
 <div class="edh-chips">{chips}</div>
 <section class="edh-sec"><div class="edh-sh"><h2>{t("Apps", "التطبيقات")} <span class="edh-n">19</span></h2></div>
@@ -859,14 +1002,23 @@ def suite_web(L):
     hub_shell(p, 'apps', main, title=('Apps — EffectDraft', 'التطبيقات — EffectDraft'), desc=t('Every EffectDraft app.', 'كل تطبيقات EffectDraft.'), wide=True)
 
 def suite_files(L):
-    """Files (account.effectdraft.com/files/): there is no cloud storage, so files stay on the computer."""
-    p = Page(L, 'account/files/'); t = p.t; later = t('Coming soon', 'قادم قريبًا')
-    sub = lambda glyph, label, on=False: (f'<span class="edh-si{" on" if on else ""}"{"" if on else " aria-disabled=true title=" + chr(34) + E(later) + chr(34)}>{suite_icon(glyph, 18)}<span>{label}</span></span>')
+    """Files (account.effectdraft.com/files/): your 500 MB, through /api/cloud/files.
+    cloud-files.js fills the lists and the meter, and says plainly if the Worker
+    does not serve the API yet."""
+    p = Page(L, 'account/files/'); t = p.t
+    sub = lambda k, glyph, label, on=False: (f'<button type="button" class="edh-si{" on" if on else ""}" data-files-tab="{k}" aria-pressed="{str(on).lower()}">{suite_icon(glyph, 18)}<span>{label}</span></button>')
     main = f'''
-<div class="edh-split"><nav class="edh-sub" aria-label="{t("Files", "الملفات")}">{sub("files", t("Your files", "ملفاتك"), True)}{sub("people", t("Shared with you", "متشارك معاك"))}{sub("library", t("Libraries", "المكتبات"))}{sub("history", t("History", "السجل"))}{sub("link", t("Review links", "روابط المراجعة"))}{sub("trash", t("Deleted", "المحذوف"))}
-<span class="edh-subf">{t("Stored on this computer", "متخزّن على الجهاز ده")}</span></nav>
-<div class="edh-fmain"><div class="edh-sh"><h1 class="edh-h1">{t("Your files", "ملفاتك")}</h1><a class="edh-btn ghost sm" href="{p.href("create/")}">{suite_icon("plus", 16)}{t("Add", "أضف")}</a></div>
-<div class="edh-empty big">{suite_icon("files", 72)}<b>{t("No files to show", "مفيش ملفات تتعرض")}</b><span>{t("EffectDraft keeps no files in the cloud. What you make in the apps and in QuickDraft stays on your computer.", "EffectDraft ما بيخزّنش ملفات على السحابة. اللي بتعمله في التطبيقات وفي QuickDraft بيفضل على جهازك.")}</span></div></div></div>
+<div class="edh-split" data-cloud><nav class="edh-sub" aria-label="{t("Files", "الملفات")}">{sub("all", "files", t("Your files", "ملفاتك"), True)}{sub("starred", "star", t("Starred", "المميزة بنجمة"))}{sub("shared", "people", t("Shared with you", "متشارك معاك"))}
+<span class="edh-subf"><span data-cloud-meter></span></span></nav>
+<div class="edh-fmain"><div class="edh-sh"><div><h1 class="edh-h1">{t("Your files", "ملفاتك")}</h1>
+<p class="edh-sub-t">{t("500 MB free with your account, for PDFs, images and project files.", "500MB مجانًا مع حسابك، لملفات PDF والصور والمشاريع.")}</p></div>
+<span class="edh-rowbtns"><a class="edh-btn ghost sm" href="{p.account("pdfdraft/")}">{suite_icon("pdf", 16)}PDFDraft</a>
+<label class="edh-btn sm edh-upload">{suite_icon("upload", 16)}{t("Upload", "ارفع")}<input type="file" multiple data-cloud-upload hidden></label></span></div>
+<p class="edh-muted" data-cloud-status role="status"></p>
+<div data-files-pane="all"><div data-cloud-list="all"></div></div>
+<div data-files-pane="starred" hidden><div data-cloud-list="starred"></div></div>
+<div data-files-pane="shared" hidden><div data-cloud-list="shared"></div></div>
+</div></div>
 '''
     hub_shell(p, 'files', main, title=('Files — EffectDraft', 'الملفات — EffectDraft'), desc=t('Your EffectDraft files.', 'ملفاتك في EffectDraft.'), wide=True)
 
@@ -894,14 +1046,14 @@ def quickdraft_web(L, path='create/'):
     a canvas in the browser. Nothing is uploaded. Signed-in only, free."""
     p = Page(L, path); t = p.t
     tabs = [('all', t('Featured', 'مميز')), ('quick', t('Quick actions', 'إجراءات سريعة')), ('templates', t('Templates', 'قوالب')), ('pdf', 'PDF')]
-    cards = ''.join(qd_card(p, *a[:5]).replace('class="edh-card"', f'class="edh-card" data-tabk="{a[5]}"', 1) for a in QD_ACTIONS)
+    cards = ''.join(qd_card(p, *a).replace('class="edh-card big"', f'class="edh-card big" data-tabk="{a[5]}"', 1) for a in QD_ACTIONS)
     presets = [('', t('Custom', 'مخصص')), ('1080x1080', t('Square post · 1080 × 1080', 'بوست مربع · 1080 × 1080')), ('1080x1350', t('Portrait post · 1080 × 1350', 'بوست طولي · 1080 × 1350')),
                ('1080x1920', t('Story or reel · 1080 × 1920', 'ستوري أو ريل · 1080 × 1920')), ('1280x720', t('Video thumbnail · 1280 × 720', 'صورة فيديو مصغّرة · 1280 × 720')), ('1920x1080', 'Full HD · 1920 × 1080')]
     ratios = [('1:1', t('Square 1:1', 'مربع 1:1')), ('4:5', t('Portrait 4:5', 'طولي 4:5')), ('9:16', t('Story 9:16', 'ستوري 9:16')), ('16:9', t('Wide 16:9', 'عريض 16:9')), ('3:2', t('Photo 3:2', 'صورة 3:2'))]
     main = f'''
 <div class="edh-sh"><div><h1 class="edh-h1">{t("Explore new ways to create", "اكتشف طرق جديدة للإنشاء")}</h1><p class="edh-sub-t">{t("QuickDraft runs in your browser. Your file never leaves your computer.", "QuickDraft بيشتغل في المتصفح. ملفك ما بيخرجش من جهازك.")}</p></div></div>
 {hub_tabs(tabs, 'data-ctab')}
-<section class="edh-sec"><div class="edh-cards" data-cards>{cards}</div></section>
+<section class="edh-sec"><div class="edh-cards big" data-cards>{cards}</div></section>
 <section class="qd-tool" data-tool hidden>
 <div class="edh-sh"><h2 data-tool-title></h2><button type="button" class="edh-ib" data-close aria-label="{t("Close", "اقفل")}">{suite_icon("close", 18)}</button></div>
 <label class="qd-drop" data-drop><input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif" data-file hidden>
@@ -922,7 +1074,46 @@ def quickdraft_web(L, path='create/'):
 </div></div></section>
 '''
     hub_shell(p, 'create', main, title=('Create — QuickDraft', 'إنشاء — QuickDraft'), desc=t('QuickDraft quick actions: resize, crop and convert images in your browser, free with an EffectDraft account.', 'إجراءات QuickDraft السريعة: غيّر مقاس الصور وقصها وحوّلها في المتصفح، مجانًا بحساب EffectDraft.'),
-              scripts=('suite-web.js', 'quickdraft.js'), wide=True)
+              scripts=('suite-web.js', 'cloud-files.js', 'quickdraft.js'), wide=True)
+
+def pdfdraft_page(L):
+    """PDFDraft on the web (account.effectdraft.com/pdfdraft/): hero, Discover / Tools / Edit /
+    Convert tabs, tool cards, an in-browser workspace (pdf-core.js + pdfdraft.js) and your
+    recent, starred and shared files. Nothing is uploaded to run a tool."""
+    p = Page(L, 'account/pdfdraft/'); t = p.t
+    tabs = [('discover', t('Discover', 'اكتشف')), ('tools', t('Tools', 'الأدوات')),
+            ('edit', t('Edit', 'عدّل')), ('convert', t('Convert', 'حوّل'))]
+    grid = lambda tab: '<div class="edh-cards big">' + ''.join(pdf_tool_card(p, x) for x in PDF_TOOLS if tab in x[1]) + '</div>'
+    files_sec = lambda kind, label, limit: f'''<section class="edh-sec"><div class="edh-sh"><h2>{label}</h2><a href="{p.account("files/")}">{t("View all", "شوف الكل")}</a></div><div data-cloud-list="{kind}" data-limit="{limit}"></div></section>'''
+    main = f'''
+<section class="edh-pdfhero"><div class="edh-pdfhero-t"><span class="edh-hk">PDFDraft {t("on the web", "على الويب")}</span>
+<h1 class="edh-hh">{t("Welcome", "أهلًا")}<span data-me-name-comma></span> <span data-me-name></span></h1>
+<p>{t("Merge, split, organize, sign and convert PDFs right here. Your file stays in your browser — nothing is uploaded to run a tool. Save the result to your computer, or to your 500 MB when cloud storage is on.", "ادمج وقسّم ورتّب ووقّع وحوّل ملفات PDF من هنا. ملفك بيفضل في متصفحك — مفيش حاجة بتترفع عشان أداة تشتغل. احفظ النتيجة على جهازك، أو في الـ 500MB بتاعتك لما التخزين السحابي يشتغل.")}</p>
+<div class="edh-rowbtns"><label class="edh-btn pri edh-upload">{suite_icon("upload", 18)}{t("Upload a PDF", "ارفع PDF")}<input type="file" accept="application/pdf,.pdf" multiple data-pdf-hero-upload hidden></label>
+<a class="edh-btn ghost" href="{p.account("files/")}">{suite_icon("files", 16)}{t("Your files", "ملفاتك")}</a></div>
+<p class="edh-muted" data-pdf-hero-note role="status"></p></div>{e_mark(148, 'edh-emark hero')}</section>
+{hub_tabs(tabs, 'data-pdftab')}
+<section class="qd-tool edh-pdfwork" data-pdf-work hidden>
+<div class="edh-sh"><div><h2 data-pdf-title></h2><p class="edh-muted" data-pdf-desc></p></div>
+<button type="button" class="edh-ib" data-pdf-close aria-label="{t("Close", "اقفل")}">{suite_icon("close", 18)}</button></div>
+<div data-pdf-body></div>
+<p class="edh-muted" data-pdf-status role="status"></p>
+<div data-pdf-result></div>
+</section>
+<div data-pdf-pane="discover"><section class="edh-sec"><div class="edh-sh"><h2>{t("Start here", "ابدأ من هنا")}</h2></div>{grid("discover")}</section>
+{files_sec("recent", t("Recent", "الأخيرة"), 6)}
+{files_sec("starred", t("Starred", "المميزة بنجمة"), 6)}
+{files_sec("shared", t("Shared with you", "متشارك معاك"), 6)}
+<section class="edh-sec"><div class="edh-sh"><h2>{t("Your storage", "تخزينك")}</h2><a href="{p.account("files/")}">{t("View all", "شوف الكل")}</a></div><div data-cloud-meter></div></section></div>
+<div data-pdf-pane="tools" hidden><section class="edh-sec">{grid("tools")}</section></div>
+<div data-pdf-pane="edit" hidden><section class="edh-sec">{grid("edit")}</section></div>
+<div data-pdf-pane="convert" hidden><section class="edh-sec">{grid("convert")}</section></div>
+'''
+    hub_shell(p, 'pdfdraft', main, title=('PDFDraft — EffectDraft', 'PDFDraft — EffectDraft'),
+              desc=t('PDFDraft on the web: merge, split, organize, sign and convert PDFs in your browser.',
+                     'PDFDraft على الويب: ادمج وقسّم ورتّب ووقّع وحوّل ملفات PDF في متصفحك.'),
+              scripts=('suite-web.js', 'cloud-files.js', 'pdf-core.js', 'pdfdraft.js'), wide=True)
+
 
 def checkout_page(L):
     p = Page(L, 'checkout/'); t = p.t
@@ -1273,7 +1464,7 @@ if __name__ == '__main__':
         home(L); apps_index(L); suite(L); draft_ai(L); plans(L); engine(L); overview(L); fonts(L)
         for k in APP: app_page(L, k)
         for k in ('signin', 'signup', 'forgot', 'verify', 'reset'): auth_page(L, k)
-        legal(L, 'privacy'); legal(L, 'terms'); legal(L, 'refund'); account_page(L); downloads_page(L); suite_web(L); suite_home(L); suite_files(L); suite_discover(L); quickdraft_web(L); quickdraft_web(L, 'quickdraft/'); checkout_page(L)
+        legal(L, 'privacy'); legal(L, 'terms'); legal(L, 'refund'); account_page(L); downloads_page(L); suite_web(L); suite_home(L); suite_files(L); pdfdraft_page(L); suite_discover(L); quickdraft_web(L); quickdraft_web(L, 'quickdraft/'); checkout_page(L)
         help_home(L); blog_home(L); developer(L); learn_home(L); status_page(L); community_page(L)
         community_thread(L)
         exchange_page(L); exchange_listing(L); exchange_submit(L)
