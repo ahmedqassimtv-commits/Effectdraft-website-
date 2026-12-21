@@ -91,7 +91,7 @@ html[dir=rtl] .edh-panel{margin:12px 0 0 12px}
 .edh-tab.on{color:var(--strong);font-weight:600}
 .edh-tab.on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--acc)}
 /* home */
-.edh-hero{margin:-28px -32px 0;padding:48px 40px 36px;display:flex;flex-direction:column;align-items:flex-start;gap:18px;background:linear-gradient(#74AAFF14 1px,transparent 1px) 0 0/24px 24px,linear-gradient(90deg,#74AAFF14 1px,transparent 1px) 0 0/24px 24px,linear-gradient(180deg,#10203d 0%,#14284b 60%,#1b1b1b 100%);border-bottom:1px solid #74AAFF26}
+.edh-hero{margin:-28px -32px 0;padding:48px 40px 36px;display:flex;flex-direction:column;align-items:flex-start;gap:18px;background:radial-gradient(720px 340px at 18% -10%,#74AAFF33,transparent 65%),linear-gradient(180deg,#10203d 0%,#14284b 60%,#1b1b1b 100%);border-bottom:1px solid #74AAFF26}
 .edh-hh{margin:0;font-size:40px;line-height:46px;font-weight:700;color:#fff;letter-spacing:-.01em;font-family:inherit}
 .edh-hk{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--acc2)}
 .edh-prompt{width:100%;max-width:760px;min-height:124px;box-sizing:border-box;position:relative;display:flex;flex-direction:column;padding:14px 16px 58px;border-radius:12px;background:#0b1428e6;box-shadow:inset 0 0 0 1px #74AAFF40}
@@ -107,7 +107,7 @@ html[dir=rtl] .edh-gen{right:auto;left:14px}
 .edh-mini:hover{background:#ffffff0d}
 .edh-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
 .edh-card{display:flex;flex-direction:column;gap:10px;color:var(--strong)}
-.edh-thumb{aspect-ratio:16/10;display:grid;place-items:center;border-radius:12px;color:var(--acc2);background:linear-gradient(#74AAFF12 1px,transparent 1px) 0 0/16px 16px,linear-gradient(90deg,#74AAFF12 1px,transparent 1px) 0 0/16px 16px,#13213b;box-shadow:inset 0 0 0 1px #74AAFF33}
+.edh-thumb{aspect-ratio:16/10;display:grid;place-items:center;border-radius:12px;color:var(--acc2);background:radial-gradient(220px 140px at 50% 0%,#74AAFF2e,transparent 70%),#13213b;box-shadow:inset 0 0 0 1px #74AAFF33}
 a.edh-card:hover .edh-thumb{box-shadow:inset 0 0 0 1.5px var(--acc);color:#fff}
 .edh-card[aria-disabled=true]{opacity:.55}
 .edh-ct{font-size:15px;font-weight:600}
@@ -191,3 +191,31 @@ a.edh-card:hover .edh-thumb{box-shadow:inset 0 0 0 1.5px var(--acc);color:#fff}
   .edh-h1{font-size:22px;line-height:28px}
 }
 @media (prefers-reduced-motion:reduce){.edh-splash svg{animation:none}.edh-splash{transition:none}}
+
+/* account picture: a menu, not a jump to settings */
+.edh-avwrap{position:relative;display:inline-flex}
+button.edh-av{border:0;padding:0;cursor:pointer;font-family:inherit}
+.edh-avmenu{position:absolute;z-index:40;top:42px;inset-inline-end:0;min-width:190px;padding:8px;border-radius:14px;background:#1f2533;box-shadow:0 18px 48px #0009,inset 0 0 0 1px #74AAFF33;display:flex;flex-direction:column}
+.edh-avmenu[hidden]{display:none}
+.edh-avmenu a,.edh-avmenu button{padding:10px 12px;border:0;border-radius:9px;background:none;color:var(--ink);font:inherit;font-weight:500;text-align:start;cursor:pointer}
+.edh-avmenu a:hover,.edh-avmenu button:hover{background:#ffffff0f;color:var(--strong)}
+/* launcher: the four squares sit centred in their circle */
+.edh-launch .edh-ib{width:38px;height:38px;border-radius:19px;background:#ffffff0d}
+.edh-launch .edh-ib:hover{background:#ffffff1a}
+.edh-launch .edh-ib svg{display:block}
+/* homepage effects on the account home: same reveal easing and rise as effectdraft.com */
+.edh .fx{opacity:0;transform:translateY(28px);transition:opacity .9s cubic-bezier(.2,.7,.2,1),transform .9s cubic-bezier(.2,.7,.2,1);transition-delay:var(--d,0ms)}
+.edh .fx.in{opacity:1;transform:none}
+.edh-card,.edh-app,.edh-tile,.edh-feat,.edh-mini{transition:transform .35s cubic-bezier(.2,.7,.2,1),background .3s,box-shadow .35s}
+a.edh-card:hover,.edh-app:hover,a.edh-tile:hover,.edh-feat:hover{transform:translateY(-3px)}
+.edh-logo{position:relative;overflow:hidden}
+.edh-logo::after{content:"";position:absolute;inset:-4px -40%;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.6) 50%,transparent 60%);mix-blend-mode:overlay;transform:translateX(-100%);pointer-events:none}
+.edh-logo:hover::after{transform:translateX(100%);transition:transform .9s cubic-bezier(.2,.7,.2,1)}
+.edh-btn{transition:transform .2s,background .3s}.edh-btn:not([disabled]):hover{transform:translateY(-1px)}
+/* loading mark: the E itself is untouched; it breathes with a shine sweep and a slim progress line */
+.edh-splash{flex-direction:column;gap:26px}
+.edh-splash svg{animation:edhload 1.6s cubic-bezier(.2,.7,.2,1) infinite;filter:drop-shadow(0 14px 34px #74AAFF55)}
+@keyframes edhload{0%{transform:scale(.92);opacity:.65}45%{transform:scale(1.04);opacity:1}100%{transform:scale(.92);opacity:.65}}
+.edh-splash::after{content:"";width:132px;height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,var(--acc),transparent) 160% 0/260% 100% no-repeat,#ffffff1a;animation:edhloadbar 1.6s cubic-bezier(.65,.05,0,1) infinite}
+@keyframes edhloadbar{from{background-position:160% 0,0 0}to{background-position:-60% 0,0 0}}
+@media (prefers-reduced-motion:reduce){.edh .fx{opacity:1;transform:none;transition:none}.edh-splash svg,.edh-splash::after{animation:none}}

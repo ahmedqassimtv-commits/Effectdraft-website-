@@ -777,7 +777,7 @@ def hub_shell(p, active, main, aside='', title=('', ''), desc='', scripts=('suit
 <div class="edh-acts"><a class="edh-pill" href="https://get.effectdraft.com/{p.root}">{t("Desktop apps", "تطبيقات الكمبيوتر")}</a>
 <a class="edh-ib" href="https://help.effectdraft.com/{p.root}" aria-label="{t("Help", "المساعدة")}" title="{t("Help", "المساعدة")}">{suite_icon("help", 20)}</a>
 <button type="button" class="edh-ib" disabled aria-label="{t("Notifications", "الإشعارات")}" title="{t("Notifications", "الإشعارات")} — {later}">{suite_icon("bell", 20)}</button>
-<a class="edh-av" href="{p.account()}" aria-label="{t("Your account", "حسابك")}"><img data-esw="avatar" alt="" hidden><span data-esw="initial">E</span></a></div></header>
+<span class="edh-avwrap"><button type="button" class="edh-av" data-avbtn aria-haspopup="true" aria-expanded="false" aria-label="{t("Your account", "حسابك")}"><img data-esw="avatar" alt="" hidden><span data-esw="initial">E</span></button><span class="edh-avmenu" data-avmenu hidden><a href="{p.account()}">{t("Settings", "الإعدادات")}</a><button type="button" data-avout>{t("Sign out", "تسجيل الخروج")}</button></span></span></div></header>
 <div class="edh-body"><nav class="edh-rail" aria-label="{t("Main", "الرئيسية")}">{rail}</nav>
 <div class="edh-panel{" wide" if wide else ""}"><main class="edh-main">{main}</main>{aside}</div></div></div>
 '''

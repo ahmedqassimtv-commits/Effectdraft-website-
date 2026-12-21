@@ -328,7 +328,7 @@ const renderMe = u => {
   const base = link.getAttribute('href').replace(/account\/signin\/index\.html$/, ''), name = (u.name || u.email || 'E').trim();
   const T = (en, ar) => AR ? ar : en, owner = !!u.owner;
   link.outerHTML = `<div class="me${owner ? ' is-owner' : ''}">${owner ? `<span class="owner-badge">${T('Owner', 'المالك')}</span>` : ''}<button type="button" class="me-btn" aria-haspopup="true" aria-expanded="false" aria-label="${owner ? T('Owner account', 'حساب المالك') : T('Your account', 'حسابك')}">${u.avatar ? `<img class="me-img" src="${u.avatar}" alt="">` : name[0].toUpperCase()}</button>
-<div class="me-menu" hidden><b>${name.replace(/[<>&]/g, '')}${owner ? ` <span class="owner-badge">${T('Owner', 'المالك')}</span>` : ''}</b>${owner ? `<a class="owner-link" href="https://effectdraft.com/admin/">${T('Owner console', 'لوحة المالك')}</a>` : `<a href="https://account.effectdraft.com/${AR?'ar/':''}">${T('Your account', 'حسابك')}</a><a href="https://get.effectdraft.com/${AR?'ar/':''}">${T('Downloads', 'التنزيلات')}</a>`}<button type="button" data-out>${T('Sign out', 'تسجيل الخروج')}</button></div></div>`;
+<div class="me-menu" hidden><b>${name.replace(/[<>&]/g, '')}${owner ? ` <span class="owner-badge">${T('Owner', 'المالك')}</span>` : ''}</b>${owner ? `<a class="owner-link" href="https://effectdraft.com/admin/">${T('Owner console', 'لوحة المالك')}</a>` : `<a href="https://account.effectdraft.com/${AR?'ar/':''}home/">${T('EffectDraft Home', 'واجهة EffectDraft')}</a><a href="https://account.effectdraft.com/${AR?'ar/':''}">${T('Your account', 'حسابك')}</a><a href="https://get.effectdraft.com/${AR?'ar/':''}">${T('Downloads', 'التنزيلات')}</a>`}<button type="button" data-out>${T('Sign out', 'تسجيل الخروج')}</button></div></div>`;
   const me = nav.querySelector('.me'), btn = me.querySelector('.me-btn'), menu = me.querySelector('.me-menu');
   const open = on => { menu.hidden = !on; btn.setAttribute('aria-expanded', on); };
   btn.addEventListener('click', e => { e.stopPropagation(); open(menu.hidden); });
@@ -346,7 +346,7 @@ const renderMe = u => {
       mob.setAttribute('href', 'https://effectdraft.com/admin/'); mob.replaceChildren(rollLabel(T('Owner console', 'لوحة المالك')));
       outLi = extra('#', T('Sign out', 'تسجيل الخروج'));
     } else {
-      mob.setAttribute('href', `https://account.effectdraft.com/${document.documentElement.lang==='ar'?'ar/':''}`); mob.replaceChildren(rollLabel(T('Account', 'حسابي')));
+      mob.setAttribute('href', `https://account.effectdraft.com/${document.documentElement.lang==='ar'?'ar/':''}home/`); mob.replaceChildren(rollLabel(T('EffectDraft Home', 'واجهة EffectDraft')));
       outLi = extra('#', T('Sign out', 'تسجيل الخروج'));
       extra(`https://get.effectdraft.com/${document.documentElement.lang==='ar'?'ar/':''}`, T('Downloads', 'التنزيلات'));
     }
