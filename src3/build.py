@@ -154,16 +154,17 @@ def roll(text):
     return f'<span class="roll ch ar"><span class="sr">{E(text)}</span><span class="cs" aria-hidden="true">{"".join(out)}</span></span>'
 
 def nav(p, cur):
-    links = [('apps/', 'apps'), ('suite/', 'suite'), ('draft-ai/', 'ai'), ('fonts/', 'fonts'), ('plans/', 'plans')]
-    li = ''.join(f'<li><a href="{p.fonts() if k == 'fonts' else p.href(h)}"{" aria-current=page" if cur == k else ""}>{roll(p.w(k))}</a></li>' for h, k in links)
+    links = [('apps/', 'apps'), ('quickdraft/', 'web'), ('suite/', 'suite'), ('draft-ai/', 'ai'), ('fonts/', 'fonts'), ('plans/', 'plans')]
+    label = lambda k: p.t('Web apps', 'تطبيقات الويب') if k == 'web' else p.w(k)
+    li = ''.join(f'<li><a href="{p.fonts() if k == 'fonts' else p.href(h)}"{" aria-current=page" if cur == k else ""}>{roll(label(k))}</a></li>' for h, k in links)
     return f'''<header class="nav" id="nav">
 <div class="wrap">
 <a class="logo split" href="https://effectdraft.com/{p.root}" aria-label="{p.t("EffectDraft home", "الصفحة الرئيسية لـ EffectDraft")}"><span class="lg-a"><img src="{p.asset("brand/effectdraft-logo-white.svg")}" alt="EffectDraft" width="150" height="20"></span><span class="lg-b" aria-hidden="true"><img src="{p.asset("brand/effectdraft-logo-white.svg")}" alt="" width="150" height="20"></span></a>
-<ul id="menu"><li class="pill" aria-hidden="true"></li>{li}<li class="m-only"><a href="{p.account('signin/')}">{roll(p.t("Sign in", "تسجيل الدخول"))}</a></li><li class="m-only m-cta"><a class="btn wlb" data-waitlist-cta href="{p.href("plans/", "waitlist")}">{roll(p.w("waitlist"))}</a></li></ul>
+<ul id="menu"><li class="pill" aria-hidden="true"></li>{li}<li class="m-only"><a href="{p.account('signin/')}">{roll(p.t("Sign in", "تسجيل الدخول"))}</a></li><li class="m-only m-cta"><a class="btn wlb" data-start-cta data-home="{p.account("home/")}" data-label-in="{E(p.t("Open EffectDraft", "افتح EffectDraft"))}" href="{p.account("signup/")}">{roll(p.t("Start free", "ابدأ مجانًا"))}</a></li></ul>
 {lang_link(p)}
 {theme_btn(p)}
 <a class="signin" href="{p.account('signin/')}">{roll(p.t("Sign in", "تسجيل الدخول"))}</a>
-<a class="btn wlb" data-waitlist-cta href="{p.href("plans/", "waitlist")}">{roll(p.w("waitlist"))}</a>
+<a class="btn wlb" data-start-cta data-home="{p.account("home/")}" data-label-in="{E(p.t("Open EffectDraft", "افتح EffectDraft"))}" href="{p.account("signup/")}">{roll(p.t("Start free", "ابدأ مجانًا"))}</a>
 <button class="menu-btn" id="menuBtn" aria-label="{p.w("menu")}" aria-expanded="false" aria-controls="menu"><i></i><i></i><i></i></button>
 </div>
 <span class="nav-progress" aria-hidden="true"></span>
@@ -376,7 +377,7 @@ def phero(p, kicker, title, lead, extra='', bg=False):
 def apps_index(L):
     p = Page(L, 'apps/'); t = p.t
     body = head(p, t('All apps — EffectDraft', 'كل التطبيقات — EffectDraft'), t('All nineteen EffectDraft apps for video, motion, photo, design, documents and 3D.', 'تطبيقات EffectDraft التسعة عشر للفيديو والموشن والصور والتصميم والمستندات والثلاثي الأبعاد.'), 'The EffectDraft app directory: nineteen creative apps with filters by category, each linking to its own page.') + nav(p, 'apps') + f'''<main id="main">
-{phero(p, p.w("apps"), t("Nineteen apps, one engine.", "تسعة عشر تطبيقًا، ومحرك واحد."), t("Pick an app to see what it does, how it looks and what it works with. Every one is included in the All Apps plan.", "اختر تطبيقًا لترى ما يفعله وشكله وما يعمل معه. كلها ضمن خطة كل التطبيقات."))}
+{phero(p, p.w("apps"), t("Nineteen apps, one engine.", "تسعة عشر تطبيقًا، ومحرك واحد."), t("Pick an app to see what it does, how it looks and what it works with. Every one is free with an EffectDraft account.", "اختر تطبيقًا لترى ما يفعله وشكله وما يعمل معه. كلها مجانية بحساب EffectDraft."))}
 <section class="all" style="padding:0 0 clamp(80px,12vw,160px);background:none"><div class="wrap">{filters(p)}<div class="apps" id="appGrid">{app_cards(p, APPS)}</div></div></section>
 </main>
 ''' + foot(p, [])
@@ -675,28 +676,41 @@ def legal(L, kind):
     write(p, body)
 
 # ---------------- the account page (filled from GET /api/me once signed in) ----------------
+def account_header(p, cur):
+    """The account pages under the EffectDraft app bar, arranged like the big suites' account site: a header with
+    the app's own name, and a side list of the sections."""
+    t = p.t
+    side = ''.join(f'<a href="{h}"{" aria-current=page" if k == cur else ""}>{suite_icon(g, 20)}<span>{l}</span></a>' for k, g, l, h in (
+        ('overview', 'user', t('Overview', 'نظرة عامة'), p.account()), ('profile', 'type', t('Profile', 'الملف الشخصي'), p.account() + '#profile'),
+        ('security', 'link', t('Sign-in and security', 'الدخول والأمان'), p.account() + '#security'), ('plan', 'star', t('Plan', 'الخطة'), p.account() + '#plan'),
+        ('downloads', 'download', t('Downloads', 'التنزيلات'), p.account('downloads/')), ('data', 'files', t('Your data', 'بياناتك'), p.account() + '#data')))
+    return (f'<link rel="stylesheet" href="{p.asset("css/appbar.css")}"><link rel="stylesheet" href="{p.asset("css/account-x.css")}"><script src="{p.asset("js/appbar.js")}" defer></script>'
+            + app_bar(p, 'home') + f'''<header class="acx-top"><a class="acx-brand" href="{p.account()}">{suite_app_icon("effectdraft-suite", 28)}<span>{t("EffectDraft account", "حساب EffectDraft")}</span></a>
+<nav class="acx-links"><a href="{p.account('home/')}">{t("Home", "الرئيسية")}</a><a href="{p.account('apps/')}">{t("Apps", "التطبيقات")}</a><a href="{p.account('files/')}">{t("Files", "الملفات")}</a><a href="https://help.effectdraft.com/{p.root}">{t("Help", "المساعدة")}</a></nav></header>
+<nav class="acx-side" aria-label="{t("Account", "الحساب")}">{side}</nav>''')
+
 def account_page(L):
     p = Page(L, 'account/'); t = p.t
     row = lambda label, val, act='', cls='': f'<div class="ac-row{cls}"><span class="ac-k">{label}</span><span class="ac-v">{val}</span>{act}</div>'
     btn = lambda txt, extra='', cls='btn ghost sm': f'<button type="button" class="{cls}" {extra}>{roll(txt)}</button>'
     body = (head(p, t('Your account — EffectDraft', 'حسابك — EffectDraft'), t('Your EffectDraft account.', 'حسابك في EffectDraft.'), 'The EffectDraft account page: profile, sign-in, downloads, plan and data, in English and Arabic.').replace('<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">', '<meta name="robots" content="noindex, nofollow">', 1)
-            + nav(p, '') + f'''<main id="main" class="acct" data-signin="{p.account('signin/')}">
+            + nav(p, '') + account_header(p, 'overview' if p.path == 'account/' else 'downloads') + f'''<main id="main" class="acct acx" data-signin="{p.account('signin/')}">
 <section class="phero ac-hero"><div class="wrap"><div class="ac-id"><span class="ac-av" data-me="initial">E</span><img class="ac-av ac-av-img" data-me-img="avatar" alt="" hidden><div><p class="kicker">{t("Your account", "حسابك")}</p><h1 data-me="name">{t("Welcome", "أهلًا")}</h1><p class="lead" data-me="email" dir="ltr"></p><p class="owner-row" data-owner hidden><span class="owner-badge">{t("Owner", "المالك")}</span><a href="https://effectdraft.com/admin/">{t("Owner console", "لوحة المالك")}</a></p></div></div></div></section>
 <section class="sec ac-wrap"><div class="wrap ac-grid">
-<article class="ac-card"><h2>{t("Profile", "الملف الشخصي")}</h2>
+<article class="ac-card" id="profile"><h2>{t("Profile", "الملف الشخصي")}</h2>
 <div class="ac-row"><span class="ac-k">{t("Profile picture", "الصورة الشخصية")}</span><span class="ac-v"><img class="ac-av ac-av-sm" data-me-img="avatar" alt="" hidden><span class="ac-av ac-av-sm" data-me="initial">E</span></span><label class="btn ghost sm ac-upload">{roll(t("Change", "تغيير"))}<input type="file" accept="image/*" data-acct="avatar" hidden></label><button type="button" class="btn ghost sm" data-acct="avatar-remove" hidden>{roll(t("Remove", "إزالة"))}</button></div>
 <form class="ac-form" data-acct="profile" novalidate><div class="field"><label for="a-name">{t("Name", "الاسم")}</label><div class="inp"><input id="a-name" name="name" autocomplete="name" data-me-val="name"></div><span class="hint-err" role="alert"></span></div>
 <div class="field"><label for="a-email">{t("Email", "البريد الإلكتروني")}</label><div class="inp"><input id="a-email" name="email" type="email" dir="ltr" autocomplete="email" data-me-val="email" readonly></div></div>
 <button class="btn sm" type="submit">{roll(t("Save", "احفظ"))}</button><p class="msg" role="status"></p></form></article>
-<article class="ac-card"><h2>{t("Sign-in and security", "الدخول والأمان")}</h2>
+<article class="ac-card" id="security"><h2>{t("Sign-in and security", "الدخول والأمان")}</h2>
 {row(t("Password", "كلمة المرور"), "••••••••••", f'<a class="btn ghost sm" href="{p.account('forgot/')}">{roll(t("Change", "تغيير"))}</a>')}
 {row("Google", f'<span data-me="google">{t("Not connected", "غير مربوط")}</span>', f'<a class="btn ghost sm" data-google="link" href="/api/auth/google?link=1">{roll(t("Connect", "اربط"))}</a>')}
 {row(t("Signed in on", "مسجّل على"), f'<span data-me="sessions">{t("This device", "هذا الجهاز")}</span>', btn(t("Sign out everywhere", "اخرج من كل الأجهزة"), 'data-acct="signout-all"'))}
 </article>
-<article class="ac-card"><h2>{t("Plan", "الخطة")}</h2>{row(t("Status", "الحالة"), f'<span class="ac-pill">{t("Free with your account", "مجاني بحسابك")}</span>', f'<a class="btn ghost sm" href="{p.href("plans/")}">{roll(t("What you get", "إيه اللي بتاخده"))}</a>')}
+<article class="ac-card" id="plan"><h2>{t("Plan", "الخطة")}</h2>{row(t("Status", "الحالة"), f'<span class="ac-pill">{t("Free with your account", "مجاني بحسابك")}</span>', f'<a class="btn ghost sm" href="{p.href("plans/")}">{roll(t("What you get", "إيه اللي بتاخده"))}</a>')}
 {row(t("Programs", "البرامج"), f'<span>{t("Open at release, on Windows 11", "بتفتح مع الإصدار، على Windows 11")}</span>', f'<a class="btn ghost sm" href="{p.account("apps/")}">{roll(t("Your apps", "تطبيقاتك"))}</a>')}
 {row(t("News emails", "رسائل الأخبار"), f'<label class="sw"><input type="checkbox" data-acct="news" data-me-check="news"><span></span></label>')}</article>
-<article class="ac-card"><h2>{t("Your data", "بياناتك")}</h2><p class="ac-note">{t("Get a copy of everything we keep about you, as a file.", "احصل على نسخة من كل ما نحتفظ به عنك، في ملف.")}</p>
+<article class="ac-card" id="data"><h2>{t("Your data", "بياناتك")}</h2><p class="ac-note">{t("Get a copy of everything we keep about you, as a file.", "احصل على نسخة من كل ما نحتفظ به عنك، في ملف.")}</p>
 {btn(t("Download my data", "نزّل بياناتي"), 'data-acct="export"')}</article>
 <article class="ac-card danger"><h2>{t("Delete account", "حذف الحساب")}</h2><p class="ac-note">{t("Your account, files and settings are deleted for good within 30 days. This cannot be undone.", "يُحذف حسابك وملفاتك وإعداداتك نهائيًا خلال 30 يومًا. لا يمكن التراجع عن ذلك.")}</p>
 {btn(t("Delete my account", "احذف حسابي"), 'data-acct="delete"', 'btn danger sm')}</article>
@@ -720,7 +734,7 @@ def downloads_card(p):
 def downloads_page(L):
     p = Page(L, 'account/downloads/'); t = p.t
     body = (head(p, t('Downloads — EffectDraft', 'التنزيلات — EffectDraft'), t('Your EffectDraft downloads.', 'تنزيلاتك في EffectDraft.'), 'The EffectDraft downloads page, in English and Arabic.').replace('<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">', '<meta name="robots" content="noindex, nofollow">', 1)
-            + nav(p, '') + f'''<main id="main" class="acct" data-signin="{p.account('signin/')}">
+            + nav(p, '') + account_header(p, 'overview' if p.path == 'account/' else 'downloads') + f'''<main id="main" class="acct acx" data-signin="{p.account('signin/')}">
 <section class="phero ac-hero"><div class="wrap"><p class="kicker">{t("Downloads", "التنزيلات")}</p><h1>{t("Your downloads", "تنزيلاتك")}</h1></div></section>
 <section class="sec ac-wrap"><div class="wrap ac-grid">
 {downloads_card(p)}

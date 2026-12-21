@@ -11,7 +11,7 @@ const reveal = () => { if (revealedAt) return; revealedAt = performance.now();
 // never swap the greeting/avatar while the entrance is still running — that reads as a cut
 const settle = () => revealedAt ? new Promise(r => setTimeout(r, Math.max(0, 1750 - (performance.now() - revealedAt)))) : Promise.resolve();
 const post = (url, data) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(data || {}) });
-const soon = () => { reveal(); if ($('.ac-soon')) return; main.querySelector('.ac-grid').insertAdjacentHTML('afterbegin', `<p class="ac-soon" role="status">${T('Accounts open soon.', 'الحسابات تفتح قريبًا.')}</p>`); };
+const soon = () => { reveal(); if ($('.ac-soon')) return; main.querySelector('.ac-grid').insertAdjacentHTML('afterbegin', `<p class="ac-soon" role="status">${T('Your account could not load. Check your connection and refresh the page.', 'حسابك ما حمّلش. اتأكد من الاتصال وحدّث الصفحة.')}</p>`); };
 let isOwner = false;
 const fill = (u, authoritative = false) => {
   const name = u.name || u.email || '';

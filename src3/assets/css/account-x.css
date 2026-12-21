@@ -1,0 +1,21 @@
+/* Account pages under the EffectDraft app bar (owner, 21 Dec 2026): the site header gives way to the account's
+   own header and a side list of sections, like the big suites' account site. Cards stay as they are. */
+body:has(.acx) #nav{display:none}
+body:has(.acx) .ab{position:sticky;top:0}
+.acx-top{position:sticky;top:56px;z-index:55;height:60px;display:flex;align-items:center;gap:28px;padding:0 24px;background:#141416;border-bottom:1px solid #ffffff17;font-family:Barlow,'Thmanyah Sans',sans-serif}
+.acx-brand{display:flex;align-items:center;gap:10px;color:#fff!important;font-size:16.5px;font-weight:700;text-decoration:none!important}
+.acx-brand svg{border-radius:7px}
+.acx-links{display:flex;gap:22px}.acx-links a{color:#d6d6d6!important;font-size:15px;text-decoration:none!important}.acx-links a:hover{color:#fff!important}
+.acx-side{position:fixed;top:136px;inset-inline-start:0;width:240px;display:flex;flex-direction:column;gap:2px;padding:20px 12px;box-sizing:border-box;font-family:Barlow,'Thmanyah Sans',sans-serif}
+.acx-side a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:8px;color:#d9d9d9!important;font-size:14.5px;text-decoration:none!important}
+.acx-side a:hover{background:#ffffff10}.acx-side a[aria-current]{background:#2f2f31;color:#fff!important;font-weight:600}
+.acx-side svg{color:#A8CBFF}
+main.acx{padding-inline-start:240px}
+main.acx .phero{padding-top:40px}
+@media (max-width:900px){
+  .acx-links{display:none}
+  .acx-side{position:sticky;top:116px;z-index:50;width:auto;flex-direction:row;overflow-x:auto;padding:10px 12px;background:#0b0b0d;scrollbar-width:none}
+  .acx-side a{flex-shrink:0;padding:8px 12px;background:#1f1f21}.acx-side a span{white-space:nowrap}
+  main.acx{padding-inline-start:0}
+}
+@media (max-width:760px){.acx-top{top:52px;height:54px}.acx-side{top:106px}}
