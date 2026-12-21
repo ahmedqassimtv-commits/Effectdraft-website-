@@ -89,6 +89,10 @@
     {
       "pattern": "quick.effectdraft.com",
       "custom_domain": true
+    },
+    {
+      "pattern": "foto.effectdraft.com",
+      "custom_domain": true
     }
   ],
   "observability": {
