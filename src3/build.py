@@ -952,7 +952,7 @@ def suite_home(L):
 <button type="button" class="edh-gen" data-ai-send>{suite_icon("sparkle", 18)}{t("Generate", "ولّد")}</button></div>
 <div class="edh-ai-starters">
 <button type="button" class="edh-ai-starter" data-ai-starter="{t("Write a 30-second FilmDraft Pro script about ", "اكتب سكريبت 30 ثانية لـ FilmDraft Pro عن ")}" data-ai-model="nvidia/nemotron-3-ultra-550b-a55b:free">{t("FilmDraft script", "سكريبت FilmDraft")}</button>
-<button type="button" class="edh-ai-starter" data-ai-starter="{t("Summarise this text from my files: ", "لخّص النص ده من ملفاتي: ")}" data-ai-model="dots-studio/dots-3-note-preview:free">{t("Summarise from my files", "لخّص من ملفاتي")}</button>
+<button type="button" class="edh-ai-starter" data-ai-starter="{t("Summarise this text from my files: ", "لخّص النص ده من ملفاتي: ")}" data-ai-model="z-ai/glm-5.3:free">{t("Summarise from my files", "لخّص من ملفاتي")}</button>
 <button type="button" class="edh-ai-starter" data-ai-starter="{t("Arabic captions for a FotoDraft photo of ", "كابشن عربي لصورة FotoDraft عن ")}" data-ai-model="google/gemma-4-31b-it:free">{t("FotoDraft captions", "كابشن FotoDraft")}</button>
 <button type="button" class="edh-ai-starter" data-ai-starter="{t("Help me organise this PDF in PDFDraft: ", "ساعدني أرتب الـ PDF ده في PDFDraft: ")}" data-ai-model="nvidia/nemotron-3.5-super-vl:free">{t("Organise a PDF", "رتّب PDF")}</button>
 <a class="edh-ai-starter link" href="{p.account("files/")}">{t("Your files · 500 MB", "ملفاتك · 500 MB")}</a></div>

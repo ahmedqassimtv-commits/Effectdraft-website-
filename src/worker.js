@@ -934,9 +934,9 @@ const AI_MODELS = [
     note: 'Arabic captions and text', noteAr: 'كابشن ونص عربي' },
   { id: 'nvidia/nemotron-3.5-lightning:free', label: 'Nemotron 3.5 Lightning', app: 'QuickDraft', color: '#E4F25A',
     note: 'Fast ideas and titles', noteAr: 'أفكار وعناوين بسرعة' },
-  { id: 'recursive/flint-v1.0:free', label: 'Flint 1.0', app: 'InterfaceDraft', color: '#9DB4FF',
+  { id: 'recursive/flint-v1.1:free', label: 'Flint 1.1', app: 'InterfaceDraft', color: '#9DB4FF',
     note: 'Code and interfaces', noteAr: 'كود وواجهات' },
-  { id: 'dots-studio/dots-3-note-preview:free', label: 'Dots 3 Note', app: 'DocumentDraft', color: '#F8D5CF',
+  { id: 'z-ai/glm-5.3:free', label: 'GLM 5.3', app: 'DocumentDraft', color: '#F8D5CF',
     note: 'Notes and summaries', noteAr: 'ملاحظات وتلخيص' },
 ];
 const aiDayKey = (userId, d = new Date()) =>
@@ -992,18 +992,21 @@ async function handleAi(req, env, url, path, body) {
     headers: { 'Authorization': 'Bearer ' + env.OPENROUTER_API_KEY,
       'Content-Type': 'application/json',
       'HTTP-Referer': 'https://effectdraft.com', 'X-Title': 'EffectDraft Draft AI' },
-    body: JSON.stringify({ models, messages, max_tokens: 1500, temperature: 0.7 }),
+    body: JSON.stringify({ model: models[0], models, messages, max_tokens: 1500, temperature: 0.7 }),
     signal: AbortSignal.timeout(90000),
   }).then(async r => ({ status: r.status, j: await r.json().catch(() => null) }))
     .catch(e => ({ status: 0, j: null, err: e && e.message }));
   let out = await ask(chain);
   let text = out.j && out.j.choices && out.j.choices[0] &&
     out.j.choices[0].message && String(out.j.choices[0].message.content || '').trim();
-  if (!text) { // busy/gone everywhere in that order: rotate and try once more
-    const again = chain.slice(1).concat(chain[0]);
-    out = await ask(again);
-    text = out.j && out.j.choices && out.j.choices[0] &&
-      out.j.choices[0].message && String(out.j.choices[0].message.content || '').trim();
+  if (!text) { // one bad/rotated id can fail the whole chain request:
+    // walk the models one by one until one answers (the switch, by hand)
+    for (const id of chain) {
+      out = await ask([id]);
+      text = out.j && out.j.choices && out.j.choices[0] &&
+        out.j.choices[0].message && String(out.j.choices[0].message.content || '').trim();
+      if (text) break;
+    }
   }
   if (!text) {
     if (!owner) await env.DB.prepare(
