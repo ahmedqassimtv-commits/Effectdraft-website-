@@ -9,6 +9,7 @@ from help_content import HELP_ARTICLES
 from blog_content import BLOG_POSTS
 from learn_content import LESSONS
 from developer_content import DEV_PAGES
+import foto_page
 SUBS = {'help':'help.effectdraft.com','blog':'blog.effectdraft.com','developer':'developer.effectdraft.com','status':'status.effectdraft.com','community':'community.effectdraft.com','exchange':'exchange.effectdraft.com','fonts':'fonts.effectdraft.com','checkout':'checkout.effectdraft.com'}
 
 SRC = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(SRC, '..', 'out')
@@ -1046,9 +1047,9 @@ def whatsnew_json(p, app):
 
 APP_FAVICON = {'pdfdraft': 'pdfdraft', 'quickdraft': 'quickdraft', 'draftai': 'draftai', 'fotodraft': 'fotodraft'}
 
-def page_frame(p, title, desc, shell, scripts, icon=''):
+def page_frame(p, title, desc, shell, scripts, icon='', css=()):
     """Every EffectDraft web app page. icon: the app whose icon is the tab's icon (PDFDraft shows PDFDraft's, …)."""
-    h = head(p, title, desc, desc, css=('css/draftui.css', 'css/suite-web.css', 'css/appbar.css', 'css/hub.css'))
+    h = head(p, title, desc, desc, css=('css/draftui.css', 'css/suite-web.css', 'css/appbar.css', 'css/hub.css') + tuple(css))
     if icon: h = h.replace(f'<link rel="icon" href="{p.asset("brand/favicon.svg")}" type="image/svg+xml">', f'<link rel="icon" href="{p.asset("brand/app-" + icon + ".svg")}" type="image/svg+xml">', 1)
     body = (re.sub(r'<html ', '<html data-theme-lock="dark" ', h, count=1)
             .replace('<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">', '<meta name="robots" content="noindex, nofollow">', 1)
@@ -1472,80 +1473,11 @@ def quickdraft_editor(L):
     page_frame(p, t('QuickDraft editor', 'محرر QuickDraft'), desc, shell, ('suite-web.js', 'cloud-files.js', 'pdf-core.js', 'qd-editor.js'), icon='quickdraft')
 
 def fotodraft_web(L):
-    """FotoDraft on the web (effectdraft.com/fotodraft/), arranged like a photo web app: the EffectDraft app bar, FotoDraft's
-    header (name, File / Image / Select / Filter menus, Undo / Redo, zoom, Download), the tool bar, the photo, and the
-    Properties and Layers panels. A start screen opens a photo, a blank canvas or a sample. It all runs in fd-editor.js."""
+    """FotoDraft on the web (effectdraft.com/fotodraft/). The page is in foto_page.py, the editor in assets/js/foto-*.js."""
     p = Page(L, 'fotodraft/'); t = p.t
-    tools = (('move', 'V', t('Move', 'تحريك'), '<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>'),
-             ('select', 'M', t('Rectangle select', 'تحديد مستطيل'), '<path d="M4 4h4M12 4h4M20 4v4M20 12v4M20 20h-4M12 20H8M4 20v-4M4 12V8"/>'),
-             ('wand', 'W', t('Magic wand', 'العصا السحرية'), '<path d="M4 20 15 9M14 4v3M19 9h-3M17.5 5.5l-2 2M11 6.5l1 1"/>'),
-             ('crop', 'C', t('Crop', 'قص'), '<path d="M7 3v14h14M3 7h14v14"/>'),
-             ('brush', 'B', t('Brush', 'فرشاة'), '<path d="M14 4l6 6-8 8-6-6zM6 12c-2 0-3 2-3 4 0 1.5-1 2.5-1 2.5S6 19 7.5 17.5"/>'),
-             ('eraser', 'E', t('Eraser', 'ممحاة'), '<path d="M8 20h12M5 15l8-8 6 6-6 6H9z"/>'),
-             ('fill', 'G', t('Fill', 'ملء'), '<path d="M5 13 12 6l6 6-7 7zM19 15s2 2.5 2 3.5a2 2 0 0 1-4 0c0-1 2-3.5 2-3.5zM9 3l3 3"/>'),
-             ('text', 'T', t('Text', 'نص'), '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>'),
-             ('eyedrop', 'I', t('Eyedropper', 'قطّارة'), '<path d="M14 4l6 6-2 2-6-6zM12 8l-8 8v4h4l8-8"/>'),
-             ('hand', 'H', t('Hand', 'يد'), '<path d="M8 12V6a1.5 1.5 0 0 1 3 0v5V4.5a1.5 1.5 0 0 1 3 0V11V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-3l-2-4a1.5 1.5 0 0 1 2.5-1.5L8 13"/>'))
-    tb = ''.join(f'<button type="button" class="fd-tool" data-tool="{k}" aria-pressed="false" aria-label="{l} ({key})" title="{l} ({key})"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{d}</svg></button>' for k, key, l, d in tools)
-
-    def item(k, l, s):
-        if k == '-': return '<hr>'
-        return f'<button type="button" data-m="{k}">{l}' + (f'<small>{s}</small>' if s else '') + '</button>'
-
-    def m(key, label, items):
-        return (f'<span class="hd-wrap"><button type="button" class="qe-tb" data-dd="fd-{key}" aria-expanded="false">{label}{suite_icon("chevronDown", 14)}</button>'
-                f'<span class="qe-pop" data-dd-pop="fd-{key}" hidden>{"".join(item(*x) for x in items)}</span></span>')
-    menus = (m('file', t('File', 'ملف'), [('new', t('New or open…', 'جديد أو فتح…'), ''), ('open', t('Open…', 'افتح…'), t('Pictures, PSD, PSB, AI, PDF and .fdraft', 'صور وPSD وPSB وAI وPDF و.fdraft')), ('-', '', ''),
-              ('save-cloud', t('Save to EffectDraft Files', 'احفظ في ملفات EffectDraft'), t('The picture and the editable file, Ctrl S', 'الصورة والملف اللي يتعدّل، Ctrl S')),
-              ('save-fd', t('Download the editable .fdraft', 'نزّل ملف .fdraft اللي يتعدّل'), t('Layers, text and adjustments stay editable', 'الطبقات والنص والتعديلات بتفضل تتعدّل'))])
-             + m('image', t('Image', 'الصورة'), [('img-size', t('Image size…', 'مقاس الصورة…'), ''), ('canvas-size', t('Canvas size…', 'مقاس اللوحة…'), ''), ('-', '', ''),
-              ('rot-l', t('Rotate left', 'دوّر شمال'), ''), ('rot-r', t('Rotate right', 'دوّر يمين'), ''), ('flip-h', t('Flip horizontal', 'اقلب بالعرض'), ''), ('flip-v', t('Flip vertical', 'اقلب بالطول'), ''), ('-', '', ''),
-              ('remove-bg', t('Remove plain background', 'شيل الخلفية السادة'), t('Clears the colour around the edges', 'بيشيل اللون اللي حوالين الأطراف'))])
-             + m('select', t('Select', 'تحديد'), [('sel-all', t('All', 'الكل'), 'Ctrl A'), ('deselect', t('Deselect', 'إلغاء التحديد'), 'Ctrl D'), ('sel-inv', t('Invert', 'اعكس التحديد'), 'Ctrl Shift I'), ('-', '', ''),
-              ('sel-del', t('Delete inside', 'امسح اللي جوه'), 'Delete'), ('sel-fill', t('Fill with colour', 'املأ باللون'), ''), ('sel-layer', t('Copy to new layer', 'انسخ لطبقة جديدة'), 'Ctrl J'), ('sel-cut', t('Cut to new layer', 'قص لطبقة جديدة'), '')])
-             + m('filter', t('Filter', 'فلتر'), [('f-auto', t('Auto tone', 'تظبيط تلقائي'), ''), ('f-sharpen', t('Sharpen', 'حدّة'), ''), ('f-noise', t('Add grain', 'حبيبات'), ''), ('f-vignette', t('Vignette', 'تغميق الأطراف'), ''),
-              ('f-pixelate', t('Pixelate', 'بكسلة'), ''), ('f-emboss', t('Emboss', 'نقش'), ''), ('f-edges', t('Find edges', 'الحواف'), '')]))
-    samples = ''.join(f'<button type="button" class="fd-sample" data-sample="{k}"><img src="{p.asset("img/photos/" + k + ".jpg")}" alt="" loading="lazy"><span>{l}</span></button>'
-                      for k, l in (('coffee', t('Coffee', 'قهوة')), ('cat', t('Cat', 'قطة')), ('rocket', t('Rocket', 'صاروخ')), ('sky', t('Sky', 'سما'))))
-    blanks = ''.join(f'<button type="button" class="fd-blank" data-blank="{s}"><span style="aspect-ratio:{s.replace("x", "/")}"></span><b>{l}</b><small>{s.replace("x", " × ")}</small></button>' for s, l in (
-        ('1080x1080', t('Square', 'مربع')), ('1080x1350', t('Portrait', 'طولي')), ('1920x1080', t('Wide (HD)', 'عريض HD')), ('1080x1920', t('Story', 'ستوري')), ('2480x3508', t('A4 print', 'طباعة A4'))))
-    lacts = ''.join(f'<button type="button" data-lact="{k}" title="{l}" aria-label="{l}">{g}</button>' for k, g, l in (
-        ('add', '+', t('New layer', 'طبقة جديدة')), ('dup', '⧉', t('Duplicate', 'كرّر')), ('up', '↑', t('Move up', 'لفوق')), ('down', '↓', t('Move down', 'لتحت')),
-        ('merge', '⤓', t('Merge down', 'ادمج مع اللي تحت')), ('flat', '▭', t('Flatten', 'سطّح الكل')), ('del', '✕', t('Delete layer', 'احذف الطبقة'))))
-    undo = f'<button type="button" class="hd-ib" data-undo aria-label="{t("Undo", "تراجع")}" title="{t("Undo", "تراجع")} (Ctrl Z)">\u21b6</button>'
-    redo = f'<button type="button" class="hd-ib" data-redo aria-label="{t("Redo", "إعادة")}" title="{t("Redo", "إعادة")} (Ctrl Shift Z)">\u21b7</button>'
-    zoomc = (f'<span class="qe-zoom"><button type="button" class="hd-ib sm" data-zout aria-label="{t("Zoom out", "تصغير")}">−</button><button type="button" class="qe-zv" data-zfit title="{t("Fit to screen", "على قد الشاشة")} (Ctrl 0)"><span data-zoomv>100%</span></button>'
-             f'<button type="button" class="hd-ib sm" data-zin aria-label="{t("Zoom in", "تكبير")}">+</button></span>')
-    dl = (f'<span class="hd-wrap"><button type="button" class="eds-pill blue sm" data-dd="fd-dl" aria-expanded="false">{suite_icon("download", 16)}{t("Download", "نزّل")}</button>'
-          f'<span class="qe-pop" data-dd-pop="fd-dl" hidden><button type="button" data-dl="png"><b>PNG</b><small>{t("Best quality, keeps transparency", "أعلى جودة، وبيحافظ على الشفافية")}</small></button>'
-          f'<button type="button" data-dl="jpg"><b>JPG</b><small>{t("Smaller file, for sharing", "ملف أصغر، للمشاركة")}</small></button><button type="button" data-dl="webp"><b>WebP</b><small>{t("Smallest, for the web", "الأصغر، للمواقع")}</small></button><button type="button" data-dl="psd"><b>PSD</b><small>{t("With its layers, for other photo editors", "بالطبقات، لبرامج الصور التانية")}</small></button>'
-          f'<label class="fd-q">{t("Quality", "الجودة")} <input type="range" min="40" max="100" value="92" data-q></label></span></span>')
-    colors = (f'<span class="fd-colors"><label class="fd-c1" title="{t("Colour", "اللون")}"><span data-swatch></span><input type="color" data-color aria-label="{t("Colour", "اللون")}"></label>'
-              f'<input type="color" class="fd-c2" data-color2 value="#ffffff" aria-label="{t("Second colour", "اللون التاني")}"><button type="button" class="fd-swap" data-swap aria-label="{t("Swap colours (X)", "بدّل الألوان (X)")}">\u21c4</button></span>')
-    start = (f'<section class="fd-start" data-start><div class="fd-sbox"><div class="fd-shead"><div>{suite_app_icon("fotodraft", 44)}<h1>{t("Edit a photo", "عدّل صورة")}</h1>'
-             f'<p>{t("Layers, adjustments, selections, crop, brush and text, right in your browser. Your photo stays on your computer.", "طبقات وتعديلات وتحديد وقص وفرشاة ونص، جوه متصفحك. صورتك بتفضل على جهازك.")}</p></div>'
-             f'<button type="button" class="hd-ib" data-start-close aria-label="{t("Close", "اقفل")}">{suite_icon("close", 18)}</button></div>'
-             f'<button type="button" class="fd-openbig" data-open>{suite_icon("upload", 22)}<b>{t("Open a photo", "افتح صورة")}</b><span>{t("or drop it here, or paste it", "أو اسحبها هنا، أو الصقها")}</span></button>'
-             f'<h2>{t("Start from a sample", "ابدأ من صورة جاهزة")}</h2><div class="fd-samples">{samples}</div><h2>{t("Blank canvas", "لوحة فاضية")}</h2><div class="fd-blanks">{blanks}</div></div></section>')
-    dlg = (f'<dialog class="ac-dlg fd-dlg" data-size-dlg><h3></h3><div class="fd-row"><label>{t("Width", "العرض")}<input type="number" data-sw min="1" max="8000"></label><label>{t("Height", "الارتفاع")}<input type="number" data-sh min="1" max="8000"></label></div>'
-           f'<label class="fd-ck"><input type="checkbox" data-slock>{t("Keep proportions", "حافظ على النسبة")}</label><div class="row"><button type="button" class="eds-pill line sm" data-close>{t("Cancel", "إلغاء")}</button><button type="button" class="eds-pill blue sm" data-sok>{t("Apply", "طبّق")}</button></div></dialog>')
-    shell = (f'<div class="edh eds qde fde" id="main" data-signin="{p.account("signin/")}" data-fde data-photos="{p.asset("img/photos/")}">\n'
-             + SPLASH.format(suite_app_icon("fotodraft", 100)) + '\n' + app_bar(p, 'fotodraft') + '\n'
-             + f'<header class="pd-top qe-top"><a class="pd-brand" href="{p.web_app('fotodraft')}">{suite_app_icon("fotodraft", 28)}<span>FotoDraft</span></a>'
-             + f'<input class="qe-name" data-name aria-label="{t("Photo name", "اسم الصورة")}" maxlength="80">'
-             + f'<span class="qe-tools">{menus}<span class="fd-sep"></span>{undo}{redo}{zoomc}<small class="fd-size" data-sizev></small></span>'
-             + f'<span class="qe-st" data-status role="status"></span><div class="eds-acts">{dl}{help_and_bell(p)}{account_menu(p)}</div></header>\n'
-             + f'<div class="qe-body"><nav class="fd-tools" aria-label="{t("Tools", "الأدوات")}">{tb}{colors}</nav>'
-             + f'<div class="qe-stage fd-stage" data-stage><div class="fd-wrap" data-wrap><canvas class="fd-view" data-view></canvas><canvas class="fd-over" data-over></canvas></div><span class="fd-cursor" data-cursor hidden></span>'
-             + f'<div class="fd-cropbar" data-cropbar hidden><button type="button" class="eds-pill line sm" data-cropno>{t("Cancel", "إلغاء")}</button><button type="button" class="eds-pill blue sm" data-cropok>{t("Apply crop", "طبّق القص")}</button></div></div>'
-             + f'<aside class="fd-side"><section class="fd-props" data-props><p class="fd-hint">{t("Open a photo to start.", "افتح صورة عشان تبدأ.")}</p></section>'
-             + f'<section class="fd-lp"><h3>{t("Layers", "الطبقات")}</h3><div class="fd-lrow"><select data-lblend aria-label="{t("Blend mode", "طريقة الدمج")}"></select>'
-             + f'<label class="fd-lop"><span>{t("Opacity", "الشفافية")} <output data-lopv>100%</output></span><input type="range" min="0" max="100" value="100" data-lopacity></label></div>'
-             + f'<div class="fd-layers" data-layers></div><div class="fd-lacts">{lacts}</div></section></aside></div>\n'
-             + start + f'<div class="fd-drop" data-drop hidden><div><b>{t("Drop to open", "سيبها عشان تتفتح")}</b><span>{t("Over an open photo, it comes in as a new layer.", "فوق صورة مفتوحة، بتدخل كطبقة جديدة.")}</span></div></div>'
-             + dlg + f'<dialog class="ac-dlg fd-dlg" data-lost-dlg><h3>{t("The file is open", "الملف اتفتح")}</h3><p>{t("These parts are not editable here yet, so they may look different:", "الأجزاء دي لسه مش بتتعدّل هنا، فممكن تبان مختلفة:")}</p><ul class="fd-lost"></ul><form method="dialog" class="row"><button class="eds-pill blue">{t("Continue", "كمّل")}</button></form></dialog></div>\n')
-    desc = t('FotoDraft on the web: edit photos with layers, adjustments, selections and crop in your browser, free with an EffectDraft account.', 'FotoDraft على الويب: عدّل الصور بالطبقات والتعديلات والتحديد والقص في متصفحك، مجانًا بحساب EffectDraft.')
-    page_frame(p, 'FotoDraft', desc, shell, ('suite-web.js', 'cloud-files.js', 'fd-editor.js'), icon='fotodraft')
+    shell = foto_page.shell(p, lambda s: suite_app_icon('fotodraft', s), SPLASH, app_bar(p, 'fotodraft'), account_menu(p), help_and_bell(p))
+    desc = t('FotoDraft on the web: edit photos with layers, masks, adjustments, selections and text in your browser, free with an EffectDraft account.', 'FotoDraft على الويب: عدّل الصور بالطبقات والماسكات والتعديلات والتحديد والنص في متصفحك، مجانًا بحساب EffectDraft.')
+    page_frame(p, 'FotoDraft', desc, shell, ('suite-web.js', 'cloud-files.js', 'foto-icons.js', 'foto-core.js', 'foto-tools.js', 'foto-files.js', 'foto-ui.js'), icon='fotodraft', css=('css/foto.css',))
 
 def pdf_tool_tile(p, tool):
     """A compact tool card, like the tool grid of a PDF web app: icon and name on one line, one line under it."""

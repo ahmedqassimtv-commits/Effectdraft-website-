@@ -3,4 +3,6 @@ Pictures for the quick-action cards, composed by EffectDraft from these photos:
 - chelsea.png — Stefan van der Walt, CC0 (no copyright restrictions), via scikit-image sample data
 - rocket.jpg  — SpaceX, released into the public domain, via scikit-image sample data
 - hubble_deep_field.jpg — NASA/ESA Hubble, public domain, via scikit-image sample data
+- felucca.jpg — Cristian Bagnarello, Pexels License (pexels.com/photo/5727263), FotoDraft sample
+- market.jpg — irwan zahuri, Pexels License (pexels.com/photo/15062841), FotoDraft sample
 No other images are used.

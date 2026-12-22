@@ -25,12 +25,12 @@ from playwright.async_api import async_playwright
 BASE = os.environ.get('SITE', 'http://localhost:8765/')
 CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome')
 PAGES = ['', 'apps/', 'plans/', 'suite/', 'learn/', 'about/', 'contact/', 'help/', 'blog/', 'community/', 'exchange/',
-         'create/', 'quickdraft/', 'quickdraft/editor/', 'fotodraft/', 'fonts/', 'fonts/#browse', 'fonts/#family-cairo', 'fonts/#packs', 'fonts/#designers', 'fonts/#projects',
+         'create/', 'quickdraft/', 'quickdraft/editor/', 'fotodraft/', 'fotodraft/?sample=felucca', 'fonts/', 'fonts/#browse', 'fonts/#family-cairo', 'fonts/#packs', 'fonts/#designers', 'fonts/#projects',
          'account/', 'account/profile/', 'account/security/', 'account/privacy/', 'account/plan/', 'account/preferences/',
          'account/downloads/', 'account/home/', 'account/apps/', 'account/files/', 'account/benefits/',
          'account/pdfdraft/', 'account/ai/', 'account/signin/', 'account/signup/']
 # pages where every menu, panel and dialog is also opened and measured
-OPEN = ['', 'fonts/', 'fonts/#browse', 'fonts/#family-cairo', 'fonts/#projects', 'quickdraft/', 'quickdraft/editor/', 'fotodraft/', 'create/', 'account/', 'account/profile/', 'account/privacy/', 'account/downloads/', 'account/home/', 'account/files/', 'account/pdfdraft/', 'account/ai/']
+OPEN = ['', 'fonts/', 'fonts/#browse', 'fonts/#family-cairo', 'fonts/#projects', 'quickdraft/', 'quickdraft/editor/', 'fotodraft/', 'fotodraft/?sample=felucca', 'create/', 'account/', 'account/profile/', 'account/privacy/', 'account/downloads/', 'account/home/', 'account/files/', 'account/pdfdraft/', 'account/ai/']
 OPEN_SIZES = {('en', 390), ('ar', 390), ('ar', 770), ('ar', 1280), ('en', 1440)}
 SIZES = [('en', 320), ('en', 390), ('ar', 390), ('en', 600), ('ar', 770), ('en', 770), ('en', 920), ('ar', 910), ('en', 1024), ('en', 1040), ('ar', 1280), ('en', 1440), ('en', 1920)]
 JS = r"""(MIN)=>{
@@ -101,8 +101,8 @@ async def main(pages):
             await c.route('**/api/**', api)
             for p in pages:
                 g = await c.new_page()
-                path, _, frag = p.partition('#')
-                await g.goto(BASE + ('ar/' if lang == 'ar' else '') + path + 'index.html' + ('#' + frag if frag else ''))
+                path, _, frag = p.partition('#'); path, _, query = path.partition('?')
+                await g.goto(BASE + ('ar/' if lang == 'ar' else '') + path + 'index.html' + ('?' + query if query else '') + ('#' + frag if frag else ''))
                 await g.wait_for_timeout(900)
                 await g.evaluate("document.querySelectorAll('.wn').forEach(e=>e.remove())")
                 def keep(rows, note=''):
