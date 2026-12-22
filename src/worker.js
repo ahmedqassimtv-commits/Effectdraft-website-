@@ -5,7 +5,7 @@
 //   TURNSTILE_SECRET (optional; enforced only when set and a token is supplied/required by config)
 import { EMAILS } from './email-templates.js';
 import { handleAi } from './ai.js';
-import { mustSign, signTerms, signaturesOf, dropSignatures } from './terms.js';
+import { mustSign, signTerms, signaturesOf, dropSignatures, signatureList, SIGNATURES_SECTION } from './terms.js';
 const COOKIE = 'ed_session';
 const OLD_COOKIE = '__Host-ed_session';
 const SESSION_DAYS = 30;
@@ -1086,7 +1086,7 @@ const broadcastBox='<div class="box" style="--d:430ms"><h2>إرسال تحديث
 app.innerHTML='<div class="cards">'+[['المستخدمين',d.users.filter(u=>!u.owner).length],['موثّقين',d.users.filter(u=>!u.owner&&u.verified_at).length],['قائمة الانتظار',d.counts.waitlist],['جلسات نشطة',d.counts.sessions],['تنزيلات',d.counts.downloads],['اشتراكات نشطة',d.counts.activeSubs||0],['تجارب نشطة',d.counts.trials||0],['أجهزة مفعلة',d.counts.devices||0],['محظورين',d.counts.banned||0]].map((x,i)=>'<div class="card" style="--d:'+(150+i*70)+'ms"><div class="num">'+x[1]+'</div><span>'+x[0]+'</span></div>').join('')+'</div>'+broadcastBox+'<p class="toolbar"><input id="q" placeholder="ابحث بالإيميل أو الاسم أو الجهاز أو IP"><button class="ghost" onclick="location.reload()">تحديث</button></p><div class="box" style="--d:500ms"><h2>المستخدمين</h2><div class="tablewrap"><table><tr><th>الاسم</th><th>الإيميل</th><th>الاشتراك</th><th>الجهاز</th><th>المتصفح</th><th>IP</th><th>موثّق</th><th>إجراء</th></tr><tbody id="users">'+(urows||'<tr><td colspan="8">لا يوجد مستخدمون عاديون بعد.</td></tr>')+'</tbody></table></div></div><div class="box" style="--d:540ms"><h2>سجل التسجيل والدخول</h2><p class="muted">آخر 200 عملية — الجهاز والمتصفح وIP لكل تسجيل أو دخول. السجل يُحفظ 90 يومًا.</p><div class="tablewrap"><table><tr><th>العملية</th><th>المستخدم</th><th>الجهاز</th><th>المتصفح</th><th>IP</th><th>الوقت</th></tr><tbody id="events">'+(erows||'<tr><td colspan="6">لا يوجد سجل بعد — هيظهر مع أول تسجيل أو دخول جديد.</td></tr>')+'</tbody></table></div></div><div class="box" style="--d:560ms"><h2>الأجهزة المفعلة</h2><div class="tablewrap"><table><tr><th>المستخدم</th><th>الجهاز</th><th>البرنامج</th><th>آخر ظهور</th><th>الحالة</th><th>إجراء</th></tr><tbody>'+((d.devices||[]).map(x=>'<tr><td>'+esc(x.user_name)+'<br><span class="muted">'+esc(x.email)+'</span></td><td>'+esc(x.name||x.platform||'—')+'<br><span class="muted">'+esc(x.platform||'')+'</span></td><td>'+esc(x.app_id||'—')+' '+esc(x.app_version||'')+'</td><td>'+esc(when(x.last_seen_at))+'</td><td>'+esc(x.revoked_at?'ملغي':'نشط')+'</td><td>'+(x.revoked_at?'—':'<button class="ghost" data-device="'+esc(x.id)+'" data-email="'+esc(x.email)+'">إلغاء الجهاز</button>')+'</td></tr>').join('')||'<tr><td colspan="6">لا توجد أجهزة بعد.</td></tr>')+'</tbody></table></div></div><div class="box" style="--d:570ms"><h2>التنزيلات</h2><div class="tablewrap"><table><tr><th>المستخدم</th><th>المنصة</th><th>الوقت</th></tr><tbody>'+((d.downloads||[]).map(x=>'<tr><td>'+esc(x.name)+'<br><span class="muted">'+esc(x.email)+'</span></td><td>'+esc(x.platform)+'</td><td>'+esc(when(x.at))+'</td></tr>').join('')||'<tr><td colspan="3">لا توجد تنزيلات بعد.</td></tr>')+'</tbody></table></div></div><div class="box" style="--d:580ms"><h2>قائمة الانتظار ('+d.counts.waitlist+')</h2><p class="muted">كل الإيميلات المسجلة في قائمة الانتظار، الأحدث أولًا.</p><div class="tablewrap"><table><tr><th>الإيميل</th><th>اللغة</th><th>التاريخ</th></tr><tbody id="wait">'+((d.waitlist||[]).map(x=>'<tr><td dir="ltr" style="text-align:left">'+esc(x.email)+'</td><td>'+esc(x.lang==='ar'?'عربي':'English')+'</td><td>'+esc(when(x.created_at))+'</td></tr>').join('')||'<tr><td colspan="3">قائمة الانتظار فاضية لسه.</td></tr>')+'</tbody></table></div></div>';
 document.querySelectorAll('table').forEach(t=>{const heads=[...t.querySelectorAll('th')].map(h=>h.textContent.trim());t.querySelectorAll('tbody tr').forEach(tr=>[...tr.children].forEach((td,i)=>td.dataset.label=heads[i]||''))});
 document.getElementById('q').oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('tbody tr').forEach(tr=>tr.style.display=tr.textContent.toLowerCase().includes(q)?'':'none')};
-
+${SIGNATURES_SECTION}
 document.querySelectorAll('[data-device]').forEach(b=>b.onclick=async()=>{b.disabled=true;const r=await fetch('/api/admin/subscription',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:b.dataset.email,action:'revoke-device',deviceId:b.dataset.device})});if(r.ok)location.reload();else{b.disabled=false;alert('حصل خطأ')}});
 document.querySelectorAll('[data-sub]').forEach(b=>b.onclick=async()=>{b.disabled=true;const r=await fetch('/api/admin/subscription',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:b.dataset.email,action:b.dataset.sub,days:parseInt(b.closest('tr')?.querySelector('[data-days]')?.value,10),plan:(b.closest('tr')?.querySelector('[data-plan]')?.value||'standard')})});if(r.ok)location.reload();else{b.disabled=false;alert('حصل خطأ')}});
 document.querySelectorAll('[data-ban]').forEach(b=>b.onclick=()=>{
@@ -1891,6 +1891,10 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
           sent > 0 ? 200 : 502);
       }
 
+      if (path === '/api/admin/signatures' && req.method === 'GET') {
+        if (!await isAdmin(req, env)) return json({ error: 'not_found' }, 404);
+        return json({ people: await signatureList(env) });
+      }
       if (path === '/api/admin/subscription' && req.method === 'POST') {
         if (!await isAdmin(req, env)) return json({ error: 'not_found' }, 404);
         const target = email

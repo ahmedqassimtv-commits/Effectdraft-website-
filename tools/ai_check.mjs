@@ -123,5 +123,21 @@ await test('a signature is whole numbers inside the pad, and more than a dot', (
   assert.equal(readSignature([line]), JSON.stringify([line]));
   for (const bad of [[], [[[1, 1, 1]]], [[...line, ['<svg>', 1, 1]]], [[...line, [1e9, 1, 1]]], 'x', [Array(7000).fill([1, 1, 1])]]) assert.equal(readSignature(bad), null);
 });
+await test('the owner sees every signature and every violation, with names', async () => {
+  const { mustSign, signTerms, signatureList, signaturesOf, dropSignatures } = await import('../src/terms.js'), { readdir, readFile } = await import('node:fs/promises');
+  const dir = new URL('../migrations/', import.meta.url), db = w.db, env = { DB: db }, json = (o, s = 200) => ({ o, s });
+  await db.exec('DROP TABLE rate_limits');
+  for (const f of (await readdir(dir)).filter(x => x.endsWith('.sql')).sort()) for (const q of (await readFile(new URL(f, dir), 'utf8')).replace(/--.*$/gm, '').split(';')) if (q.trim()) await db.prepare(q).run();
+  const add = (id, name, at) => db.prepare("INSERT INTO users (id,name,email,password_hash,lang,created_at) VALUES (?,?,?,'x','ar',?)").bind(id, name, id + '@example.com', at).run();
+  await add('new', 'Mona', '2026-12-24T00:00:00.000Z'); await add('old', 'Omar', '2026-12-01T00:00:00.000Z');
+  assert.equal(await mustSign(env, { id: 'new' }), true); assert.equal(await mustSign(env, { id: 'old' }), false);
+  assert.equal((await signTerms(env, { id: 'new' }, {}, json)).s, 400);
+  assert.equal((await signTerms(env, { id: 'new' }, { name: 'Mona <b>A' }, json)).s, 200); assert.equal(await mustSign(env, { id: 'new' }), false);
+  await db.prepare("UPDATE users SET banned_at='2026-12-25T00:00:00.000Z', ban_reason='Spam' WHERE id='old'").run();
+  await db.prepare("INSERT INTO forum_threads (id,app,author_id,title,body,created_at,updated_at,last_post_at,hidden_at) VALUES ('t','suite','old','Bad words','x','a','a','a','2026-12-25T00:00:00.000Z')").run();
+  const list = await signatureList(env);
+  assert.deepEqual(list.map(p => p.name), ['Omar', 'Mona']); assert.deepEqual(list[0].violations.map(v => v.kind), ['account_ban', 'hidden']); assert.equal(list[1].signatures[0].typed, 'Mona bA');
+  assert.equal((await signaturesOf(env, 'new')).length, 1); await dropSignatures(env, 'new'); assert.equal((await signaturesOf(env, 'new')).length, 0);
+});
 await w.mf.dispose();
 console.log(`\n${n} checks passed`);
