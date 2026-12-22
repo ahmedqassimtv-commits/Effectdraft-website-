@@ -101,6 +101,7 @@ def head(p, title, desc, search, css=(), router=False):
 <link rel="stylesheet" href="{p.asset("css/type.css")}">
 <link rel="stylesheet" href="{p.asset("css/site.css")}">
 {"".join(f'<link rel="stylesheet" href="{p.asset(c)}">' for c in css)}
+<link rel="stylesheet" href="{p.asset("css/ui-kit.css")}">
 </head>
 <body{' data-router="1"' if router else ''}>
 <a class="skip" href="#main">{p.w("skip")}</a>
@@ -202,6 +203,7 @@ def foot(p, scripts):
 </footer>
 <script src="{p.asset("js/apps.js")}"></script>
 <script src="{p.asset("js/common.js")}"></script>
+<script src="{p.asset("js/ui-kit.js")}"></script>
 {"".join(f'<script src="{p.asset("js/" + s)}"></script>' for s in scripts)}
 <script src="{p.asset("js/smooth.js")}"></script>
 </body>
@@ -659,7 +661,7 @@ PRIVACY = [
   ('Security details: your IP address, browser, device and approximate city/country each time you sign up or sign in. We keep this security log for 90 days, only the site admin can see it, and we use it to spot sign-ins that are not you, warn you and stop abuse. It is included in Download my data and deleted with your account. If an account is banned, we keep the ban reason while the ban lasts so we can show it to the account holder.', 'بيانات الأمان: عنوان IP والمتصفح والجهاز والمدينة/الدولة التقريبية في كل مرة تسجّل حسابًا أو تسجّل الدخول. نحتفظ بسجل الأمان هذا 90 يومًا، ولا يراه إلا مشرف الموقع، ونستخدمه لاكتشاف أي دخول ليس منك وتحذيرك ومنع إساءة الاستخدام. وهو موجود في "نزّل بياناتي" ويُحذف مع حسابك. وإذا حُظر حساب، نحتفظ بسبب الحظر طوال مدة الحظر لعرضه على صاحب الحساب.'),
   ('EffectDraft is free, so we do not process payments and do not collect card or bank details.', 'EffectDraft مجاني، فإحنا ما بنعالجش أي مدفوعات ولا بنجمع بيانات بطاقات أو حسابات بنكية.'),
   ('Your cloud files: the files you choose to upload to your EffectDraft storage (500 MB with every account), with their names, sizes and dates. They are stored with Cloudflare and only your account can reach them. Tools that run in your browser, like PDFDraft and QuickDraft, do not upload your file to run — a file goes to your storage only when you save it there.', 'ملفاتك السحابية: الملفات اللي تختار ترفعها لتخزين EffectDraft بتاعك (500 MB مع كل حساب)، بأسمائها وأحجامها وتواريخها. بتتخزن عند Cloudflare وحسابك بس هو اللي يوصلها. الأدوات اللي بتشتغل في متصفحك، زي PDFDraft وQuickDraft، ما بترفعش ملفك عشان تشتغل — الملف بيروح لتخزينك بس لما تحفظه هناك بنفسك.'),
-  ('Draft AI: what you write in Draft AI, the pictures and the text of the files you add, and the conversation so far are sent to OpenRouter and the free model that answers you, so it can write the answer. Your conversations are kept only on your own browser, not on our servers; we only count how many answers you used today, so the daily limit works. Do not put passwords, keys or other secrets in the Draft AI box.', 'Draft AI: الكلام اللي بتكتبه في Draft AI، والصور ونصوص الملفات اللي بتضيفها، والمحادثة لحد دلوقتي، بيتبعتوا لـ OpenRouter وللنموذج المجاني اللي بيرد عليك، عشان يكتب الإجابة. محادثاتك بتتحفظ على متصفحك إنت بس، مش على سيرفراتنا؛ بنعدّ بس كام إجابة استخدمتها النهاردة عشان الحد اليومي يشتغل. ما تحطش كلمات مرور أو مفاتيح أو أي أسرار في صندوق Draft AI.')]),
+  ('Draft AI: what you write in Draft AI, the pictures and the text of the files you add, and the conversation so far are sent to OpenRouter and the free model that answers you, so it can write the answer. When a question needs fresh information, or you ask for a search, the question you typed (not your files or pictures) is also sent to Tavily, a web search service; you can turn this off in the Draft AI settings. Your conversations are kept only on your own browser, not on our servers; we only count how many answers you used today, so the daily limit works. Do not put passwords, keys or other secrets in the Draft AI box.', 'Draft AI: الكلام اللي بتكتبه في Draft AI، والصور ونصوص الملفات اللي بتضيفها، والمحادثة لحد دلوقتي، بيتبعتوا لـ OpenRouter وللنموذج المجاني اللي بيرد عليك، عشان يكتب الإجابة. محادثاتك بتتحفظ على متصفحك إنت بس، مش على سيرفراتنا؛ بنعدّ بس كام إجابة استخدمتها النهاردة عشان الحد اليومي يشتغل. ما تحطش كلمات مرور أو مفاتيح أو أي أسرار في صندوق Draft AI.')]),
  ('Why we use it', 'لماذا نستخدمها', [
   ('To create and run your account, send you sign-in codes and security alerts, give you downloads, answer you when you write to us, and keep the site safe from abuse.', 'لإنشاء حسابك وتشغيله، وإرسال رموز الدخول وتنبيهات الأمان، وإتاحة التنزيلات، والرد عليك عندما تراسلنا، وحماية الموقع من إساءة الاستخدام.'),
   ('To email you news about launches and new apps only if you asked for it. Every such email has a link to stop them.', 'لإرسال أخبار الإطلاق والتطبيقات الجديدة فقط إذا طلبت ذلك. كل رسالة منها فيها رابط لإيقافها.'),
@@ -1095,13 +1097,26 @@ def page_frame(p, title, desc, shell, scripts, icon='', css=(), fx=False):
             .replace('<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">', '<meta name="robots" content="noindex, nofollow">', 1)
             .replace('<body>', '<body class="edh-page">', 1)
             + shell + f'<script type="application/json" id="edh-index">{search_index(p)}</script>\n' + whatsnew_json(p, icon) + (fx_tag(p) if fx else '')
-            + ''.join(f'<script src="{p.asset("js/" + sc)}"></script>\n' for sc in ('appbar.js',) + tuple(scripts) + (('whatsnew.js',) if icon in WHATSNEW else ())) + '</body>\n</html>\n')
+            + ''.join(f'<script src="{p.asset("js/" + sc)}"></script>\n' for sc in ('appbar.js', 'ui-kit.js') + tuple(scripts) + (('whatsnew.js',) if icon in WHATSNEW else ())) + '</body>\n</html>\n')
     write(p, body)
 
 # what each page shows for the moment before it is ready: grey shapes in the places its parts will take
 SKELETON = {'home': '<div class="sk-hero"><b></b><i></i></div><div class="sk-tabs">' + '<i></i>' * 5 + '</div><div class="sk-wide"></div><div class="sk-grid">' + '<i></i>' * 8 + '</div>',
             'apps': '<div class="sk-tabs">' + '<i></i>' * 5 + '</div><b class="sk-h"></b><div class="sk-grid">' + '<i></i>' * 8 + '</div>',
             'files': '<div class="sk-ring"></div>'}
+
+def create_button(p):
+    """The round Create button at the corner: it splits into four things to start, like drops of the same liquid."""
+    t = p.t
+    items = [(p.web_app('draftai'), t('Ask Draft AI', 'اسأل Draft AI'), 'M12 4l1.900 5.100L19 11l-5.100 1.900L12 18l-1.900-5.100L5 11l5.100-1.900zM18.500 16v4M16.500 18h4'),
+             (p.web_app('pdfdraft'), t('Open a PDF', 'افتح PDF'), 'M7 3.500h7l4.500 4.500v12a.5.500 0 0 1-.5.500H7a.5.500 0 0 1-.5-.5V4a.5.500 0 0 1 .5-.5zM14 3.500V8h4.500M9.500 12.500h6M9.500 16h4'),
+             (p.web_app('fotodraft'), t('Edit a photo', 'عدّل صورة'), 'M5 5h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4.500 16.500l4.500-4.500 3.500 3.500 2.500-2.500 4.500 4.500M15.500 9.200v.01'),
+             (p.web_app('quickdraft', 'editor'), t('Start a design', 'ابدأ تصميم'), 'M4 20l1-4L16.500 4.500a2.100 2.100 0 0 1 3 3L8 19zM14.500 6.500l3 3')]
+    n = len(items)
+    links = ''.join(f'<a class="goo-i" style="--k:{n - i}" href="{h}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{d}"/></svg><span>{l}</span></a>' for i, (h, l, d) in enumerate(items))
+    ink = '<i></i>' + ''.join(f'<i style="--k:{k}"></i>' for k in range(1, n + 1))
+    return (f'<nav class="goo" data-goo aria-label="{t("Create", "إنشاء")}"><svg class="goo-defs" aria-hidden="true"><filter id="goo-melt"><feGaussianBlur in="SourceGraphic" stdDeviation="7" result="b"/><feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -9"/></filter></svg>'
+            f'<div class="goo-ink" aria-hidden="true">{ink}</div>{links}<button type="button" class="goo-b" data-goo-btn aria-label="{t("Create", "إنشاء")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></nav>')
 
 def hub_shell(p, active, main, aside='', title=('', ''), desc='', scripts=('suite-web.js', 'cloud-files.js'), wide=False, bar='home'):
     """EffectDraft Home on the web, arranged like the web home of a creative suite (owner decision, 21 December 2026):
@@ -1127,7 +1142,7 @@ def hub_shell(p, active, main, aside='', title=('', ''), desc='', scripts=('suit
 <span class="edh-desk-g">{desk}</span><a class="edh-popall" href="{p.account('apps/')}">{t("See all apps and what is coming", "شوف كل التطبيقات واللي جاي")}</a></span></span>
 <span class="eds-div" aria-hidden="true"></span>{help_and_bell(p)}{account_menu(p)}</div></header>
 <div class="eds-body"><nav class="eds-rail" aria-label="{t("Main", "الرئيسية")}">{rail}</nav>
-<div class="eds-panels{" wide" if wide else ""}"><div class="sk sk-{active}" aria-hidden="true">{SKELETON.get(active, SKELETON["apps"])}</div><main class="edh-main eds-main">{main}</main>{aside}</div></div></div>
+<div class="eds-panels{" wide" if wide else ""}"><div class="sk sk-{active}" aria-hidden="true">{SKELETON.get(active, SKELETON["apps"])}</div><main class="edh-main eds-main">{main}</main>{aside}</div></div>{create_button(p) if active in ("home", "apps", "files", "create") else ""}</div>
 '''
     page_frame(p, title[0] if p.L == 'en' else title[1], desc, shell, scripts, icon='quickdraft' if bar == 'quickdraft' else '')
 
@@ -1287,7 +1302,7 @@ def suite_home(L):
 <p class="edh-muted" data-cloud-status role="status"></p>
 <div data-cloud-list="recent" data-view="grid" data-limit="12"></div></div></aside>'''
     hub_shell(p, 'home', main, aside, title=('Home — EffectDraft', 'الرئيسية — EffectDraft'), desc=t('Your EffectDraft home.', 'صفحتك الرئيسية في EffectDraft.'),
-              scripts=('suite-web.js', 'cloud-files.js', 'ai-core.js', 'draft-ai.js'))
+              scripts=('suite-web.js', 'cloud-files.js', 'ai-core.js', 'drafting.js', 'draft-ai.js'))
 
 def suite_web(L):
     """Apps (account.effectdraft.com/apps/): chips with icons, then cards three across."""
@@ -1456,6 +1471,8 @@ def ai_studio(L):
 <div class="qr-seg st-len"><button type="button" class="on" data-len="auto">{t("Auto", "تلقائي")}</button><button type="button" data-len="short">{t("Short", "قصير")}</button><button type="button" data-len="detailed">{t("Detailed", "مفصّل")}</button></div>
 <label class="st-sel"><span>{t("Tone", "الأسلوب")}</span><select data-tone><option value="plain">{t("Plain", "عادي")}</option><option value="friendly">{t("Friendly", "ودود")}</option><option value="formal">{t("Formal", "رسمي")}</option><option value="creative">{t("Creative", "مبدع")}</option></select></label>
 <label class="st-sel"><span>{t("Answer in", "الرد بـ")}</span><select data-lang><option value="auto">{t("The language I write in", "نفس لغة كلامي")}</option><option value="ar">العربية</option><option value="en">English</option></select></label>
+<h3>{t("Look things up on the web", "البحث على الويب")}</h3>
+<div class="qr-seg st-len"><button type="button" class="on" data-web="auto">{t("When needed", "لما يحتاج")}</button><button type="button" data-web="on">{t("Always", "دايمًا")}</button><button type="button" data-web="off">{t("Never", "أبدًا")}</button></div>
 </aside>
 <main class="st-main edh-main">
 <div data-view="generate" class="st-gen"><div class="st-empty" data-empty><span class="st-emi">{suite_app_icon("draftai", 64)}</span><h1 class="eds-h1 big">{t("What should we draft today?", "نكتب إيه النهاردة؟")}</h1>
@@ -1465,8 +1482,8 @@ def ai_studio(L):
 <div data-view="history" class="st-hist" hidden><div class="st-hh"><h1 class="eds-h1">{t("History", "السجل")}</h1><span class="edh-muted" data-hcount></span>
 <span class="st-hact"><button type="button" class="eds-pill line sm" data-export>{t("Export", "صدّر")}</button><button type="button" class="eds-pill line sm" data-tofiles>{t("Save to Files", "احفظ في الملفات")}</button></span></div>
 <div class="st-filters"><label class="fl-search">{suite_icon("search", 18)}<input type="search" data-hq placeholder="{t("Search prompts and answers", "دوّر في الأسئلة والإجابات")}"></label>
-<select class="fl-sel" data-hm></select><label class="st-date"><span>{t("From", "من")}</span><input type="date" data-hfrom></label><label class="st-date"><span>{t("To", "لـ")}</span><input type="date" data-hto></label>
-<label class="st-tog"><input type="checkbox" data-hstar> <span>{t("Starred", "بنجمة")}</span></label><select class="fl-sel" data-horder><option value="new">{t("Newest first", "الأحدث الأول")}</option><option value="old">{t("Oldest first", "الأقدم الأول")}</option></select></div>
+<select class="fl-sel" data-hm></select><button type="button" class="ui-date" data-hdate aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5.500" width="16" height="14.500" rx="3"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/></svg><span></span></button><input type="hidden" data-hfrom><input type="hidden" data-hto>
+<label class="st-starf"><input type="checkbox" data-hstar><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l2.400 5 5.600.700-4.100 3.800 1.100 5.500L12 16.300 7 19l1.100-5.500L4 9.700 9.600 9z"/></svg><span>{t("Starred", "بنجمة")}</span></label><select class="fl-sel" data-horder><option value="new">{t("Newest first", "الأحدث الأول")}</option><option value="old">{t("Oldest first", "الأقدم الأول")}</option></select></div>
 <div class="st-list" data-hlist></div></div>
 <div data-view="collections" class="st-colv" hidden><h1 class="eds-h1">{t("Collections", "المجموعات")}</h1><div data-cols></div></div>
 <div class="st-bar" data-promptbar><button type="button" class="st-jump" data-jump hidden aria-label="{t("Go to the end", "روح لآخر المحادثة")}">{suite_icon("arrowDown", 18)}</button>
@@ -1481,7 +1498,8 @@ def ai_studio(L):
 <span class="ai-upmenu" data-addmenu hidden><input type="file" multiple accept="image/*,.pdf,.txt,.md,.csv,.tsv,.srt,.vtt,.json,.xml,.html,.css,.js,.ts,.py,.log" data-file hidden>
 <button type="button" data-ref="device"><span class="ai-ui">{suite_icon("upload", 20)}</span><span>{t("Your device", "جهازك")}<small>{t("Pictures, PDFs and text files", "صور وPDF وملفات نصوص")}</small></span></button>
 <button type="button" data-ref="cloud"><span class="ai-ui">{suite_app_icon("effectdraft-suite", 28)}</span><span>{t("EffectDraft Files", "ملفات EffectDraft")}</span></button>
-<span class="ai-pick" data-cloudpick hidden></span></span></span>
+<span class="ai-pick" data-cloudpick hidden></span></span>
+<button type="button" class="hd-ib st-webb" data-webb aria-pressed="false" aria-label="{t("Search the web for this answer", "دوّر على الويب للإجابة دي")}" title="{t("Search the web", "دوّر على الويب")}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c2.600 2.400 3.700 5.200 3.700 8.500s-1.100 6.100-3.700 8.500c-2.600-2.400-3.700-5.200-3.700-8.500s1.100-6.100 3.700-8.500z"/></svg></button></span>
 <div class="va-voice"><span class="va-caption"><span class="t-text-swap" data-caption aria-live="polite">{t("Tap to speak", "دوس واتكلم")}</span></span>
 <button type="button" class="va-mic st-mic" data-mic aria-pressed="false" aria-label="{t("Speak your message", "اتكلم بدل ما تكتب")}"><span class="va-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></button></div>
 <button type="button" class="ai-gen" data-gen disabled>{suite_icon("send", 18)}<span>{t("Send", "ابعت")}</span></button></div></div><p class="st-cost" data-cost></p><p class="st-say" data-say role="status"></p></div>
@@ -1490,7 +1508,7 @@ def ai_studio(L):
 {"".join(f'<template data-icon="{k}">{suite_icon(k, 16)}</template>' for k in ("send", "stop", "copy", "pen", "refresh", "library", "note", "close", "trash", "arrowDown", "sparkle"))}
 <div class="st-colmenu" data-colmenu hidden></div><div class="st-toast" data-toast hidden role="status"></div></div>
 '''
-    page_frame(p, 'Draft AI', t('Draft AI on the web: free models for scripts, titles, captions and answers about your pictures.', 'Draft AI على الويب: نماذج مجانية للسكريبتات والعناوين والكابشن والإجابات عن صورك.'), shell, ('suite-web.js', 'cloud-files.js', 'ai-core.js', 'ai-studio.js'), icon='draftai', css=('css/fx.css',), fx=True)
+    page_frame(p, 'Draft AI', t('Draft AI on the web: free models for scripts, titles, captions and answers about your pictures.', 'Draft AI على الويب: نماذج مجانية للسكريبتات والعناوين والكابشن والإجابات عن صورك.'), shell, ('suite-web.js', 'cloud-files.js', 'ai-core.js', 'drafting.js', 'ai-studio.js'), icon='draftai', css=('css/fx.css',), fx=True)
 
 def quickdraft_editor(L):
     """QuickDraft editor on the web (effectdraft.com/quickdraft/editor/), arranged like a quick-design web app: the

@@ -118,9 +118,12 @@ const hashDoc = () => {
 };
 try { const kept = JSON.parse(localStorage.getItem(KEY) || 'null');
   const handed = hashDoc();
-  if (handed && !(kept && kept.doc && !q.get('template') && !q.get('size')
-      && !confirm(T('Open the design from Draft AI? It will replace the design saved in this browser.',
-                    'تفتح التصميم اللي جاي من Draft AI؟ هيستبدل التصميم المحفوظ في المتصفح ده.')))) {
+  // a design saved here stays until its owner says to replace it, and even then it is one Undo away
+  if (handed && kept && kept.doc && !q.get('template') && !q.get('size')) { doc = kept.doc; name = kept.name || name;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    addEventListener('load', () => window.EDUI.ask({ title: T('Open the design from Draft AI?', 'تفتح التصميم اللي جاي من Draft AI؟'), text: T('It takes the place of the design you have here. Undo brings that one back.', 'هياخد مكان التصميم اللي هنا. والتراجع بيرجّعه.'), yes: T('Open it', 'افتحه') })
+      .then(ok => { if (!ok) return; doc = handed.doc; if (handed.name) name = handed.name; sel = null; commit(); fit(); }));
+  } else if (handed) {
     doc = handed.doc; if (handed.name) name = handed.name;
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   }
@@ -287,9 +290,9 @@ function showPanel(k) {
 }
 $$('[data-panel]').forEach(b => b.addEventListener('click', () => { if (panel === b.dataset.panel && !$('[data-pbody]').hidden && innerWidth < 900) { $('[data-pbody]').hidden = true; root.classList.remove('pan'); return; } showPanel(b.dataset.panel); }));
 function drawUploads() { const box = $('[data-uploads]'); if (box) box.innerHTML = uploads.map((u, i) => `<button type="button" data-upimg="${i}"><img src="${u}" alt=""></button>`).join(''); }
-$('[data-pbody]').addEventListener('click', ev => {
+$('[data-pbody]').addEventListener('click', async ev => {
   const b = ev.target.closest('button'); if (!b) return; const d = b.dataset;
-  if (d.tpl) { if (doc.els.length && !confirm(T('Start from this template? Your current design stays in Undo.', 'تبدأ من القالب ده؟ تصميمك الحالي هيفضل في التراجع.'))) return; doc = TEMPLATES[d.tpl](); name = b.innerText.trim(); sel = null; commit(); fit(); }
+  if (d.tpl) { if (doc.els.length && !await window.EDUI.ask({ title: T('Start from this template?', 'تبدأ من القالب ده؟'), text: T('Your current design stays in Undo.', 'تصميمك الحالي هيفضل في التراجع.'), yes: T('Use it', 'استخدمه') })) return; doc = TEMPLATES[d.tpl](); name = b.innerText.trim(); sel = null; commit(); fit(); }
   if (d.size) { const z = SIZES.find(s => s[0] === d.size); resize(z[2], z[3]); }
   if (d.addtext) add(text(d.addtext === 'h' ? { size: 96, w: Math.min(900, doc.w - 160), h: 120 } : d.addtext === 's' ? { size: 56, weight: 600, w: Math.min(800, doc.w - 160), h: 80, text: T('A subheading', 'عنوان فرعي') }
     : { size: 34, weight: 400, w: Math.min(700, doc.w - 160), h: 140, lineH: 1.4, text: T('Write something here. Double-click to edit.', 'اكتب هنا. دبل كليك عشان تعدّل.') }));
@@ -357,6 +360,10 @@ function props() {
     <button type="button" data-act="dup">${T('Duplicate', 'كرّر')}</button><button type="button" data-act="delete" class="bad">${T('Delete', 'احذف')}</button></div>`;
   pbox.innerHTML = h;
 }
+// colours: our picker, with the colours this design already uses, and how readable the text is on its page
+pbox.addEventListener('click', ev => { const c = ev.target.closest('input[type=color]'); if (!c) return; ev.preventDefault(); const k = c.dataset.k, e = sel && el(sel);
+  const used = [...new Set([doc.bg, ...doc.els.flatMap(x => [x.color, x.fill, x.hl])].filter(x => /^#[0-9a-f]{6}$/i.test(x || '')).map(x => x.toUpperCase()))].slice(0, 7);
+  window.EDUI.color(c, { find: () => pbox.querySelector(`input[type=color][data-k="${k}"]`), used, on: k === 'color' ? e.hl || doc.bg : '' }); });
 pbox.addEventListener('input', ev => {
   const t = ev.target, k = t.dataset.k; if (!k) return; const e = sel && el(sel), v = t.type === 'number' || t.type === 'range' ? +t.value : t.value;
   if (!e) { if (k === 'bg') { doc.bg = v; doc.grad = null; } } else if (k === 'lineH10') e.lineH = v / 10; else if (k === 'strokeW10') e.strokeW = v / 10; else if (k === 'op') e.opacity = clamp(v, 0, 100) / 100;
@@ -385,7 +392,8 @@ $('[data-zin]').addEventListener('click', () => { zoom = clamp(zoom * 1.2, .05, 
 $('[data-zout]').addEventListener('click', () => { zoom = clamp(zoom / 1.2, .05, 4); paint(); });
 $('[data-zfit]').addEventListener('click', fit);
 $('[data-name]').addEventListener('change', ev => { name = ev.target.value.trim() || name; commit(); });
-$('[data-new]').addEventListener('click', () => { if (!confirm(T('Start a new blank design? This one stays in Undo.', 'تبدأ تصميم فاضي جديد؟ ده هيفضل في التراجع.'))) return; doc = { w: doc.w, h: doc.h, bg: '#FFFFFF', els: [] }; name = T('Untitled design', 'تصميم بدون اسم'); sel = null; commit(); });
+$('[data-new]').addEventListener('click', e => { const blank = () => { doc = { w: doc.w, h: doc.h, bg: '#FFFFFF', els: [] }; name = T('Untitled design', 'تصميم بدون اسم'); sel = null; commit(); };
+  if (!doc.els.length) return blank(); window.EDUI.confirm(e.currentTarget, { ask: T('Start blank? Undo brings this back', 'تبدأ من الأول؟ التراجع بيرجّع ده'), yes: T('Start', 'ابدأ'), done: T('New design', 'تصميم جديد'), run: blank }); });
 const rsPop = $('[data-rspop]');
 rsPop.innerHTML = `<label class="qe-scale"><input type="checkbox" data-scale checked> ${T('Scale the design with the page', 'كبّر وصغّر التصميم مع الصفحة')}<small>${T('Off: only the page changes, nothing moves or stretches', 'لو مقفول: الصفحة بس اللي بتتغير، ومفيش حاجة بتتحرك أو تتمط')}</small></label>`
   + SIZES.map(([k, n, w, h]) => `<button type="button" data-rs="${w}x${h}"><b>${esc(n)}</b><small>${w} × ${h}</small></button>`).join('');
