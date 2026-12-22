@@ -293,6 +293,7 @@ async function messagesUpTo(c, turn, slot) {
 }
 /** Writes one answer into `a`. `before` is what is already there when an answer is continued. */
 async function write(c, t, slot, a, ask, signal, before = '') {
+  window.EDSound?.('send');
   let frame = 0;
   const paint = () => { frame = 0; if (c !== chat) return; const n = feed.querySelector(`[data-aid="${a.id}"]`); if (!n) return;
     n.querySelector('.st-body').innerHTML = cited(format(a.text), a); if (follow) toEnd(); };
@@ -305,6 +306,7 @@ async function write(c, t, slot, a, ask, signal, before = '') {
       start: h => { a.model = h.model; a.label = h.label; a.fellBack = h.fellBack; a.step = 'writing'; if (c === chat) phase(); if (c === chat && !before) drawTurn(t); if (follow) toEnd(); },
       text: all => { a.text = before + all; later(); },
     }, signal);
+    if (!r.stopped) window.EDSound?.('done');
     Object.assign(a, { text: before + r.text, state: 'done', cut: r.cut && !r.stopped, stopped: r.stopped, at: Date.now(), error: '' });
     if (r.usage && r.usage.remainingToday !== undefined) left = r.usage.remainingToday;
   } catch (e) {

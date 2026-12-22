@@ -254,7 +254,8 @@ def waitlist(p, big=False):
 <p class="msg" role="status"></p></div>'''
 def gallery(p, items):
     return (f'<div class="gnav"><button type="button" data-g="-1" aria-label="{p.t("Previous", "السابق")}">{I("prev", 18, "icon flip")}</button><button type="button" data-g="1" aria-label="{p.t("Next", "التالي")}">{I("next", 18, "icon flip")}</button></div>'
-            '<div class="gallery" tabindex="0">' + ''.join(f'<figure><div class="shot"><img src="{p.asset("shots/" + s + ".jpg")}" alt="{E(c)}" loading="lazy" width="1440" height="900"></div><figcaption>{E(c)}</figcaption></figure>' for s, c in items) + '</div>')
+            '<div class="gallery" tabindex="0">' + ''.join(f'<figure><div class="shot"><img src="{p.asset("shots/" + s + ".jpg")}" alt="{E(c)}" loading="lazy" width="1440" height="900" draggable="false"></div><figcaption>{E(c)}</figcaption></figure>' for s, c in items) + '</div>'
+            + (f'<div class="gdots" role="group" aria-label="{p.t("Pictures", "الصور")}">' + ''.join(f'<button type="button" data-gi="{i}" aria-label="{E(c)}"></button>' for i, (s, c) in enumerate(items)) + '</div>' if len(items) > 1 else ''))
 
 # ---------------- home: the original page, in both languages, with links to the new pages ----------------
 def home(L):
@@ -294,6 +295,9 @@ def home(L):
 <div class="hero-end"><div class="wrap"><h2>{t("Nineteen apps. One engine.", "تسعة عشر تطبيقًا. محرك واحد.")}</h2><p>{t("Video, motion, photo, design, documents and 3D, all made by EffectDraft.", "فيديو وموشن وصور وتصميم ومستندات وثلاثي الأبعاد، كلها من صنع EffectDraft.")}</p></div></div>
 <div class="film" id="film" hidden data-wide="{p.asset("film/showreel-1.mp4")}" data-tall="{p.asset("film/showreel-1-phone.mp4")}" data-big="{p.asset("film/showreel-1-4k.mp4")}">
 <video playsinline muted preload="auto" disablepictureinpicture aria-label="{t("EffectDraft film, 15 seconds: the logo is drawn, animated, edited, modelled in 3D and built from the nineteen app icons", "فيلم EffectDraft، 15 ثانية: الشعار يُرسم ويتحرّك ويُمنتج ويتجسّم ثم يتكوّن من أيقونات التطبيقات التسعة عشر")}"></video>
+<div class="film-ctl" dir="ltr" hidden><button type="button" class="film-btn round" data-fplay aria-label="{t("Pause", "وقّف")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pa" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/><path class="pl" d="M8 5.200v13.600L19 12z"/></svg></button>
+<label class="film-seek"><input type="range" min="0" max="1000" value="0" step="1" data-fseek aria-label="{t("Position in the film", "المكان في الفيلم")}"></label><span class="film-t" data-ftime>0:00 / 0:15</span>
+<button type="button" class="film-btn" data-fq aria-label="{t("Picture quality", "جودة الصورة")}"></button><button type="button" class="film-btn round" data-ffull aria-label="{t("Full screen", "ملء الشاشة")}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
 <div class="film-bar"><button type="button" class="film-btn round" data-sound aria-pressed="false" data-on="{t("Turn sound on", "شغّل الصوت")}" data-off="{t("Turn sound off", "أوقف الصوت")}" aria-label="{t("Turn sound on", "شغّل الصوت")}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.500z"/><path class="on" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button><button type="button" class="film-btn" data-skip>{t("Skip", "تخطي")}</button></div>
 </div>
 </div>
@@ -408,6 +412,21 @@ def apps_index(L):
 ''' + foot(p, [])
     write(p, body)
 
+def song_player(p):
+    """AudioDraft's page: a real player with three short pieces made for it (film/songs.py)."""
+    t = p.t; peaks = json.load(open(os.path.join(SRC, 'assets/film/songs.json')))
+    sq = lambda inner, bg: f'<svg viewBox="0 0 120 120"><rect width="120" height="120" fill="{bg}"/>{inner}</svg>'
+    songs = [('night', t('Night bus', 'أتوبيس بالليل'), t('Electric piano, bass and brushes', 'بيانو كهربا وباص ودرامز'), '#F0A34A',
+              sq('<circle cx="84" cy="34" r="16" fill="#F6E3B4"/><path d="M0 78h120v42H0z" fill="#0e1330"/><rect x="12" y="50" width="86" height="42" rx="9" fill="#F0A34A"/><path d="M20 58h16v14H20zM41 58h16v14H41zM62 58h16v14H62zM83 58h9v14h-9z" fill="#FFF3D2"/><circle cx="32" cy="93" r="8" fill="#0b0d1c"/><circle cx="78" cy="93" r="8" fill="#0b0d1c"/>', '#2b3a86')),
+             ('khan', t('Noon at the Khan', 'الضهر في الخان'), t('Oud and darbuka in maqam Hijaz', 'عود ودربكة، مقام حجاز'), '#39C9D6',
+              sq('<path d="M16 120V62a44 44 0 0 1 88 0v58z" fill="#0f5d66"/><path d="M30 120V66a30 30 0 0 1 60 0v54z" fill="#39C9D6"/><path d="M44 120V72a16 16 0 0 1 32 0v48z" fill="#F7E9C8"/><circle cx="60" cy="16" r="6" fill="#F7E9C8"/>', '#E8A33D')),
+             ('dawn', t('First light', 'أول نور'), t('Slow pads and bells', 'طبقات هادية وأجراس'), '#FF8FB0',
+              sq('<circle cx="60" cy="74" r="30" fill="#FFD9A0"/><path d="M0 74h120v46H0z" fill="#5b3f9e"/><path d="M30 84h60M38 94h44M46 104h28" stroke="#FFD9A0" stroke-width="4" stroke-linecap="round"/>', '#FF8FB0'))]
+    data = {'base': p.asset('film/'), 'songs': [{'name': n, 'by': by, 'c': c, 'art': art, 'file': f'song-{k}.m4a', **peaks[k]} for k, n, by, c, art in songs]}
+    return f'''<section class="sec pl-sec"><div class="wrap"><div><p class="kicker reveal">{t("Listen", "اسمع")}</p><h2 class="reveal" style="margin-top:10px">{t("Three pieces, made for this page.", "تلات مقطوعات، معمولين للصفحة دي.")}</h2>
+<p class="lead">{t("Written and mixed at EffectDraft. Press play, then open the player to see each one’s real wave.", "متألفين ومتمكسين في EffectDraft. شغّل، وبعدين افتح المشغّل وشوف موجة كل واحدة الحقيقية.")}</p></div>
+<div class="pl-box" data-player><script type="application/json">{json.dumps(data, ensure_ascii=False).replace("</", "<\\/")}</script></div></div></section>'''
+
 def app_page(L, k):
     a = AK[k]; d = APP[k]; p = Page(L, f'apps/{k}/'); t = p.t
     p.acc = a['c']  # the motions on an app's page take that app's colour
@@ -420,12 +439,12 @@ def app_page(L, k):
 <div class="ahero">{tile(a, 140)}<div><p class="kicker">{E(cat(p, a["cat"]))} · {E(desc(p, k))}</p><h1>{a["n"]}</h1></div></div>
 <p class="tagline">{E(t(d["t"][0], d["t"][1]))}</p>
 <div class="row" style="margin-top:30px"><a class="btn" href="{p.href("suite/", "download")}">{p.w("open_in_suite")}</a><a class="btn ghost" href="{p.href("plans/")}">{p.w("included")}</a></div></div></section>
-<section><div class="wrap">{vis}</div></section>
+<section><div class="wrap">{vis}</div></section>{song_player(p) if k == "audiodraft" else ""}
 <section class="sec"><div class="wrap"><p class="kicker reveal">{a["n"]}</p><h2 class="reveal" style="margin-top:10px">{p.w("features")}</h2><div class="cards4">{feats}</div></div></section>
 <section class="all sec"><div class="wrap"><p class="kicker reveal">{p.w("apps")}</p><h2 class="reveal" style="margin-top:10px">{p.w("works_with")}</h2><div class="apps">{app_cards(p, [AK[r] for r in rel], 48, False)}</div>
 <div class="row" style="margin-top:32px">{p.more(p.t("See all 19 apps", "شاهد التطبيقات الـ 19"), p.href("apps/"))}</div></div></section>
 </main>
-''' + foot(p, [])
+''' + foot(p, ['player.js'] if k == 'audiodraft' else [])
     write(p, body)
 
 def suite(L):
@@ -631,7 +650,8 @@ def auth_page(L, kind):
     elif kind == 'verify':
         title = t('Verify your email', 'أكّد بريدك الإلكتروني')
         lead = t('We sent a six-digit code to', 'أرسلنا رمزًا من ستة أرقام إلى') + f' <b data-email-out dir="ltr">{t("your email", "بريدك")}</b>.'
-        boxes = ''.join(f'<input inputmode="numeric" autocomplete="{"one-time-code" if i == 0 else "off"}" maxlength="1" aria-label="{t("Digit", "الرقم")} {i + 1}">' for i in range(6))
+        boxes = (f'<input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" aria-label="{t("Six-digit code", "رمز من ستة أرقام")}">'
+                 + ''.join('<i class="otp-s"></i>' + ('<b class="otp-d"></b>' if i == 2 else '') for i in range(6)))
         body = (f'<form data-auth="verify" data-next="{p.account()}" novalidate><div class="code" dir="ltr">{boxes}</div>' + sub(t("Verify", "تأكيد")) + msg
                 + f'<p class="auth-alt">{t("No email?", "لم يصلك البريد؟")} <button type="button" class="linkish" data-resend>{t("Send the code again", "أرسل الرمز مرة أخرى")}<span class="t"></span></button></p></form>'
                 + back(p.account('signup/'), t("Use another email", "استخدم بريدًا آخر")))
@@ -795,7 +815,11 @@ def account_page(L, path=''):
 <dialog class="ac-dlg av-dlg" id="avDlg" aria-labelledby="avTitle"><h3 id="avTitle">{t("Profile picture", "الصورة الشخصية")}</h3>
 <label class="av-up"><input type="file" accept="image/*" data-acct="avatar" hidden>{suite_icon("upload", 20)}<span>{t("Upload from your device", "ارفع من جهازك")}</span></label>
 <p class="av-or">{t("Or pick one", "أو اختار واحدة")}</p><div class="av-grid" data-av-grid></div>
-<div class="row"><button type="button" class="btn ghost sm" data-av-close>{roll(t("Close", "اقفل"))}</button></div></dialog>""")
+<div class="row"><button type="button" class="btn ghost sm" data-av-close>{roll(t("Close", "اقفل"))}</button></div></dialog>
+<dialog class="ac-dlg av-crop" id="avCrop" aria-labelledby="avCropT"><h3 id="avCropT">{t("Place your picture", "ظبّط صورتك")}</h3><p>{t("Drag it to move. The circle is what people see.", "اسحبها عشان تحرّكها. اللي جوه الدايرة هو اللي هيبان.")}</p>
+<div class="avc-stage" data-avc-stage tabindex="0" role="application" aria-label="{t("Picture. Use the arrow keys to move it, plus and minus to zoom.", "الصورة. حرّكها بالأسهم، وكبّر وصغّر بزائد وناقص.")}"><canvas width="640" height="640"></canvas></div>
+<div class="avc-row"><button type="button" class="hd-turn" data-avc-turn aria-label="{t("Turn", "لفّ")}">{suite_icon("refresh", 20)}</button><input type="range" min="0" max="100" value="0" data-avc-zoom aria-label="{t("Zoom", "تكبير")}"></div>
+<div class="row"><button type="button" class="btn ghost sm" data-avc-no>{roll(t("Cancel", "إلغاء"))}</button><button type="button" class="btn sm" data-avc-ok>{roll(t("Use this picture", "استخدم الصورة"))}</button></div></dialog>""")
         body += card(t('Your details', 'بياناتك الأساسية'), '', f"""<form class="ac-form ax-form" data-acct="profile" novalidate><div class="field"><label for="a-name">{t("Name", "الاسم")}</label><div class="inp"><input id="a-name" name="name" autocomplete="name" data-me-val="name"></div><span class="hint-err" role="alert"></span></div>
 <div class="field"><label for="a-email">{t("Email", "البريد الإلكتروني")}</label><div class="inp"><input id="a-email" name="email" type="email" dir="ltr" autocomplete="email" data-me-val="email" readonly></div></div>
 <div class="ax-foot"><p class="msg" role="status"></p><button class="btn sm" type="submit">{roll(t("Save", "احفظ"))}</button></div></form>""")
@@ -839,6 +863,7 @@ def account_page(L, path=''):
         body = card(t('Theme', 'الثيم'), t('For the website, your account and Draft Fonts. The web apps stay dark.', 'للموقع وحسابك والخطوط. برامج الويب بتفضل غامقة.'), pick('theme', (('dark', t('Dark', 'غامق'), shot('d')), ('light', t('Light', 'فاتح'), shot('l')))))
         body += card(t('Language', 'اللغة'), '', lang)
         body += card(t('Motion', 'الحركة'), t('Less motion stops the movement in menus, cards and pages.', 'حركة أقل بتوقّف حركة القوايم والكروت والصفحات.'), pick('motion', (('full', t('Full motion', 'حركة كاملة'), ''), ('less', t('Less motion', 'حركة أقل'), ''))))
+        body += card(t('Sounds', 'الأصوات'), t('Short, quiet sounds in a few places: an answer arriving, a delete, the Create button. Films and music are not affected.', 'أصوات قصيرة وهادية في أماكن قليلة: وصول إجابة، والحذف، وزر الإنشاء. الأفلام والموسيقى مالهاش دعوة.'), pick('sound', (('on', t('On', 'شغّالة'), ''), ('off', t('Off', 'مقفولة'), ''))))
         body += card(t('Apps in your bar', 'البرامج في البار'), t('Choose what shows at the top of every web app. The nine dots still open everything.', 'اختار إيه اللي يظهر فوق في كل برامج الويب. والتسع نقط بتفتح الكل برضه.'), f'<div class="ax-bapps">{apps}</div>')
         body += card(t('Emails', 'الإيميلات'), '', row(t('News and releases', 'الأخبار والإصدارات'), t('When an app opens or something big changes.', 'لما برنامج يفتح أو حاجة كبيرة تتغير.'), '<label class="sw"><input type="checkbox" data-acct="news" data-me-check="news"><span></span></label>'))
     head_html = '' if cur == 'overview' else f'<section class="phero ac-hero"><div class="wrap"><h1>{title}</h1><p>{lead}</p></div></section>'

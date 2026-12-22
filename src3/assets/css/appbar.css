@@ -87,8 +87,13 @@ html[lang=ar] .ab{font-family:'Thmanyah Sans',system-ui,sans-serif}
 /* going from page to page: the bar, the header and the rail stay still, only the page changes */
 @view-transition{navigation:auto}
 .ab{view-transition-name:ed-bar}.eds-top{view-transition-name:ed-top}.eds-rail{view-transition-name:ed-rail}
-::view-transition-group(*){animation-duration:.2s}
-::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}
+.eds-panels{view-transition-name:ed-page}
+/* the old page leaves quickly, the new one rises a little into its place; the frame around them does not move */
+::view-transition-group(*){animation-duration:.01s}
+::view-transition-old(root),::view-transition-new(root){animation:none}::view-transition-old(root){display:none}
+::view-transition-old(ed-page){animation:vt-out .09s ease-out both}
+::view-transition-new(ed-page){animation:vt-in .34s .05s cubic-bezier(.16,1,.3,1) both}
+@keyframes vt-out{to{opacity:0}}@keyframes vt-in{from{opacity:0;transform:translateY(14px)}}
 /* Preferences > Less motion, and the system's own setting */
 [data-less-motion] *,[data-less-motion] *::before,[data-less-motion] *::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important}
 @media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}

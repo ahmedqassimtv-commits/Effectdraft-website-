@@ -1,4 +1,5 @@
 // The opening film: byte ranges from the server, and what a visitor sees. Run after building out/: node tools/film_check.mjs
+// The same server then carries parts_check.py: the player, the code boxes, the galleries and the other small parts.
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -8,7 +9,7 @@ import { spawn } from 'node:child_process';
 import { serveFilm, byteRange } from '../src/film.js';
 
 const OUT = fileURLToPath(new URL('../out', import.meta.url));
-const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.png': 'image/png', '.json': 'application/json' };
+const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.m4a': 'audio/mp4', '.mjs': 'text/javascript', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.png': 'image/png', '.json': 'application/json' };
 const env = { ASSETS: { fetch: async r => {
   let p = decodeURIComponent(new URL(r.url).pathname); if (p.endsWith('/')) p += 'index.html';
   try { const b = await readFile(OUT + p); return new Response(r.method === 'HEAD' ? null : b, { headers: { 'Content-Type': TYPE[extname(p)] || 'application/octet-stream', 'Content-Length': String(b.length) } }); } catch { return new Response('no', { status: 404 }); }
@@ -30,5 +31,7 @@ const s = http.createServer(async (q, a) => {
   const w = q.url.startsWith('/assets/film/') ? await serveFilm(r, env) : q.url.startsWith('/api/') ? new Response('{}', { status: 401 }) : await env.ASSETS.fetch(r);
   a.writeHead(w.status, Object.fromEntries(w.headers)); a.end(Buffer.from(await w.arrayBuffer()));
 }).listen(8768);
-const code = await new Promise(done => spawn('python3', [fileURLToPath(new URL('./film_page_check.py', import.meta.url)), ...process.argv.slice(2)], { stdio: 'inherit' }).on('close', done));
+const run = file => new Promise(done => spawn('python3', [fileURLToPath(new URL(file, import.meta.url)), ...process.argv.slice(3)], { stdio: 'inherit', env: { ...process.env, SITE: 'http://localhost:8768/' } }).on('close', done));
+// a first argument picks one of the two: film or parts
+const code = (process.argv[2] === 'parts' ? 0 : await run('./film_page_check.py')) || (process.argv[2] === 'film' ? 0 : await run('./parts_check.py'));
 s.close(); process.exit(code);

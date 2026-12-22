@@ -16,6 +16,20 @@
   Cache-Control: public, max-age=31536000, immutable
 /assets/fonts/*
   Cache-Control: public, max-age=31536000, immutable
+/assets/speculation.json
+  Content-Type: application/speculationrules+json
+/create/*
+  Speculation-Rules: "/assets/speculation.json"
+/ar/create/*
+  Speculation-Rules: "/assets/speculation.json"
+/home/*
+  Cache-Control: no-cache
+  Speculation-Rules: "/assets/speculation.json"
+  X-Robots-Tag: noindex
+/ar/home/*
+  Cache-Control: no-cache
+  Speculation-Rules: "/assets/speculation.json"
+  X-Robots-Tag: noindex
 /account/*
   Cache-Control: no-store
   X-Robots-Tag: noindex

@@ -1,10 +1,11 @@
 .eds-hero{position:relative;margin:-28px -32px 0;padding:60px 32px 40px;display:flex;flex-direction:column;align-items:center;gap:30px;background:none}
 /* the colour sits on the panel itself and fades into it under the tabs, with no edge (like the reference) */
-.eds-main:has(.eds-hero){background:
-  linear-gradient(180deg,#1c1c1d00 0px,#1c1c1d00 190px,#1c1c1dd9 360px,#1c1c1d 420px) no-repeat,
-  radial-gradient(55% 300px at 100% 0%,#0f1d3d 0%,#0f1d3d00 100%) no-repeat,
-  linear-gradient(90deg,#2f63c4 0%,#2c55b8 35%,#2e40a8 65%,#3a2f9e 100%) no-repeat,#1c1c1d!important;
-  background-size:100% 420px,100% 420px,100% 420px!important;background-attachment:local!important}
+.eds-main:has(.eds-hero){position:relative;isolation:isolate}
+/* one layer of its own that scrolls away with the page: as the panel's background it was painted again on every frame of scrolling */
+.eds-main:has(.eds-hero)::before{content:"";position:absolute;z-index:-1;inset:0 0 auto;height:420px;pointer-events:none;will-change:transform;background:
+  linear-gradient(180deg,#1c1c1d00 0px,#1c1c1d00 190px,#1c1c1dd9 360px,#1c1c1d 420px),
+  radial-gradient(55% 300px at 100% 0%,#0f1d3d 0%,#0f1d3d00 100%),
+  linear-gradient(90deg,#2f63c4 0%,#2c55b8 35%,#2e40a8 65%,#3a2f9e 100%)}
 /* EffectDraft on the web — the arrangement (owner decision, 21 December 2026, from his reference screenshots).
    Same order, proportions and menus as the web home of a creative suite; EffectDraft's identity (colours, fonts,
    icons, the E) comes from suite-web.css / draftui.css / appbar.css. Also fixes what users of those suites complain
@@ -119,7 +120,6 @@ html[lang=ar] .eds-h1,html[lang=ar] .eds-hh{font-family:'Thmanyah Sans',system-u
 .mw-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
 .mw-card{display:flex;flex-direction:column;gap:14px;min-height:228px;padding:16px;border-radius:14px;box-sizing:border-box;color:#fff!important;text-decoration:none!important;
   background:linear-gradient(160deg,color-mix(in srgb,var(--mt) 16%,#2b2b2d) 0%,#2b2b2d 55%,color-mix(in srgb,var(--mt) 8%,#262628) 100%)}
-a.mw-card:hover{background:linear-gradient(160deg,color-mix(in srgb,var(--mt) 24%,#303033) 0%,#303033 55%,color-mix(in srgb,var(--mt) 12%,#2b2b2d) 100%)}
 .mw-art{display:block;width:120px;height:80px;border-radius:8px;overflow:hidden}
 .mw-art img{width:100%;height:100%;object-fit:cover;display:block}
 .mw-t{font-size:15.5px;font-weight:700;line-height:1.4;color:#f2f2f2}
@@ -720,13 +720,17 @@ body.pdf-viewing .pd-pane,body.pdf-viewing .pd-work{display:none!important}
 .ai-ot{display:flex;flex-direction:column;gap:2px;min-width:0;line-height:1.3}.ai-ot small{color:#9a9a9a;font-size:12px;line-height:1.4}
 .ai-tag{display:inline-flex;align-items:center;height:18px;padding:0 7px;margin-inline-start:6px;border-radius:9px;background:#74AAFF26;color:#A8CBFF;font-size:11px;font-weight:600;vertical-align:1px}
 .ai-sep{display:block;height:1px;margin:6px 0;background:#ffffff14}
-/* More ways to create, measured from the owner's recording: pointing at a card makes its picture taller, the words move
-   down with it and the app's name fades away; leaving puts everything back. Nothing tilts, shines or jumps. */
+/* More ways to create, measured from the owner's recording: pointing at a card makes its picture bigger, the words move
+   down with it and the app's name fades away; leaving puts everything back. The picture is scaled and the words moved, so
+   the card is never laid out again on the way. */
 .mw-card{position:relative;overflow:hidden}
-.mw-art{transition:height .32s cubic-bezier(.3,0,.1,1),width .32s cubic-bezier(.3,0,.1,1)}
+.mw-card::after{content:"";position:absolute;inset:0;background:#ffffff0d;opacity:0;pointer-events:none;transition:opacity .2s}
+.mw-art,.mw-t{transition:transform .42s cubic-bezier(.16,1,.3,1)}.mw-art{transform-origin:0 0}[dir=rtl] .mw-art{transform-origin:100% 0}
 .mw-app{transition:opacity .18s}
 @media (hover:hover) and (min-width:761px){
-  .mw-card:hover .mw-art,.mw-card:focus-visible .mw-art{height:118px;width:114px;outline:0!important}
+  .mw-card:hover::after{opacity:1}
+  .mw-card:hover .mw-art,.mw-card:focus-visible .mw-art{transform:scale(1.4);outline:0!important}
+  .mw-card:hover .mw-t,.mw-card:focus-visible .mw-t{transform:translateY(33px)}
   .mw-card:hover .mw-app,.mw-card:focus-visible .mw-app{opacity:0}
 }
 /* Create: the picture dims and a button comes up over it */
@@ -735,13 +739,12 @@ body.pdf-viewing .pd-pane,body.pdf-viewing .pd-work{display:none!important}
 a.cr-card:hover .cr-go span{transform:none}
 a.cr-card:hover .cr-go,a.cr-card:focus-visible .cr-go{opacity:1}
 a.cr-card:hover .cr-art{outline:0}
-/* while a page gets ready: grey shapes where its parts will be, a soft light passing over them */
+/* while a page gets ready: grey shapes where its parts will be, breathing slowly (opacity alone, so nothing is painted again) */
 .eds-panels{position:relative}
-.sk{position:absolute;inset:0;z-index:20;padding:28px 44px;box-sizing:border-box;border-radius:16px 16px 0 0;background:#1c1c1d;overflow:hidden;pointer-events:none;transition:opacity .28s,visibility .28s}
+.sk{position:absolute;inset:0;z-index:20;padding:28px 44px;box-sizing:border-box;border-radius:16px 16px 0 0;background:#1c1c1d;overflow:hidden;pointer-events:none;transition:opacity .16s,visibility .16s}
 .ready .sk{opacity:0;visibility:hidden}
-.sk i,.sk b,.sk-wide{display:block;border-radius:8px;background:linear-gradient(90deg,#29292b 25%,#3a3a3d 45%,#29292b 65%) 0 0/300% 100%;animation:skmove 1.5s linear infinite}
-@keyframes skmove{from{background-position:120% 0}to{background-position:-60% 0}}
-[dir=rtl] .sk i,[dir=rtl] .sk b,[dir=rtl] .sk-wide{animation-direction:reverse}
+.sk i,.sk b,.sk-wide{display:block;border-radius:8px;background:#303034;animation:skmove 1.1s ease-in-out infinite alternate}
+@keyframes skmove{from{opacity:.45}to{opacity:1}}
 .sk-tabs{display:flex;gap:10px;margin-bottom:26px}.sk-tabs i{width:92px;height:32px}
 .sk-h{width:210px;height:20px;margin-bottom:20px}
 .sk-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}.sk-grid i{height:194px;border-radius:14px}

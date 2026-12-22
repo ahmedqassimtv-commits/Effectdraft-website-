@@ -26,7 +26,9 @@
   // Preferences > Motion, kept in the same kind of cookie so it holds on every EffectDraft address
   var motion = function () { document.documentElement.toggleAttribute('data-less-motion', /(?:^|;\s*)ed_motion=less(?:;|$)/.test(document.cookie)); };
   motion();
-  window.EDPrefs = { theme: read, setTheme: function (v) { save(v); apply(v); }, less: function () { return document.documentElement.hasAttribute('data-less-motion'); },
+  window.EDPrefs = { sound: function () { return !/(?:^|;\s*)ed_sound=off(?:;|$)/.test(document.cookie); },
+    setSound: function (on) { document.cookie = 'ed_sound=' + (on ? 'on' : 'off') + '; Path=/; Domain=.effectdraft.com; Max-Age=31536000; SameSite=Lax; Secure'; },
+    theme: read, setTheme: function (v) { save(v); apply(v); }, less: function () { return document.documentElement.hasAttribute('data-less-motion'); },
     setLess: function (on) { document.cookie = 'ed_motion=' + (on ? 'less' : 'full') + '; Path=/; Domain=.effectdraft.com; Max-Age=31536000; SameSite=Lax; Secure'; document.documentElement.toggleAttribute('data-less-motion', on); } };
   // the opening screen with the E shows once per visit; after that a page opens on its own skeleton
   try { if (sessionStorage.getItem('ed-opened')) document.documentElement.classList.add('ed-opened'); else sessionStorage.setItem('ed-opened', '1'); } catch (e) {}
