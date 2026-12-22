@@ -4,6 +4,7 @@
 //   OPENROUTER_API_KEY (Draft AI only; Worker secret, never in the repo or the browser)
 //   TURNSTILE_SECRET (optional; enforced only when set and a token is supplied/required by config)
 import { EMAILS } from './email-templates.js';
+import { handleAi } from './ai.js';
 const COOKIE = 'ed_session';
 const OLD_COOKIE = '__Host-ed_session';
 const SESSION_DAYS = 30;
@@ -907,132 +908,11 @@ async function handleCloud(req, env, url, path, body) {
 }
 
 // ---- Draft AI (owner decision 2026-12-21): free models through OpenRouter ----
-// The key is a Worker secret (OPENROUTER_API_KEY); the browser only ever talks
-// to /api/ai/* on our own domain. The six best-known free models plus OpenRouter's
-// free router ("Auto"). Free models rotate and get rate-limited upstream, so
-// every request carries the whole chain in OpenRouter's `models` array: if the
-// chosen model is busy or gone, OpenRouter switches to the next one in the same
-// request, and the response names the model that actually answered. An empty
-// or failed answer is retried once with the chain rotated. Per-user limit:
-// 20 answers a day, counted in rate_limits under a UTC-dated key, so it renews
-// by itself at midnight UTC; a failed generation refunds the day's slot. The
-// owner is not day-limited. Note the upstream free tier is also capped per
-// OpenRouter account (50/day until $10 of credits was ever bought, then
-// 1,000/day) — that cap is shared by everyone and no fallback removes it.
-const AI_DAILY_LIMIT = 20;
-const AI_MODELS = [
-  // Auto first, then the six best-known free models — each tied to the
-  // EffectDraft app it serves best, in that app's colour, so the picker is
-  // part of the suite's design and not a detached list.
-  { id: 'openrouter/free', label: 'Auto', app: 'EffectDraft Suite', color: '#74AAFF',
-    note: 'All your apps and files', noteAr: 'كل برامجك وملفاتك' },
-  { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', label: 'Nemotron 3 Ultra 550B', app: 'FilmDraft Pro', color: '#F0A34A',
-    note: 'Scripts and story', noteAr: 'سكريبتات وقصة' },
-  { id: 'nvidia/nemotron-3.5-super-vl:free', label: 'Nemotron 3.5 Super VL', app: 'PDFDraft', color: '#FF5A4E', vision: true,
-    note: 'Your documents and files', noteAr: 'مستنداتك وملفاتك' },
-  { id: 'google/gemma-4-31b-it:free', label: 'Gemma 4 31B', app: 'FotoDraft', color: '#39C9D6', vision: true,
-    note: 'Arabic captions and text', noteAr: 'كابشن ونص عربي' },
-  { id: 'nvidia/nemotron-3.5-lightning:free', label: 'Nemotron 3.5 Lightning', app: 'QuickDraft', color: '#E4F25A',
-    note: 'Fast ideas and titles', noteAr: 'أفكار وعناوين بسرعة' },
-  { id: 'recursive/flint-v1.1:free', label: 'Flint 1.1', app: 'InterfaceDraft', color: '#9DB4FF',
-    note: 'Code and interfaces', noteAr: 'كود وواجهات' },
-  { id: 'z-ai/glm-5.3:free', label: 'GLM 5.3', app: 'DocumentDraft', color: '#F8D5CF',
-    note: 'Notes and summaries', noteAr: 'ملاحظات وتلخيص' },
-];
-const aiDayKey = (userId, d = new Date()) =>
-  'draftai:' + userId + ':' + d.toISOString().slice(0, 10);
-const aiResetsAt = () => { const d = new Date();
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1)).toISOString(); };
-async function aiUsage(env, u, owner) {
-  if (owner) return { dailyLimit: null, usedToday: 0, remainingToday: null, resetsAt: aiResetsAt() };
-  const row = await env.DB.prepare('SELECT count FROM rate_limits WHERE key=?')
-    .bind(aiDayKey(u.id)).first().catch(() => null);
-  const used = row ? Math.min(AI_DAILY_LIMIT, row.count) : 0;
-  return { dailyLimit: AI_DAILY_LIMIT, usedToday: used,
-    remainingToday: AI_DAILY_LIMIT - used, resetsAt: aiResetsAt() };
-}
-async function handleAi(req, env, url, path, body) {
-  if (!body || typeof body !== 'object') body = {};
+// Everything about the models, the streaming and the daily count is in src/ai.js;
+// here is only who may use it: a signed-in, verified, unbanned account.
+async function draftAi(req, env, ctx, url, path, body) {
   const a = await cloudActor(req, env, url, req.method === 'POST');
-  if (a.res) return a.res;
-  const { u, owner } = a;
-  const configured = !!env.OPENROUTER_API_KEY;
-  if (path === '/api/ai/models' && req.method === 'GET')
-    return json({ configured, models: AI_MODELS, default: 'openrouter/free',
-      ...(await aiUsage(env, u, owner)) });
-  if (path !== '/api/ai/chat' || req.method !== 'POST') return json({ error: 'not_found' }, 404);
-  if (!configured) return json({ error: 'ai_not_configured',
-    message: 'Draft AI is not switched on yet.' }, 503);
-  const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
-  if (!prompt) return json({ error: 'prompt_required' }, 400);
-  if (prompt.length > 6000) return json({ error: 'prompt_too_long', maxChars: 6000 }, 400);
-  // An optional picture (the "Upload image" box): a data URL the page has already
-  // scaled down. Only models that read images get it; the free models describe
-  // and read pictures, they do not draw new ones.
-  const image = typeof body.image === 'string' ? body.image : '';
-  if (image && (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image) || image.length > 1500000))
-    return json({ error: 'image_invalid', message: 'Use a PNG, JPG or WebP picture under about 1 MB.' }, 400);
-  const VISION = AI_MODELS.filter(m => m.vision).map(m => m.id);
-  let requested = AI_MODELS.some(m => m.id === body.model) ? body.model : 'openrouter/free';
-  if (image && !VISION.includes(requested)) requested = VISION[0];
-  if (!await rateLimit(env, 'draftai-min:' + u.id, owner ? 30 : 6, 60, 60))
-    return json({ error: 'locked', message: 'Slow down a little and try again in a minute.' }, 429);
-  // Reserve today's slot atomically; refund it if no model answers.
-  const key = aiDayKey(u.id);
-  let used = null;
-  if (!owner) {
-    const row = await env.DB.prepare(
-      'INSERT INTO rate_limits (key, count, window_start, locked_until) VALUES (?, 1, ?, 0) ' +
-      'ON CONFLICT(key) DO UPDATE SET count = count + 1 WHERE rate_limits.count < ? RETURNING count')
-      .bind(key, Math.floor(Date.now() / 1000), AI_DAILY_LIMIT).first().catch(() => null);
-    if (!row) return json({ error: 'daily_limit', ...(await aiUsage(env, u, owner)),
-      message: 'You have used today\u2019s Draft AI answers. They renew at midnight UTC.' }, 429);
-    used = row.count;
-    await env.DB.prepare("DELETE FROM rate_limits WHERE key LIKE 'draftai:%' AND window_start < ?")
-      .bind(Math.floor(Date.now() / 1000) - 2 * 86400).run().catch(() => {});
-  }
-  const chain = [requested, ...(image ? VISION : AI_MODELS.map(m => m.id)).filter(id => id !== requested)];
-  const messages = [
-    { role: 'system', content: 'You are Draft AI, the assistant inside EffectDraft (creative apps for video, motion, photo, design, documents and 3D). Help with creative work: ideas, scripts, captions, titles, plans, explanations and code. Answer in the language the user writes in (Arabic or English). Be clear and practical, and say plainly when you cannot do something. You cannot edit the user\u2019s files yourself; describe the steps in the EffectDraft app that fits.' },
-    { role: 'user', content: image
-      ? [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: image } }]
-      : prompt }];
-  const ask = models => fetch('https://openrouter.ai/api/v1/chat/completions', {
-    method: 'POST',
-    headers: { 'Authorization': 'Bearer ' + env.OPENROUTER_API_KEY,
-      'Content-Type': 'application/json',
-      'HTTP-Referer': 'https://effectdraft.com', 'X-Title': 'EffectDraft Draft AI' },
-    body: JSON.stringify({ model: models[0], models, messages, max_tokens: 1500, temperature: 0.7 }),
-    signal: AbortSignal.timeout(90000),
-  }).then(async r => ({ status: r.status, j: await r.json().catch(() => null) }))
-    .catch(e => ({ status: 0, j: null, err: e && e.message }));
-  let out = await ask(chain);
-  let text = out.j && out.j.choices && out.j.choices[0] &&
-    out.j.choices[0].message && String(out.j.choices[0].message.content || '').trim();
-  if (!text) { // one bad/rotated id can fail the whole chain request:
-    // walk the models one by one until one answers (the switch, by hand)
-    for (const id of chain) {
-      out = await ask([id]);
-      text = out.j && out.j.choices && out.j.choices[0] &&
-        out.j.choices[0].message && String(out.j.choices[0].message.content || '').trim();
-      if (text) break;
-    }
-  }
-  if (!text) {
-    if (!owner) await env.DB.prepare(
-      'UPDATE rate_limits SET count = MAX(0, count - 1) WHERE key=?').bind(key).run().catch(() => {});
-    console.error('draft ai', out.status, out.err || (out.j && out.j.error && out.j.error.message) || 'empty');
-    return json({ error: out.status === 429 ? 'ai_busy' : 'ai_unavailable',
-      message: 'Every free model is busy right now. Try again in a few minutes — today\u2019s limit was not used.',
-      ...(await aiUsage(env, u, owner)) }, 502);
-  }
-  const model = (out.j && out.j.model) || requested;
-  return json({ ok: true, text, model, requestedModel: requested,
-    fellBack: model !== requested,
-    dailyLimit: owner ? null : AI_DAILY_LIMIT,
-    usedToday: owner ? 0 : used,
-    remainingToday: owner ? null : AI_DAILY_LIMIT - used,
-    resetsAt: aiResetsAt() });
+  return a.res || handleAi(req, env, ctx, path, body || {}, a, { json, rateLimit, headers: SEC_HEADERS });
 }
 
 // ---- OAuth: Google / Apple / Microsoft (secrets via wrangler secret) ----
@@ -1644,7 +1524,7 @@ export default {
         await env.DB.prepare('INSERT INTO billing_events(user_id,kind,detail,at) VALUES(?,?,?,?)').bind(u.id, kind, u.trial_ends_at, nowISO()).run().catch(() => {});
     }
   },
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
     if (url.host === 'www.effectdraft.com' && !path.startsWith('/api/') && ['GET', 'HEAD'].includes(req.method))
@@ -1691,7 +1571,7 @@ export default {
     if (url.host === 'downloads.effectdraft.com') return Response.redirect('https://get.effectdraft.com' + url.pathname + url.search, 302);
     if (url.host === 'get.effectdraft.com') {
       const m = path.match(/^\/(mac|win)$/);
-      if (m) { const u = new URL(req.url); u.host = 'effectdraft.com'; u.pathname = '/api/download/' + m[1]; return this.fetch(new Request(u, req), env); }
+      if (m) { const u = new URL(req.url); u.host = 'effectdraft.com'; u.pathname = '/api/download/' + m[1]; return this.fetch(new Request(u, req), env, ctx); }
       if (path === '/' || path === '/ar') { const u = new URL(req.url); u.pathname = path === '/ar' ? '/ar/account/downloads/' : '/account/downloads/'; return env.ASSETS.fetch(new Request(u, req)); }
       if (path === '/downloads' || path === '/account/downloads') return Response.redirect('https://get.effectdraft.com/', 302);
       if (path === '/ar/downloads' || path === '/ar/account/downloads') return Response.redirect('https://get.effectdraft.com/ar/', 302);
@@ -1811,7 +1691,7 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
           path === '/api/pdf' || path.startsWith('/api/pdf/'))
         return await handleCloud(req, env, url, path, body);
       if (path === '/api/ai/models' || path === '/api/ai/chat')
-        return await handleAi(req, env, url, path, body);
+        return await draftAi(req, env, ctx, url, path, body);
       if (path === '/api/help/feedback' && req.method === 'POST') {
         if (!await verifyTurnstile(env, body.turnstileToken, ip)) return json({ error: 'captcha' }, 403);
         if (!await rateLimit(env, `help-feedback:${ip}`, 20, 3600)) return json({ error: 'locked' }, 429);

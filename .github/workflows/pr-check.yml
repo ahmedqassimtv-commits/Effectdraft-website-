@@ -32,5 +32,9 @@ jobs:
           (cd out && python3 -m http.server 8765 >/dev/null 2>&1 &)
           sleep 1
           python3 tools/ui_geometry.py
+      - name: Draft AI answers, streams, stops and says what went wrong
+        run: |
+          node --no-warnings tools/ai_check.mjs
+          python3 tools/ai_page_check.py
       - name: FotoDraft works with a real mouse and keyboard
         run: python3 tools/foto_check.py

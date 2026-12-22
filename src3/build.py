@@ -92,7 +92,7 @@ def head(p, title, desc, search, css=(), router=False):
 <link rel="alternate" hreflang="en" href="{en_url}"><link rel="alternate" hreflang="ar" href="{ar_url}"><link rel="alternate" hreflang="x-default" href="{en_url}">
 <link rel="icon" href="{p.asset("brand/favicon.svg")}" type="image/svg+xml">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="apple-touch-icon" href="https://effectdraft.com/assets/brand/email-logo.png">
+<link rel="apple-touch-icon" href="{p.asset("brand/email-logo.png")}">
 <script type="application/ld+json">{ld}</script>
 <link rel="preload" href="{p.asset("fonts/thmanyah/thmanyahsans-Regular.woff2")}" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="{p.asset("fonts/thmanyah/thmanyahsans-Bold.woff2")}" as="font" type="font/woff2" crossorigin>
@@ -627,7 +627,7 @@ PRIVACY = [
   ('Security details: your IP address, browser, device and approximate city/country each time you sign up or sign in. We keep this security log for 90 days, only the site admin can see it, and we use it to spot sign-ins that are not you, warn you and stop abuse. It is included in Download my data and deleted with your account. If an account is banned, we keep the ban reason while the ban lasts so we can show it to the account holder.', 'بيانات الأمان: عنوان IP والمتصفح والجهاز والمدينة/الدولة التقريبية في كل مرة تسجّل حسابًا أو تسجّل الدخول. نحتفظ بسجل الأمان هذا 90 يومًا، ولا يراه إلا مشرف الموقع، ونستخدمه لاكتشاف أي دخول ليس منك وتحذيرك ومنع إساءة الاستخدام. وهو موجود في "نزّل بياناتي" ويُحذف مع حسابك. وإذا حُظر حساب، نحتفظ بسبب الحظر طوال مدة الحظر لعرضه على صاحب الحساب.'),
   ('EffectDraft is free, so we do not process payments and do not collect card or bank details.', 'EffectDraft مجاني، فإحنا ما بنعالجش أي مدفوعات ولا بنجمع بيانات بطاقات أو حسابات بنكية.'),
   ('Your cloud files: the files you choose to upload to your EffectDraft storage (500 MB with every account), with their names, sizes and dates. They are stored with Cloudflare and only your account can reach them. Tools that run in your browser, like PDFDraft and QuickDraft, do not upload your file to run — a file goes to your storage only when you save it there.', 'ملفاتك السحابية: الملفات اللي تختار ترفعها لتخزين EffectDraft بتاعك (500 MB مع كل حساب)، بأسمائها وأحجامها وتواريخها. بتتخزن عند Cloudflare وحسابك بس هو اللي يوصلها. الأدوات اللي بتشتغل في متصفحك، زي PDFDraft وQuickDraft، ما بترفعش ملفك عشان تشتغل — الملف بيروح لتخزينك بس لما تحفظه هناك بنفسك.'),
-  ('Draft AI: the text you write in the Draft AI box is sent to OpenRouter and the free model that answers you, so it can write the answer. We do not keep your Draft AI text or the answers on our servers; we only count how many answers you used today, so the daily limit works. Do not put passwords, keys or other secrets in the Draft AI box.', 'Draft AI: النص اللي بتكتبه في صندوق Draft AI بيتبعت لـ OpenRouter وللنموذج المجاني اللي بيرد عليك، عشان يكتب الإجابة. إحنا ما بنحتفظش بنصك ولا بالإجابات على سيرفراتنا؛ بنعدّ بس كام إجابة استخدمتها النهاردة عشان الحد اليومي يشتغل. ما تحطش كلمات مرور أو مفاتيح أو أي أسرار في صندوق Draft AI.')]),
+  ('Draft AI: what you write in Draft AI, the pictures and the text of the files you add, and the conversation so far are sent to OpenRouter and the free model that answers you, so it can write the answer. Your conversations are kept only on your own browser, not on our servers; we only count how many answers you used today, so the daily limit works. Do not put passwords, keys or other secrets in the Draft AI box.', 'Draft AI: الكلام اللي بتكتبه في Draft AI، والصور ونصوص الملفات اللي بتضيفها، والمحادثة لحد دلوقتي، بيتبعتوا لـ OpenRouter وللنموذج المجاني اللي بيرد عليك، عشان يكتب الإجابة. محادثاتك بتتحفظ على متصفحك إنت بس، مش على سيرفراتنا؛ بنعدّ بس كام إجابة استخدمتها النهاردة عشان الحد اليومي يشتغل. ما تحطش كلمات مرور أو مفاتيح أو أي أسرار في صندوق Draft AI.')]),
  ('Why we use it', 'لماذا نستخدمها', [
   ('To create and run your account, send you sign-in codes and security alerts, give you downloads, answer you when you write to us, and keep the site safe from abuse.', 'لإنشاء حسابك وتشغيله، وإرسال رموز الدخول وتنبيهات الأمان، وإتاحة التنزيلات، والرد عليك عندما تراسلنا، وحماية الموقع من إساءة الاستخدام.'),
   ('To email you news about launches and new apps only if you asked for it. Every such email has a link to stop them.', 'لإرسال أخبار الإطلاق والتطبيقات الجديدة فقط إذا طلبت ذلك. كل رسالة منها فيها رابط لإيقافها.'),
@@ -1026,12 +1026,12 @@ WHATSNEW = {  # per web app: version, then (side label, title, text, picture, bu
                      ('Resize can scale your design, or keep it exactly as it is.', 'تغيير المقاس ممكن يكبّر التصميم، أو يسيبه زي ما هو.'), 'resize', '', ''),
                     (('Quick actions', 'إجراءات سريعة'), ('Resize, crop and convert in one step', 'غيّر المقاس وقص وحوّل في خطوة'),
                      ('For a photo that just needs one change.', 'لصورة محتاجة تعديل واحد بس.'), 'crop', '', '')]),
-    'draftai': ('1', [(('Compare two models', 'قارن نموذجين'), ('Two answers, side by side', 'إجابتين جنب بعض'),
-                     ('Send one prompt to two free models and keep the better answer.', 'ابعت سؤال واحد لنموذجين مجانيين وخد الأحسن.'), 'ai', '', ''),
-                    (('History that keeps up', 'سجل مظبوط'), ('Find any answer in a second', 'لاقي أي إجابة في ثانية'),
-                     ('Search words, filter by model and date range, star, and export everything.', 'دوّر بالكلام، وفلتر بالنموذج والتاريخ، وحط نجمة، وصدّر كل حاجة.'), 'pdf-text', ('Open History', 'افتح السجل'), '#history'),
-                    (('From answer to design', 'من إجابة لتصميم'), ('Design it in QuickDraft', 'صمّمه في QuickDraft'),
-                     ('Any answer opens in QuickDraft as a ready post.', 'أي إجابة بتفتح في QuickDraft كبوست جاهز.'), 'post', '', '')]),
+    'draftai': ('2', [(('A real conversation', 'محادثة بجد'), ('Ask, then ask about the answer', 'اسأل، وبعدها اسأل عن الإجابة'),
+                     ('Draft AI follows the whole conversation. The answer is written while you watch, and you can stop it, continue it or change your message.', 'Draft AI متابع المحادثة كلها. الإجابة بتتكتب قدامك، وتقدر توقّفها أو تكمّلها أو تعدّل رسالتك.'), 'ai', '', ''),
+                    (('Pictures and files', 'صور وملفات'), ('Give it a picture, a PDF or a text file', 'اديله صورة أو PDF أو ملف نص'),
+                     ('Add them from your device or your EffectDraft files, paste them, or drop them on the page.', 'ضيفهم من جهازك أو من ملفات EffectDraft، أو الصقهم، أو اسحبهم على الصفحة.'), 'pdf-text', '', ''),
+                    (('Two models, side by side', 'نموذجين جنب بعض'), ('Compare, then continue from the better one', 'قارن، وكمّل من الأحسن'),
+                     ('Turn on comparing in the settings, and pick the answer the conversation goes on from.', 'شغّل المقارنة من الإعدادات، واختار الإجابة اللي المحادثة تكمّل منها.'), 'post', '', '')]),
 }
 
 def whatsnew_json(p, app):
@@ -1201,7 +1201,7 @@ def ai_box(p):
             + opt('data-ai-lang', 'ar', 'العربية') + opt('data-ai-lang', 'en', 'English')
             + f'<span class="ai-ph">{t("Start from", "ابدأ من")}</span>'
             + ''.join(f'<button type="button" class="ai-opt" data-ai-starter="{E(s)}"><span class="ai-ck"></span><span class="ai-ot">{l}</span></button>' for s, l in starters))
-    return f'''<div class="ai-box" id="draft-ai" data-ai>
+    return f'''<div class="ai-box" id="draft-ai" data-ai data-app="{p.web_app('draftai')}">
 <span class="ai-upwrap"><button type="button" class="ai-up" data-ai-up aria-haspopup="true" aria-expanded="false" title="{t("Add a picture for Draft AI to read", "أضف صورة يقراها Draft AI")}">
 <span class="ai-upin" data-ai-upempty>{suite_icon("image", 26)}<span>{t("Upload image", "ارفع صورة")}</span></span>
 <span class="ai-upimg" data-ai-upfull hidden><img alt="" data-ai-thumb><span class="ai-upx" data-ai-clear role="button" tabindex="0" aria-label="{t("Remove the picture", "شيل الصورة")}">{suite_icon("close", 14)}</span></span></button><span class="ai-upmenu" data-ai-upmenu hidden role="menu"><input type="file" accept="image/png,image/jpeg,image/webp" data-ai-image hidden>
@@ -1209,13 +1209,13 @@ def ai_box(p):
 <button type="button" data-ai-from="cloud"><span class="ai-ui">{suite_app_icon("effectdraft-suite", 28)}</span><span>{t("EffectDraft Files", "ملفات EffectDraft")}<small>{t("Includes your 500 MB of cloud files", "فيها ملفاتك السحابية الـ 500MB")}</small></span></button>
 <span class="ai-pick" data-ai-pick hidden></span></span></span>
 <div class="ai-main"><label class="ai-lbl" for="ai-prompt">{t("Prompt", "الوصف")}</label>
-<textarea id="ai-prompt" data-ai-prompt maxlength="6000" rows="2" placeholder="{t("Describe what you want to make", "اوصف اللي عايز تعمله")}"></textarea>
+<textarea id="ai-prompt" data-ai-prompt maxlength="60000" rows="2" placeholder="{t("Describe what you want to make", "اوصف اللي عايز تعمله")}"></textarea>
 <div class="ai-bar">{dd("kind", f'<span data-ai-kindlabel>{t("Text", "نص")}</span>', kinds, ' class="ai-ch box"')}
 {dd("model", '<span class="ai-mdot" data-ai-mdot></span><span data-ai-mlabel>Auto</span>', '<span data-ai-models></span>')}
 {dd("len", f'{suite_icon("list", 16)}<span data-ai-lenlabel>{t("Length", "الطول")}</span>', length)}
 {dd("more", f'{suite_icon("sort", 16)}<span>{t("More", "المزيد")}</span>', more)}
 <button type="button" class="ai-gen" data-ai-send>{suite_icon("sparkle", 18)}<span>{t("Generate", "ولّد")}</span></button></div></div></div>
-<p class="ai-note" data-ai-meta>{t("Free models · 20 answers a day", "نماذج مجانية · 20 إجابة في اليوم")}</p>'''
+<p class="ai-note" data-ai-meta>{t("Free models, 20 answers a day", "نماذج مجانية، 20 إجابة في اليوم")}</p>'''
 
 def ai_result(p):
     return '<section class="ai-res" data-ai-result hidden aria-live="polite"></section>'
@@ -1249,7 +1249,7 @@ def suite_home(L):
 <p class="edh-muted" data-cloud-status role="status"></p>
 <div data-cloud-list="recent" data-view="grid" data-limit="12"></div></div></aside>'''
     hub_shell(p, 'home', main, aside, title=('Home — EffectDraft', 'الرئيسية — EffectDraft'), desc=t('Your EffectDraft home.', 'صفحتك الرئيسية في EffectDraft.'),
-              scripts=('suite-web.js', 'cloud-files.js', 'draft-ai.js'))
+              scripts=('suite-web.js', 'cloud-files.js', 'ai-core.js', 'draft-ai.js'))
 
 def suite_web(L):
     """Apps (account.effectdraft.com/apps/): chips with icons, then cards three across."""
@@ -1394,9 +1394,9 @@ def quickdraft_web(L, path='create/'):
               scripts=('suite-web.js', 'cloud-files.js', 'quickdraft.js'), wide=True, bar='quickdraft' if path == 'quickdraft/' else 'home')
 
 def ai_studio(L):
-    """Draft AI studio (account.effectdraft.com/ai/), arranged like the generative web apps: the EffectDraft app bar,
-    Draft AI's own header (Generate, History, Collections), settings on the side, results in the middle and the
-    prompt bar at the foot. Everything runs in ai-studio.js against /api/ai/*."""
+    """Draft AI (ai.effectdraft.com): the EffectDraft app bar, Draft AI's own header (Chat, History, Collections), the
+    model and the style of the answer on the side, the conversation in the middle and the message box at the foot.
+    Everything runs in ai-studio.js against /api/ai/*."""
     p = Page(L, 'account/ai/'); t = p.t
     starts = [(t("Write a 30-second video script about ", "اكتب سكريبت فيديو 30 ثانية عن "), t("A video script", "سكريبت فيديو")),
               (t("Give me 10 titles for a YouTube video about ", "اديني 10 عناوين لفيديو يوتيوب عن "), t("Video titles", "عناوين فيديو")),
@@ -1406,16 +1406,13 @@ def ai_studio(L):
 {SPLASH.format(suite_app_icon("draftai", 100))}
 {app_bar(p, 'draftai')}
 <header class="pd-top"><a class="pd-brand" href="{p.web_app('draftai')}">{suite_app_icon("draftai", 28)}<span>Draft AI</span></a>
-<nav class="pd-nav"><button type="button" class="pn-i on" data-nav="generate">{t("Generate", "ولّد")}</button><button type="button" class="pn-i" data-nav="history">{t("History", "السجل")}</button><button type="button" class="pn-i" data-nav="collections">{t("Collections", "المجموعات")}</button></nav>
-<div class="eds-acts" style="margin-inline-start:auto">{help_and_bell(p)}{account_menu(p)}</div></header>
-<div class="st-body-wrap">
+<nav class="pd-nav"><button type="button" class="pn-i on" data-nav="generate">{t("Chat", "المحادثة")}</button><button type="button" class="pn-i" data-nav="history">{t("History", "السجل")}</button><button type="button" class="pn-i" data-nav="collections">{t("Collections", "المجموعات")}</button></nav>
+<div class="eds-acts" style="margin-inline-start:auto"><button type="button" class="eds-pill line st-new" data-new aria-label="{t("New chat", "محادثة جديدة")}">{suite_icon("plus", 18)}<span>{t("New chat", "محادثة جديدة")}</span></button>{help_and_bell(p)}{account_menu(p)}</div></header>
+<div class="st-body-wrap"><div class="st-shade" data-shade hidden></div>
 <aside class="st-side" data-side><div class="st-sidehead"><b>{t("Settings", "الإعدادات")}</b><button type="button" class="hd-ib" data-sideclose aria-label="{t("Close", "اقفل")}">{suite_icon("close", 18)}</button></div>
 <h3>{t("Model", "النموذج")}</h3><div class="st-models" data-models></div>
 <label class="st-tog"><input type="checkbox" data-compare> <span>{t("Compare with a second model", "قارن بنموذج تاني")}</span></label>
 <label class="st-sel" data-model2wrap hidden><span>{t("Second model", "النموذج التاني")}</span><select data-model2></select></label>
-<h3>{t("Reference picture", "صورة مرجعية")}</h3>
-<div class="st-ref" data-refbox><img alt="" data-refimg><div class="st-refb"><button type="button" class="eds-pill line sm" data-ref="device">{t("Your device", "جهازك")}</button><button type="button" class="eds-pill line sm" data-ref="cloud">{t("EffectDraft Files", "ملفات EffectDraft")}</button><button type="button" class="eds-pill line sm st-refx" data-ref="clear">{t("Remove", "شيلها")}</button></div>
-<input type="file" accept="image/png,image/jpeg,image/webp" data-img hidden><div class="ai-pick" data-cloudpick hidden></div><p class="qp-note">{t("Models that read pictures describe them, read their text and answer about them.", "النماذج اللي بتقرا الصور بتوصفها وتقرا الكلام اللي فيها وترد عليها.")}</p></div>
 <h3>{t("Answer", "الرد")}</h3>
 <div class="qr-seg st-len"><button type="button" class="on" data-len="auto">{t("Auto", "تلقائي")}</button><button type="button" data-len="short">{t("Short", "قصير")}</button><button type="button" data-len="detailed">{t("Detailed", "مفصّل")}</button></div>
 <label class="st-sel"><span>{t("Tone", "الأسلوب")}</span><select data-tone><option value="plain">{t("Plain", "عادي")}</option><option value="friendly">{t("Friendly", "ودود")}</option><option value="formal">{t("Formal", "رسمي")}</option><option value="creative">{t("Creative", "مبدع")}</option></select></label>
@@ -1423,7 +1420,7 @@ def ai_studio(L):
 </aside>
 <main class="st-main edh-main">
 <div data-view="generate" class="st-gen"><div class="st-empty" data-empty><span class="st-emi">{suite_app_icon("draftai", 64)}</span><h1 class="eds-h1 big">{t("What should we draft today?", "نكتب إيه النهاردة؟")}</h1>
-<p>{t("Scripts, titles, captions, plans and answers about your pictures, from free models.", "سكريبتات وعناوين وكابشن وخطط وإجابات عن صورك، من نماذج مجانية.")}</p>
+<p>{t("Scripts, titles, captions, plans and answers about your pictures and PDFs, from free models.", "سكريبتات وعناوين وكابشن وخطط وإجابات عن صورك وملفاتك، من نماذج مجانية.")}</p>
 <div class="st-starts">{"".join(f'<button type="button" data-start="{E(s)}">{l}</button>' for s, l in starts)}</div></div>
 <div class="st-feed" data-feed></div></div>
 <div data-view="history" class="st-hist" hidden><div class="st-hh"><h1 class="eds-h1">{t("History", "السجل")}</h1><span class="edh-muted" data-hcount></span>
@@ -1433,12 +1430,22 @@ def ai_studio(L):
 <label class="st-tog"><input type="checkbox" data-hstar> <span>{t("Starred", "بنجمة")}</span></label><select class="fl-sel" data-horder><option value="new">{t("Newest first", "الأحدث الأول")}</option><option value="old">{t("Oldest first", "الأقدم الأول")}</option></select></div>
 <div class="st-list" data-hlist></div></div>
 <div data-view="collections" class="st-colv" hidden><h1 class="eds-h1">{t("Collections", "المجموعات")}</h1><div data-cols></div></div>
-<div class="st-bar" data-promptbar><div class="st-pb"><button type="button" class="st-setbtn" data-sideopen aria-label="{t("Settings", "الإعدادات")}">{suite_icon("sort", 20)}<span data-mname>Auto</span></button><textarea data-prompt rows="1" maxlength="6000" placeholder="{t("Describe what you want to make", "اوصف اللي عايز تعمله")}" aria-label="{t("Prompt", "الوصف")}"></textarea>
-<button type="button" class="ai-gen" data-gen>{suite_icon("sparkle", 18)}<span>{t("Generate", "ولّد")}</span></button></div><p class="st-cost" data-cost></p></div>
+<div class="st-bar" data-promptbar><button type="button" class="st-jump" data-jump hidden aria-label="{t("Go to the end", "روح لآخر المحادثة")}">{suite_icon("arrowDown", 18)}</button>
+<div class="st-pb"><div class="st-att" data-att hidden></div>
+<textarea data-prompt rows="1" maxlength="60000" placeholder="{t("Message Draft AI", "اكتب لـ Draft AI")}" aria-label="{t("Your message", "رسالتك")}"></textarea>
+<div class="st-pr"><span class="st-addwrap"><button type="button" class="hd-ib st-add" data-add aria-haspopup="true" aria-expanded="false" aria-label="{t("Add a picture or a file", "أضف صورة أو ملف")}">{suite_icon("clip", 20)}</button>
+<span class="ai-upmenu" data-addmenu hidden><input type="file" multiple accept="image/*,.pdf,.txt,.md,.csv,.tsv,.srt,.vtt,.json,.xml,.html,.css,.js,.ts,.py,.log" data-file hidden>
+<button type="button" data-ref="device"><span class="ai-ui">{suite_icon("upload", 20)}</span><span>{t("Your device", "جهازك")}<small>{t("Pictures, PDFs and text files", "صور وPDF وملفات نصوص")}</small></span></button>
+<button type="button" data-ref="cloud"><span class="ai-ui">{suite_app_icon("effectdraft-suite", 28)}</span><span>{t("EffectDraft Files", "ملفات EffectDraft")}</span></button>
+<span class="ai-pick" data-cloudpick hidden></span></span></span>
+<button type="button" class="st-setbtn" data-sideopen aria-label="{t("Model and answer settings", "إعدادات النموذج والرد")}">{suite_icon("sort", 18)}<span data-mname>Auto</span></button>
+<button type="button" class="ai-gen" data-gen disabled>{suite_icon("send", 18)}<span>{t("Send", "ابعت")}</span></button></div></div><p class="st-cost" data-cost></p><p class="st-say" data-say role="status"></p></div>
+<div class="st-dropnote" aria-hidden="true"><b>{t("Drop it here", "سيبه هنا")}</b><span>{t("Pictures, PDFs and text files", "صور وPDF وملفات نصوص")}</span></div>
 </main></div>
-<div class="st-colmenu" data-colmenu hidden></div><div class="st-detail" data-detail hidden></div><div class="st-toast" data-toast hidden role="status"></div></div>
+{"".join(f'<template data-icon="{k}">{suite_icon(k, 16)}</template>' for k in ("send", "stop", "copy", "pen", "refresh", "library", "note", "close", "trash", "arrowDown", "sparkle"))}
+<div class="st-colmenu" data-colmenu hidden></div><div class="st-toast" data-toast hidden role="status"></div></div>
 '''
-    page_frame(p, 'Draft AI', t('Draft AI on the web: free models for scripts, titles, captions and answers about your pictures.', 'Draft AI على الويب: نماذج مجانية للسكريبتات والعناوين والكابشن والإجابات عن صورك.'), shell, ('suite-web.js', 'cloud-files.js', 'ai-studio.js'), icon='draftai')
+    page_frame(p, 'Draft AI', t('Draft AI on the web: free models for scripts, titles, captions and answers about your pictures.', 'Draft AI على الويب: نماذج مجانية للسكريبتات والعناوين والكابشن والإجابات عن صورك.'), shell, ('suite-web.js', 'cloud-files.js', 'ai-core.js', 'ai-studio.js'), icon='draftai')
 
 def quickdraft_editor(L):
     """QuickDraft editor on the web (effectdraft.com/quickdraft/editor/), arranged like a quick-design web app: the
