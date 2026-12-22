@@ -13,6 +13,7 @@ const send = async body => {
   const r = await fetch('/api/account/agree', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, lang: AR ? 'ar' : 'en' }) }).catch(() => null);
   if (!r) throw new Error(T('No connection. Try again.', 'مفيش اتصال. جرّب تاني.'));
   if (!r.ok) throw new Error(r.status === 400 ? T('Sign again: that was too short.', 'وقّع تاني: التوقيع كان قصير زيادة.') : T('It was not saved. Try again.', 'ما اتحفظش. جرّب تاني.'));
+  window.EDSound?.('sign');
 };
 const fx = await window.EDFX();
 if (!fx) { root.innerHTML = '<p class="agr-msg" role="alert">' + T('This page did not load. Refresh it.', 'الصفحة ما حملتش. حدّثها.') + '</p>'; return; }

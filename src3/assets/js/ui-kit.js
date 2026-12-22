@@ -109,10 +109,10 @@ function confirmIn(btn, { ask, run, yes = T('Delete', 'احذف'), busy = T('Del
   const go = async () => {
     spin(busy);
     try { await run(); } catch { face('bad', el('span', '', T('Could not finish', 'ما كملش')), button(T('Retry', 'حاول تاني'), 'cf-b', go), button(T('Close', 'اقفل'), 'cf-b', () => close(true))); return; }
-    const tick = el('i', 'cf-tick'); tick.innerHTML = svg('<path pathLength="1" d="M5 12.500l4.500 4.500L19 7.500"/>');
+    sound('trash'); const tick = el('i', 'cf-tick'); tick.innerHTML = svg('<path pathLength="1" d="M5 12.500l4.500 4.500L19 7.500"/>');
     const end = () => { document.removeEventListener('pointerdown', away, true); if (after) after(); else close(false); };
     if (!undo) { face('ok', tick, el('span', '', done)); timer = setTimeout(end, 900); return; }
-    face('ok', tick, el('span', '', done), button(T('Undo', 'رجّعه'), 'cf-b', async () => { clearTimeout(timer); spin(T('Bringing it back', 'بيرجع')); await undo(); close(true); }));
+    face('ok', tick, el('span', '', done), button(T('Undo', 'رجّعه'), 'cf-b', async () => { clearTimeout(timer); spin(T('Bringing it back', 'بيرجع')); await undo(); sound('undo'); close(true); }));
     timer = setTimeout(end, 5000);
   };
   pill.addEventListener('keydown', e => { if (e.key === 'Escape' && state === 'ask') { e.stopPropagation(); close(true); } });
@@ -203,7 +203,7 @@ ${back ? `<div class="cp-con"><span class="cp-aa" style="background:${on}">Aa</s
       b.addEventListener('click', () => { change(rgb2hsv(parse(h), c.h)); done(); });
       if (mine) b.addEventListener('keydown', e => { if (e.key === 'Delete' || e.key === 'Backspace') { keep(kept().filter(x => x !== h)); swatches(); $('.cp-add').focus(); } }); }
     const add = el('button', 'cp-s cp-add'); add.type = 'button'; add.innerHTML = svg('<path d="M12 6v12M6 12h12"/>'); add.setAttribute('aria-label', T('Save this colour', 'احفظ اللون ده')); add.title = T('Save this colour', 'احفظ اللون ده');
-    add.addEventListener('click', () => { const h = hex(rgb()); keep([h, ...kept().filter(x => x !== h)].slice(0, 7)); swatches(); }); s.append(add); };
+    add.addEventListener('click', () => { const h = hex(rgb()); keep([h, ...kept().filter(x => x !== h)].slice(0, 7)); swatches(); $('.cp-add').focus({ preventScroll: true }); }); s.append(add); };
   const drag = (node, thumb, fn) => node.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); node.setPointerCapture(e.pointerId); thumb.focus({ preventScroll: true }); node.classList.add('on');
     const at = ev => { const r = node.getBoundingClientRect(); fn(clamp((ev.clientX - r.left) / r.width, 0, 1), clamp((ev.clientY - r.top) / r.height, 0, 1)); }; at(e);
     const up = () => { node.classList.remove('on'); node.removeEventListener('pointermove', at); done(); }; node.addEventListener('pointermove', at); node.addEventListener('lostpointercapture', up, { once: true }); });
@@ -226,12 +226,40 @@ ${back ? `<div class="cp-con"><span class="cp-aa" style="background:${on}">Aa</s
   document.addEventListener('pointerdown', out, true); box.addEventListener('keydown', esc); addEventListener('resize', place);
 }
 
+// ---------- a few quiet sounds ----------
+/**
+ * EDSound('pop' | 'back' | 'send' | 'done' | 'trash' | 'undo' | 'sign'). Each is worked out here in a moment, no file. All
+ * from one scale (D, E, F sharp, A, B), so they sit together. Silent until the person has touched the page, when the
+ * tab is hidden, and when Preferences > Sounds is off.
+ */
+let ac = null, bus = null, spoke = 0;
+const NOTE = { d4: 293.66, a4: 440, b4: 493.88, d5: 587.33, e5: 659.26, fs5: 739.99, a5: 880, b5: 987.77, d6: 1174.66, fs6: 1479.98 };
+const tone = (f, at, len, g, { to = f, type = 'sine', ring = 0 } = {}) => { const t = ac.currentTime + at, o = ac.createOscillator(), a = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to !== f) o.frequency.exponentialRampToValueAtTime(to, t + len * .6);
+  a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(g, t + .006); a.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(a).connect(bus); o.start(t); o.stop(t + len + .02); if (ring) tone(f * 2.76, at, len * .35, g * ring); };
+const air = (at, len, g, from, to) => { const t = ac.currentTime + at, n = Math.ceil(ac.sampleRate * len), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), a = ac.createGain(); s.buffer = b; f.type = 'bandpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + len); a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(g, t + len * .35); a.gain.exponentialRampToValueAtTime(.0001, t + len); s.connect(f).connect(a).connect(bus); s.start(t); };
+const SOUND = {
+  pop() { [NOTE.d5, NOTE.fs5, NOTE.a5, NOTE.d6].forEach((f, i) => tone(f * .72, i * .045, .13, .11 - i * .012, { to: f })); },
+  back() { [NOTE.a5, NOTE.d5].forEach((f, i) => tone(f, i * .05, .11, .07, { to: f * .8 })); },
+  send() { air(0, .2, .05, 700, 4200); tone(NOTE.a4, .02, .16, .06, { to: NOTE.a5 }); },
+  done() { tone(NOTE.a5, 0, .5, .07, { ring: .3 }); tone(NOTE.d6, .09, .8, .075, { ring: .25 }); },
+  trash() { air(0, .16, .07, 2600, 420); tone(NOTE.d4, .05, .16, .1, { to: 150 }); },
+  undo() { tone(NOTE.d5, 0, .14, .07); tone(NOTE.a5, .07, .3, .07, { ring: .2 }); },
+  sign() { [NOTE.d5, NOTE.a5, NOTE.d6, NOTE.fs6].forEach((f, i) => tone(f, i * .085, 1.1 - i * .1, .07, { ring: .25 })); },
+};
+function sound(name) {
+  if (!SOUND[name] || document.hidden || window.EDPrefs?.sound?.() === false || !navigator.userActivation?.hasBeenActive || performance.now() - spoke < 60) return;
+  try { if (!ac) { ac = new AudioContext(); const c = ac.createDynamicsCompressor(), g = ac.createGain(); g.gain.value = .75; bus = g; g.connect(c).connect(ac.destination); }
+    spoke = performance.now(); ac.resume().then(() => SOUND[name]()).catch(() => {}); } catch { /* no sound here */ }
+}
+window.EDSound = sound;
+
 // ---------- the liquid Create button: the shapes melt in their own layer, the icons and words stay sharp above it ----------
 document.querySelectorAll('[data-goo]').forEach(g => {
   const b = g.querySelector('[data-goo-btn]'), items = [...g.querySelectorAll('.goo-i')].reverse();
   const set = on => { g.classList.toggle('open', on); b.setAttribute('aria-expanded', String(on)); items.forEach(i => { i.tabIndex = on ? 0 : -1; }); };
   set(false);
-  b.addEventListener('click', e => { e.stopPropagation(); const on = !g.classList.contains('open'); set(on); });
+  b.addEventListener('click', e => { e.stopPropagation(); const on = !g.classList.contains('open'); set(on); sound(on ? 'pop' : 'back'); });
   document.addEventListener('click', e => { if (!g.contains(e.target)) set(false); });
   g.addEventListener('keydown', e => { if (!g.classList.contains('open')) return;
     if (e.key === 'Escape') { set(false); b.focus(); }

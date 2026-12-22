@@ -208,3 +208,6 @@ SOFTWARE.
 MIT License
 
 Voice Assistant Card, transitions.dev Community (https://transitions.dev/studio.html?id=c85AR0dBjUE): the card's layout and motion values, rebuilt for Draft AI.
+
+=== Now playing, by Bencho (bencho.dev/licence): the AudioDraft player (/assets/js/player.js) follows its idea and measures
+MIT License. The full text is the one above, under Signature pad.

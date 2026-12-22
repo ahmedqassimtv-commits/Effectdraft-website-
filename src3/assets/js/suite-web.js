@@ -11,10 +11,14 @@ const AR = document.documentElement.lang === 'ar';
 const T = (en, ar) => AR ? ar : en;
 // the opening plays its film once per app and visit; after that it leaves as soon as the page knows who you are
 const op = $('[data-opening]'), OPENING = 1750;
-const first = (() => { if (!op || matchMedia('(prefers-reduced-motion:reduce)').matches) return false;
+const first = (() => { if (!op || document.prerendering || matchMedia('(prefers-reduced-motion:reduce)').matches) return false;
   try { const k = 'ed-open-' + op.dataset.opening; if (sessionStorage.getItem(k)) return false; sessionStorage.setItem(k, '1'); return true; } catch { return false; } })();
-const ready = () => setTimeout(() => root.classList.add('ready'), first ? Math.max(0, OPENING - performance.now()) : 0);
+// the opening's own drawing keeps moving in the file: once it is out of sight it is stopped, or every frame after it costs a layout
+const still = () => setTimeout(() => op && op.querySelectorAll('svg').forEach(v => v.pauseAnimations && v.pauseAnimations()), 600);
+const ready = () => setTimeout(() => { root.classList.add('ready'); still(); }, first ? Math.max(0, OPENING - performance.now()) : 0);
 setTimeout(ready, OPENING);
+// signed in a moment ago on this tab: the page shows at once and its names arrive after; the server still decides
+try { if (!first && sessionStorage.getItem('ed-in')) root.classList.add('ready'); } catch { /* wait for the answer */ }
 
 const appNext = () => {
   const k = { 'pdf.effectdraft.com': 'pdf', 'ai.effectdraft.com': 'ai', 'quick.effectdraft.com': 'quick', 'foto.effectdraft.com': 'foto' }[location.host];
@@ -22,13 +26,13 @@ const appNext = () => {
   return k === 'quick' && /\/editor\/?$/.test(location.pathname) ? 'quick-editor' : k;
 };
 fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' }).then(r => {
-  if (r.status === 401) { location.href = root.dataset.signin + '?next=' + encodeURIComponent(appNext()); return null; }
+  if (r.status === 401) { try { sessionStorage.removeItem('ed-in'); } catch { /* nothing kept */ } location.href = root.dataset.signin + '?next=' + encodeURIComponent(appNext()); return null; }
   return r.ok ? r.json() : null;
 }).then(j => {
   const u = j && j.user;
   // a new account signs the agreement once, then comes back here
   if (u && u.mustSign) { location.href = root.dataset.signin.replace('/signin/', '/agreement/') + '?next=' + encodeURIComponent(appNext()); return; }
-  ready(); if (!u) return;
+  ready(); if (!u) return; try { sessionStorage.setItem('ed-in', '1'); } catch { /* nothing kept */ }
   const name = (u.name || '').trim(), email = (u.email || '').trim();
   const iniText = (name || email).split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase() || 'E';
   $$('[data-esw="initial"]').forEach(el => { el.textContent = iniText; if (u.avatar) el.hidden = true; });
@@ -199,10 +203,12 @@ pdfTabs.forEach(b => b.addEventListener('click', () => $$('.eds-rowwrap').forEac
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 const main = $('.edh-main'); if (!main) return;
 const els = [...main.querySelectorAll(':scope > *, .edh-cards > *, .edh-apps > *, .edh-minis > *, .edh-feats > *, .edh-tiles > *, .ap-grid > *, .eds-esss > *, .eds-feats > *, .mw-grid > *')];
-const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { const el = e.target; el.classList.add('in'); io.unobserve(el); setTimeout(() => { el.classList.remove('fx'); el.style.removeProperty('--d'); }, 1500); } // done: the entrance timing must not slow the hover
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { const el = e.target; el.classList.add('in'); io.unobserve(el); setTimeout(() => { el.classList.remove('fx'); el.style.removeProperty('--d'); }, 800); } // done: the entrance timing must not slow the hover
   }),
   { root: main, threshold: 0, rootMargin: '0px 0px -6% 0px' });
-els.forEach((el, i) => { el.classList.add('fx'); el.style.setProperty('--d', (i % 8) * 70 + 'ms'); io.observe(el); });
-setTimeout(() => els.forEach(el => el.classList.add('in')), 2500);
+// what is on screen comes in together, one short ripple; what is further down is simply there when it is reached
+const low = main.getBoundingClientRect().top + main.clientHeight; let k = 0;
+els.filter(el => !els.some(o => o !== el && el.contains(o)) && el.getBoundingClientRect().top < low).forEach(el => { el.classList.add('fx'); el.style.setProperty('--d', Math.min(k++, 9) * 22 + 'ms'); io.observe(el); });
+setTimeout(() => els.forEach(el => el.classList.add('in')), 1200);
 })();
 })();

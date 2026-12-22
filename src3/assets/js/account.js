@@ -148,32 +148,35 @@ const showAvatar = src => {
   const mb = $('.me-btn'); if (mb && src) mb.innerHTML = `<img class="me-img" src="${src}" alt="">`;
   try { const c = JSON.parse(localStorage.getItem('ed-me') || '{}'); c.avatar = src || null; localStorage.setItem('ed-me', JSON.stringify(c)); } catch {}
 };
+// Your own picture: placed by hand inside the circle, turned and brought closer, then saved as a 256 px square.
 avIn?.addEventListener('change', () => {
   const f = avIn.files[0]; avIn.value = ''; if (!f) return;
   const fail = () => avMsg(T('Could not use that picture. Try a JPG or PNG.', 'تعذّر استخدام هذه الصورة. جرّب JPG أو PNG.'), true);
-  // FileReader gives a data: URL, which the CSP allows; a blob: URL is blocked by img-src and never loads.
-  const rd = new FileReader();
-  rd.onerror = fail;
-  rd.onload = () => {
-    const img = new Image();
-    img.onerror = fail;
-    img.onload = async () => {
-      try {
-        const c = document.createElement('canvas'), S = 256, m = Math.min(img.width, img.height);
-        if (!m) return fail();
-        c.width = c.height = S;
-        c.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, S, S);
-        const data = c.toDataURL('image/jpeg', 0.85);
-        const r = await post('/api/account/avatar', { image: data });
-        if (!r.ok) return fail();
-        showAvatar(data);
-        avMsg(T('Picture saved.', 'تم حفظ الصورة.'));
-      } catch { fail(); }
-    };
-    img.src = rd.result;
-  };
+  // FileReader gives a data: URL, which the CSP allows
+  const rd = new FileReader(); rd.onerror = fail;
+  rd.onload = () => { const img = new Image(); img.onerror = fail; img.onload = () => { if (Math.min(img.width, img.height)) place(img, fail); else fail(); }; img.src = rd.result; };
   rd.readAsDataURL(f);
 });
+function place(img, fail) {
+  const d = document.getElementById('avCrop'), stage = d.querySelector('[data-avc-stage]'), cv = stage.firstElementChild, g = cv.getContext('2d'), zoom = d.querySelector('[data-avc-zoom]'), S = cv.width, HOLE = S * .84, end = new AbortController(), on = { signal: end.signal };
+  let turn = 0, x = 0, y = 0, z = 0; const size = () => turn % 2 ? [img.height, img.width] : [img.width, img.height], scale = () => HOLE / Math.min(...size()) * (1 + z / 100 * 3);
+  const keep = () => { const [w, h] = size(), k = scale(), mx = Math.max(0, (w * k - HOLE) / 2), my = Math.max(0, (h * k - HOLE) / 2); x = Math.max(-mx, Math.min(mx, x)); y = Math.max(-my, Math.min(my, y)); };
+  const put = (c, n, f) => { c.save(); c.translate(n / 2 + x * f, n / 2 + y * f); c.rotate(turn * Math.PI / 2); const k = scale() * f; c.imageSmoothingQuality = 'high'; c.drawImage(img, -img.width * k / 2, -img.height * k / 2, img.width * k, img.height * k); c.restore(); };
+  const draw = () => { keep(); g.clearRect(0, 0, S, S); put(g, S, 1); g.fillStyle = '#0b0b0dB8'; g.beginPath(); g.rect(0, 0, S, S); g.arc(S / 2, S / 2, HOLE / 2, 0, 7, true); g.fill(); g.strokeStyle = '#ffffffe6'; g.lineWidth = 3; g.beginPath(); g.arc(S / 2, S / 2, HOLE / 2, 0, 7); g.stroke(); zoom.style.setProperty('--at', z + '%'); };
+  const to = n => { const k = scale(); z = Math.max(0, Math.min(100, n)); const r = scale() / k; x *= r; y *= r; zoom.value = z; draw(); };
+  const hands = new Map(); let wide = 0; // one finger moves it, two bring it closer
+  stage.addEventListener('pointerdown', e => { hands.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); wide = 0; }, on);
+  stage.addEventListener('pointermove', e => { const p = hands.get(e.pointerId); if (!p) return; const f = S / stage.clientWidth; hands.set(e.pointerId, e); if (hands.size > 1) { const [a, b] = [...hands.values()], w = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (wide) to(z + (w - wide) * .5); wide = w; return; } x += (e.clientX - p.clientX) * f; y += (e.clientY - p.clientY) * f; draw(); }, on);
+  ['pointerup', 'pointercancel'].forEach(n => stage.addEventListener(n, e => hands.delete(e.pointerId), on));
+  stage.addEventListener('wheel', e => { e.preventDefault(); to(z - Math.sign(e.deltaY) * 4); }, { ...on, passive: false });
+  stage.addEventListener('keydown', e => { const m = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, -12], ArrowDown: [0, 12] }[e.key]; if (m) { x += m[0]; y += m[1]; draw(); } else if (e.key === '+' || e.key === '=') to(z + 5); else if (e.key === '-') to(z - 5); else return; e.preventDefault(); }, on);
+  zoom.addEventListener('input', () => to(+zoom.value), on); d.querySelector('[data-avc-turn]').addEventListener('click', () => { turn = (turn + 1) % 4; [x, y] = [-y, x]; draw(); }, on);
+  d.querySelector('[data-avc-no]').addEventListener('click', () => d.close(), on); d.addEventListener('close', () => end.abort(), { once: true });
+  const ok = d.querySelector('[data-avc-ok]'); ok.disabled = false;
+  ok.addEventListener('click', async () => { ok.disabled = true; const c = document.createElement('canvas'), N = c.width = c.height = 256, q = c.getContext('2d'); q.fillStyle = '#fff'; q.fillRect(0, 0, N, N); put(q, N, N / HOLE); const data = c.toDataURL('image/jpeg', .88);
+    try { const r = await post('/api/account/avatar', { image: data }); if (!r.ok) throw r; showAvatar(data); avMsg(T('Picture saved.', 'تم حفظ الصورة.')); window.EDSound?.('done'); } catch { fail(); } d.close(); }, on);
+  z = 0; zoom.value = 0; draw(); d.showModal(); stage.focus();
+}
 $('[data-acct=avatar-remove]')?.addEventListener('click', () =>
   post('/api/account/avatar', { image: null }).then(r => r.ok && location.reload()).catch(() => {}));
 // Trial (Paddle Visa checkout) / cancel (site-themed popup, immediate, no return)
@@ -258,9 +261,9 @@ $$('[data-billing-action]').forEach(b => b.addEventListener('click', async () =>
 // Preferences: theme, motion and the apps in the bar. Each choice applies and saves at once.
 document.querySelectorAll('[data-pref]').forEach(g => {
   const kind = g.dataset.pref, P = window.EDPrefs; if (!P) return;
-  const now = () => kind === 'theme' ? P.theme() : P.less() ? 'less' : 'full', opts = [...g.querySelectorAll('[data-val]')];
+  const now = () => kind === 'theme' ? P.theme() : kind === 'sound' ? (P.sound() ? 'on' : 'off') : P.less() ? 'less' : 'full', opts = [...g.querySelectorAll('[data-val]')];
   const mark = v => opts.forEach(b => { const on = b.dataset.val === v; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
-  const set = v => { kind === 'theme' ? P.setTheme(v) : P.setLess(v === 'less'); mark(v); };
+  const set = v => { kind === 'theme' ? P.setTheme(v) : kind === 'sound' ? (P.setSound(v === 'on'), v === 'on' && window.EDSound?.('done')) : P.setLess(v === 'less'); mark(v); };
   mark(now()); opts.forEach(b => b.addEventListener('click', () => set(b.dataset.val)));
   g.addEventListener('keydown', e => { if (!/^Arrow/.test(e.key)) return; e.preventDefault(); const i = opts.indexOf(document.activeElement), n = opts[(i + 1) % opts.length]; n.focus(); set(n.dataset.val); });
 });

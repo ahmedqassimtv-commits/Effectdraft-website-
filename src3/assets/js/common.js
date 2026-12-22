@@ -129,6 +129,16 @@ $$('.gallery').forEach(g => {
   const step = d => g.scrollBy({ left: d * g.clientWidth * .86 * (AR ? -1 : 1), behavior: still ? 'auto' : 'smooth' });
   g.parentElement.querySelectorAll('[data-g]').forEach(b => b.addEventListener('click', () => step(+b.dataset.g)));
   g.addEventListener('keydown', e => { if (e.key === 'ArrowRight') step(AR ? -1 : 1); if (e.key === 'ArrowLeft') step(AR ? 1 : -1); });
+  // where you are: the picture in front is whole, the others stand back, and the arrows stop at the ends
+  const figs = [...g.children], dots = [...g.parentElement.querySelectorAll('[data-gi]')], [bk, fw] = g.parentElement.querySelectorAll('[data-g]'); if (figs.length < 2) return; let raf = 0;
+  const see = () => { raf = 0; const x = Math.abs(g.scrollLeft), max = g.scrollWidth - g.clientWidth, w = figs[1].offsetLeft - figs[0].offsetLeft, i = x > max - 4 ? figs.length - 1 : Math.round(x / Math.abs(w || 1));
+    figs.forEach((f, n) => f.classList.toggle('back', n !== i)); dots.forEach((d, n) => d.setAttribute('aria-current', String(n === i))); if (bk) bk.disabled = x < 4; if (fw) fw.disabled = x > max - 4; };
+  g.addEventListener('scroll', () => { raf ||= requestAnimationFrame(see); }, { passive: true }); new ResizeObserver(see).observe(g);
+  dots.forEach((d, n) => d.addEventListener('click', () => g.scrollTo({ left: figs[n].offsetLeft - figs[0].offsetLeft, behavior: still ? 'auto' : 'smooth' })));
+  // a mouse can throw it, like a finger
+  g.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button) return; let last = e.clientX, v = 0, far = 0; g.classList.add('drag'); g.setPointerCapture(e.pointerId);
+    const mv = ev => { const d = ev.clientX - last; last = ev.clientX; v = v * .6 + d * .4; far += Math.abs(d); g.scrollLeft -= d; };
+    g.addEventListener('pointermove', mv); g.addEventListener('lostpointercapture', () => { g.removeEventListener('pointermove', mv); const w = figs[1].offsetLeft - figs[0].offsetLeft, i = Math.max(0, Math.min(figs.length - 1, Math.round((g.scrollLeft - v * 14) / w))); if (far > 4) g.scrollTo({ left: i * w, behavior: still ? 'auto' : 'smooth' }); setTimeout(() => g.classList.remove('drag'), 420); }, { once: true }); });
 });
 
 // count up figures as they come into view

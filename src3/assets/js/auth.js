@@ -68,14 +68,14 @@ $$('[data-strength]').forEach(inp => {
   inp.addEventListener('input', upd); upd();
 });
 
-// the six-box code: typing moves on, backspace moves back, a pasted code fills every box
+// the code: one real field (so a phone can fill it from the message) under six drawn boxes that show it
 $$('.code').forEach(box => {
-  const ins = [...box.querySelectorAll('input')];
-  ins.forEach((i, n) => {
-    i.addEventListener('input', () => { i.value = i.value.replace(/\D/g, '').slice(-1); if (i.value && ins[n + 1]) ins[n + 1].focus(); if (ins.every(x => x.value)) box.closest('form').requestSubmit(); });
-    i.addEventListener('keydown', e => { if (e.key === 'Backspace' && !i.value && ins[n - 1]) ins[n - 1].focus(); if (e.key === 'ArrowLeft') (ins[n + (AR ? 1 : -1)] || i).focus(); if (e.key === 'ArrowRight') (ins[n + (AR ? -1 : 1)] || i).focus(); });
-    i.addEventListener('paste', e => { const d = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, 6); if (!d) return; e.preventDefault(); d.split('').forEach((c, k) => ins[k] && (ins[k].value = c)); (ins[d.length] || ins[5]).focus(); if (d.length === 6) box.closest('form').requestSubmit(); });
-  });
+  const i = box.querySelector('input'), s = [...box.querySelectorAll('.otp-s')]; let shown = '';
+  const draw = () => { const v = i.value, on = document.activeElement === i, at = Math.min(v.length, 5);
+    s.forEach((b, n) => { if (b.textContent !== (v[n] || '')) { b.textContent = v[n] || ''; b.classList.remove('in'); if (v[n]) { void b.offsetWidth; b.classList.add('in'); } } b.classList.toggle('now', on && n === at); b.classList.toggle('caret', on && n === at && !v[n]); }); };
+  i.addEventListener('input', () => { i.value = i.value.replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).replace(/\D/g, '').slice(0, 6); box.classList.remove('bad'); draw(); if (i.value.length === 6 && i.value !== shown) { shown = i.value; box.closest('form').requestSubmit(); } });
+  ['focus', 'blur', 'keyup', 'click'].forEach(e => i.addEventListener(e, () => { i.setSelectionRange(i.value.length, i.value.length); draw(); })); draw();
+  if (matchMedia('(pointer: fine)').matches) i.focus();
 });
 // "send the code again", after a 45 second wait
 $$('[data-resend]').forEach(b => {
@@ -110,7 +110,7 @@ $$('form[data-auth]').forEach(f => f.addEventListener('submit', async e => {
   if (kind === 'signup' || kind === 'reset') need('password', () => +f.elements.password.dataset.score >= 3 && f.elements.password.value.length >= 10, T('Use at least 10 characters, with three of the four rules below.', 'استخدم 10 أحرف على الأقل، مع ثلاث من القواعد الأربع بالأسفل.'));
   if (kind === 'reset') need('confirm', x => x === f.elements.password.value, T('The two passwords do not match.', 'كلمتا المرور غير متطابقتين.'));
   if (kind === 'signup' && f.elements.terms && !f.elements.terms.checked) { say(f, T('Please accept the terms to continue.', 'من فضلك وافق على الشروط للمتابعة.'), true); ok = false; }
-  const code = [...f.querySelectorAll('.code input')].map(i => i.value).join('');
+  const code = f.querySelector('.code input')?.value || '';
   if (kind === 'verify' && code.length < 6) { say(f, T('Enter the six digits from the email.', 'اكتب الأرقام الستة من البريد.'), true); ok = false; }
   if (!ok) return;
   say(f, ''); busy(btn, true);
@@ -129,6 +129,7 @@ $$('form[data-auth]').forEach(f => f.addEventListener('submit', async e => {
     if (kind === 'reset') { f.closest('.auth-card').classList.add('sent'); return; }
     location.href = nextDest() || j.next || f.dataset.next || '/';
   } catch (err) {
+    if (kind === 'verify') { const c = f.querySelector('.code'); c.classList.remove('bad'); void c.offsetWidth; c.classList.add('bad'); c.querySelector('input').select(); }
     if (err.message === 'unverified') { sessionStorage.setItem('ed-email', v('email')); location.href = location.pathname.replace('signin', 'verify'); return; }
     const known = { leaked: T('This password has appeared in a leak from another site. Choose a different one.', 'كلمة المرور دي ظهرت في تسريب من موقع تاني. اختار واحدة غيرها.'), locked: T('Too many tries. Wait 15 minutes and try again.', 'محاولات كتير. استنى 15 دقيقة وحاول تاني.'),
       exists: T('There is already an account with this email. Sign in instead.', 'فيه حساب بالبريد ده بالفعل. سجّل الدخول.'), email_unavailable: T('We cannot send emails right now, so new accounts wait. Try again later.', 'مش قادرين نبعت إيميلات دلوقتي، فالحسابات الجديدة واقفة. حاول بعد شوية.') }[err.message];

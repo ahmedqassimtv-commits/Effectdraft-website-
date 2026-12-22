@@ -79,6 +79,8 @@ input[type=color]:hover,input[type=color]:focus-visible{outline:0;box-shadow:0 0
 .goo svg{fill:none;stroke:currentColor;stroke-width:1.900;stroke-linecap:round;stroke-linejoin:round}
 .goo-b:focus-visible,.goo-i:focus-visible{outline:2px solid #fff;outline-offset:-5px}
 .goo-defs{position:absolute;width:0;height:0}
+/* a menu open in the page has the corner to itself */
+.edh:has(.ai-pop:not([hidden])) .goo{visibility:hidden}
 @media (max-width:700px){.goo{inset-inline-end:16px;bottom:calc(env(safe-area-inset-bottom) + var(--goo-up,84px))}}
 @media (prefers-reduced-motion:reduce){.cf,.cf *,.cp,.goo *{animation-duration:.001s!important;transition-duration:.001s!important;transition-delay:0s!important}}
 
