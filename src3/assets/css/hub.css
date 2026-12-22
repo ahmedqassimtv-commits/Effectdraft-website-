@@ -10,14 +10,6 @@
    icons, the E) comes from suite-web.css / draftui.css / appbar.css. Also fixes what users of those suites complain
    about: low-contrast icons, hidden app lists, unclear "is this included", files without thumbnails, oversized controls. */
 
-/* opening screen: white, the E on its black tile in the middle, colours moving */
-.edh-splash{background:#fff!important;z-index:200!important}
-.edh-splash::after,.edh-splash::before{display:none!important}
-.edh-splash .edh-emark,.edh-splash>svg{border-radius:22px;overflow:hidden;box-shadow:0 10px 30px #0002}
-.edh-splash svg,.edh-splash .edh-emark{animation:none!important;filter:none!important}
-.edh-splash>span,.edh-splash>svg{animation:edsin .5s ease both}
-@keyframes edsin{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
-
 /* frame */
 .eds{background:#111112}
 .eds-top,.pd-top{height:60px;flex-shrink:0;display:flex;align-items:center;gap:16px;padding:0 20px;box-sizing:border-box}

@@ -17,7 +17,6 @@ html[lang=ar] .edh-hh,html[lang=ar] .edh-h1{font-family:'Thmanyah Sans',system-u
 /* opening mark, like the loader of a web app */
 .edh-splash{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#0f0f10;transition:opacity .35s ease,visibility .35s}
 .edh.ready .edh-splash{opacity:0;visibility:hidden}
-.edh-splash svg{animation:edhpulse 1.1s ease-in-out infinite alternate}
 @keyframes edhpulse{from{transform:scale(.94);opacity:.7}to{transform:scale(1);opacity:1}}
 /* app launcher: a grid button in the header opens a panel of app icons */
 .edh-launch{position:relative}
@@ -231,10 +230,7 @@ a.edh-card:hover,.edh-app:hover,a.edh-tile:hover,.edh-feat:hover{transform:trans
 .edh-logo:hover::after{transform:translateX(100%);transition:transform .9s cubic-bezier(.2,.7,.2,1)}
 .edh-btn{transition:transform .2s,background .3s}.edh-btn:not([disabled]):hover{transform:translateY(-1px)}
 /* loading mark: the E itself is untouched; it breathes with a shine sweep and a slim progress line */
-.edh-splash{flex-direction:column;gap:26px}
-.edh-splash svg{animation:edhload 1.6s cubic-bezier(.2,.7,.2,1) infinite;filter:drop-shadow(0 14px 34px #74AAFF55)}
 @keyframes edhload{0%{transform:scale(.92);opacity:.65}45%{transform:scale(1.04);opacity:1}100%{transform:scale(.92);opacity:.65}}
-.edh-splash::after{content:"";width:132px;height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,var(--acc),transparent) 160% 0/260% 100% no-repeat,#ffffff1a;animation:edhloadbar 1.6s cubic-bezier(.65,.05,0,1) infinite}
 @keyframes edhloadbar{from{background-position:160% 0,0 0}to{background-position:-60% 0,0 0}}
 @media (prefers-reduced-motion:reduce){.edh .fx{opacity:1;transform:none;transition:none}.edh-splash svg,.edh-splash::after{animation:none}}
 
@@ -243,7 +239,6 @@ a.edh-card:hover,.edh-app:hover,a.edh-tile:hover,.edh-feat:hover{transform:trans
 .edh-emark svg{display:block}
 .edh-emark.hero{border-radius:28px;box-shadow:0 24px 70px #000a,inset 0 0 0 1px #ffffff26}
 .edh-logo{display:inline-flex;align-items:center;gap:10px}
-.edh-splash .edh-emark{animation:edhload 1.6s cubic-bezier(.2,.7,.2,1) infinite;filter:drop-shadow(0 14px 34px #74AAFF55)}
 @media (prefers-reduced-motion:reduce){.edh-splash .edh-emark{animation:none}}
 
 /* ===== top app strip ===== */

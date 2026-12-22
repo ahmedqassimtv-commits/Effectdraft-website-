@@ -9,8 +9,12 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const root = $('.edh'); if (!root) return;
 const AR = document.documentElement.lang === 'ar';
 const T = (en, ar) => AR ? ar : en;
-const ready = () => root.classList.add('ready');
-setTimeout(ready, 1500);
+// the opening plays its film once per app and visit; after that it leaves as soon as the page knows who you are
+const op = $('[data-opening]'), OPENING = 1750;
+const first = (() => { if (!op || matchMedia('(prefers-reduced-motion:reduce)').matches) return false;
+  try { const k = 'ed-open-' + op.dataset.opening; if (sessionStorage.getItem(k)) return false; sessionStorage.setItem(k, '1'); return true; } catch { return false; } })();
+const ready = () => setTimeout(() => root.classList.add('ready'), first ? Math.max(0, OPENING - performance.now()) : 0);
+setTimeout(ready, OPENING);
 
 const appNext = () => {
   const k = { 'pdf.effectdraft.com': 'pdf', 'ai.effectdraft.com': 'ai', 'quick.effectdraft.com': 'quick', 'foto.effectdraft.com': 'foto' }[location.host];

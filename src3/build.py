@@ -10,6 +10,7 @@ from blog_content import BLOG_POSTS
 from learn_content import LESSONS
 from developer_content import DEV_PAGES
 import foto_page
+from openings import opening
 SUBS = {'help':'help.effectdraft.com','blog':'blog.effectdraft.com','developer':'developer.effectdraft.com','status':'status.effectdraft.com','community':'community.effectdraft.com','exchange':'exchange.effectdraft.com','fonts':'fonts.effectdraft.com','checkout':'checkout.effectdraft.com'}
 
 SRC = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(SRC, '..', 'out')
@@ -1088,7 +1089,7 @@ APP_FAVICON = {'pdfdraft': 'pdfdraft', 'quickdraft': 'quickdraft', 'draftai': 'd
 
 def page_frame(p, title, desc, shell, scripts, icon='', css=(), fx=False):
     """Every EffectDraft web app page. icon: the app whose icon is the tab's icon (PDFDraft shows PDFDraft's, …)."""
-    h = head(p, title, desc, desc, css=('css/draftui.css', 'css/suite-web.css', 'css/appbar.css', 'css/hub.css') + tuple(css))
+    h = head(p, title, desc, desc, css=('css/draftui.css', 'css/suite-web.css', 'css/appbar.css', 'css/hub.css', 'css/openings.css') + tuple(css))
     if icon: h = h.replace(f'<link rel="icon" href="{p.asset("brand/favicon.svg")}" type="image/svg+xml">', f'<link rel="icon" href="{p.asset("brand/app-" + icon + ".svg")}" type="image/svg+xml">', 1)
     body = (re.sub(r'<html ', '<html data-theme-lock="dark" ', h, count=1)
             .replace('<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">', '<meta name="robots" content="noindex, nofollow">', 1)
@@ -1096,8 +1097,6 @@ def page_frame(p, title, desc, shell, scripts, icon='', css=(), fx=False):
             + shell + f'<script type="application/json" id="edh-index">{search_index(p)}</script>\n' + whatsnew_json(p, icon) + (fx_tag(p) if fx else '')
             + ''.join(f'<script src="{p.asset("js/" + sc)}"></script>\n' for sc in ('appbar.js',) + tuple(scripts) + (('whatsnew.js',) if icon in WHATSNEW else ())) + '</body>\n</html>\n')
     write(p, body)
-
-SPLASH = '<div class="edh-splash" aria-hidden="true">{}</div>'
 
 # what each page shows for the moment before it is ready: grey shapes in the places its parts will take
 SKELETON = {'home': '<div class="sk-hero"><b></b><i></i></div><div class="sk-tabs">' + '<i></i>' * 5 + '</div><div class="sk-wide"></div><div class="sk-grid">' + '<i></i>' * 8 + '</div>',
@@ -1117,7 +1116,7 @@ def hub_shell(p, active, main, aside='', title=('', ''), desc='', scripts=('suit
             + rail_item('files', 'files', t('Files', 'الملفات'), p.account('files/')) + rail_item('benefits', 'star', t('Benefits', 'المزايا'), p.account('benefits/'))
             + rail_item('create', 'sparkle', t('Create', 'إنشاء'), p.href('create/')))
     shell = f'''<div class="edh eds" id="main" data-signin="{p.account('signin/')}">
-<div class="edh-splash first" aria-hidden="true">{e_mark(100, 'edh-emark splash')}</div>
+{opening(p, 'home' if bar == 'home' else bar, e_mark(112, 'edh-emark') if bar == 'home' else suite_app_icon(bar, 112), 'first' if bar == 'home' else '')}
 {app_bar(p, bar)}
 <header class="eds-top">{f'<a class="pd-brand" href="{p.web_app('quickdraft')}">{suite_app_icon("quickdraft", 28)}<span>QuickDraft</span></a>' if bar == 'quickdraft' else f'<a class="eds-logo" href="{p.account("home/")}" aria-label="EffectDraft"><img src="{p.asset("brand/effectdraft-logo-white.svg")}" alt="EffectDraft" width="132" height="18"></a>'}
 <div class="edh-searchwrap eds-searchwrap"><label class="edh-search eds-search"><span class="edh-sic">{suite_icon("search", 18)}</span><input type="search" data-search autocomplete="off" placeholder="{t("Search EffectDraft", "دوّر في EffectDraft")}" aria-label="{t("Search EffectDraft", "دوّر في EffectDraft")}"></label>
@@ -1443,7 +1442,7 @@ def ai_studio(L):
               (t("Plan a 3-slide presentation about ", "خطط عرض تقديمي 3 شرايح عن "), t("Slide plan", "خطة شرايح"), "grid", t("Three slides, in order", "3 شرايح بالترتيب"))]
     shell = f'''<div class="edh eds studio" id="main" data-signin="{p.account('signin/')}" data-studio data-editor="{p.web_app('quickdraft', 'editor')}">
 <div class="st-sky" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-{SPLASH.format(suite_app_icon("draftai", 100))}
+{opening(p, 'draftai', suite_app_icon('draftai', 112))}
 {app_bar(p, 'draftai')}
 <header class="pd-top"><a class="pd-brand" href="{p.web_app('draftai')}">{suite_app_icon("draftai", 28)}<span>Draft AI</span></a>
 <nav class="pd-nav"><button type="button" class="pn-i on" data-nav="generate">{t("Chat", "المحادثة")}</button><button type="button" class="pn-i" data-nav="history">{t("History", "السجل")}</button><button type="button" class="pn-i" data-nav="collections">{t("Collections", "المجموعات")}</button></nav>
@@ -1502,7 +1501,7 @@ def quickdraft_editor(L):
         ('templates', 'grid', t('Templates', 'قوالب')), ('text', 'type', t('Text', 'نص')), ('photos', 'image', t('Photos', 'صور')),
         ('elements', 'palette', t('Elements', 'عناصر')), ('uploads', 'upload', t('Uploads', 'الرفع')), ('layers', 'list', t('Layers', 'الطبقات'))))
     shell = f'''<div class="edh eds qde" id="main" data-signin="{p.account('signin/')}" data-qde data-photos="{p.asset('img/photos/')}">
-{SPLASH.format(suite_app_icon("quickdraft", 100))}
+{opening(p, 'quickdraft', suite_app_icon('quickdraft', 112))}
 {app_bar(p, 'quickdraft')}
 <header class="pd-top qe-top"><a class="pd-brand" href="{p.web_app('quickdraft')}">{suite_app_icon("quickdraft", 28)}<span>QuickDraft</span></a>
 <input class="qe-name" data-name aria-label="{t("Design name", "اسم التصميم")}" maxlength="80">
@@ -1528,7 +1527,7 @@ def quickdraft_editor(L):
 def fotodraft_web(L):
     """FotoDraft on the web (effectdraft.com/fotodraft/). The page is in foto_page.py, the editor in assets/js/foto-*.js."""
     p = Page(L, 'fotodraft/'); t = p.t
-    shell = foto_page.shell(p, lambda s: suite_app_icon('fotodraft', s), SPLASH, app_bar(p, 'fotodraft'), account_menu(p), help_and_bell(p))
+    shell = foto_page.shell(p, lambda s: suite_app_icon('fotodraft', s), opening(p, 'fotodraft', suite_app_icon('fotodraft', 112)), app_bar(p, 'fotodraft'), account_menu(p), help_and_bell(p))
     desc = t('FotoDraft on the web: edit photos with layers, masks, adjustments, selections and text in your browser, free with an EffectDraft account.', 'FotoDraft على الويب: عدّل الصور بالطبقات والماسكات والتعديلات والتحديد والنص في متصفحك، مجانًا بحساب EffectDraft.')
     page_frame(p, 'FotoDraft', desc, shell, ('suite-web.js', 'cloud-files.js', 'foto-icons.js', 'foto-core.js', 'foto-type.js', 'foto-tools.js', 'foto-files.js', 'foto-ui.js'), icon='fotodraft', css=('css/foto.css',))
 
@@ -1614,7 +1613,7 @@ def pdfdraft_page(L):
 <p class="pv-status" data-vstatus role="status"></p>
 <div class="pv-body"><nav class="pv-thumbs" data-vthumbs aria-label="{t("Pages", "الصفحات")}"></nav><div class="pv-scroll" data-vscroll><div class="pv-pages" data-vpages></div></div></div></section>'''
     shell = f'''<div class="edh eds pdfapp" id="main" data-signin="{p.account('signin/')}">
-{SPLASH.format(suite_app_icon("pdfdraft", 100))}
+{opening(p, 'pdfdraft', suite_app_icon('pdfdraft', 112))}
 {app_bar(p, 'pdfdraft')}
 <header class="pd-top"><a class="pd-brand" href="{p.web_app('pdfdraft')}">{suite_app_icon("pdfdraft", 28)}<span>PDFDraft</span></a>
 <button type="button" class="pd-burger" data-pdfmenu aria-expanded="false" aria-label="{t("Menu", "القائمة")}">{suite_icon("list", 22)}</button>
