@@ -24,6 +24,7 @@ def shell(p, icon, splash, app_bar, account_menu, help_and_bell):
 <label class="ft-f"><span>{t("Height", "الارتفاع")}</span><span class="ft-in"><input type="number" data-nh value="1080" min="1" max="8000"><i>px</i></span></label>
 <label class="ft-f"><span>{t("Background", "الخلفية")}</span><span class="ft-sel full"><span class="w"><select data-nb><option value="#ffffff">{t("White", "أبيض")}</option><option value="#000000">{t("Black", "أسود")}</option><option value="">{t("Transparent", "شفاف")}</option></select>{svg("M6 9l6 6 6-6", 14)}</span></span></label></div>
 <button class="ft-btn pri">{t("Create", "اعمل")}</button></form></div>
+<section data-kept hidden><h2>{t("Pick up where you stopped", "كمّل من مكان ما وقفت")}</h2><p class="ft-hint">{t("Kept on this computer by itself while you work.", "بيتحفظ لوحده على جهازك وإنت شغال.")}</p><div class="ft-keptg"></div></section>
 <section data-recent hidden><h2>{t("Your files", "ملفاتك")}</h2><div class="ft-recent"></div></section>
 <section><h2>{t("Ready sizes", "مقاسات جاهزة")}</h2><div class="ft-sizes">{"".join(size(*s) for s in sizes)}</div></section>
 <section><h2>{t("Try it on a photo", "جرّبه على صورة")}</h2><div class="ft-samples">{"".join(f'<button type="button" data-sample="{k}"><img src="{p.asset("img/photos/" + k + ".jpg")}" alt="" loading="lazy" decoding="async"><span>{l}</span></button>' for k, l in samples)}</div></section>

@@ -93,6 +93,7 @@ const P = {
   selSub: 'M4 4h11v5H9v6H4zM12 9h3v3',
   selInt: 'M4 4h11v11H4zM9 9h11v11H9zM9.5 14.5l5-5',
   alignL: 'M4 6h16M4 10h10M4 14h16M4 18h10',
+  alignJ: 'M4 6h16M4 10h16M4 14h16M4 18h16',
   alignC: 'M4 6h16M7 10h10M4 14h16M7 18h10',
   alignR: 'M4 6h16M10 10h10M4 14h16M10 18h10',
   objL: 'M4 4v16M8 6.5h12v4H8zM8 13.5h7v4H8z',

@@ -146,7 +146,7 @@ const view = root.querySelector('[data-view]'), vctx = view.getContext('2d', { w
 const topOf = n => { let r = 0; FD.doc.root.forEach((m, i) => { if (m === n) r = i; else if (m.children) walk(q => { if (q === n) r = i; }, m.children); }); while (r > 0 && FD.doc.root[r].clip) r--; return r; };
 FD.live = n => { live = n ? { i: topOf(n), below: null } : null; }; // while a tool drags: what is under the layer is drawn once
 FD.flat = (list = FD.doc.root) => { const c = mk(FD.doc.w, FD.doc.h); draw(list, c.getContext('2d', { willReadFrequently: true })); return c; };
-FD.paint = () => { cancelAnimationFrame(raf); raf = 0; if (!FD.doc) return; const { w, h } = FD.doc; if (view.width !== w || view.height !== h) { view.width = w; view.height = h; } vctx.clearRect(0, 0, w, h);
+FD.paint = () => { cancelAnimationFrame(raf); raf = 0; if (!FD.doc) return; const { w, h } = FD.doc; if (FD.peek) { const s = H.list[0]; vctx.setTransform(1, 0, 0, 1, 0, 0); view.width = w; view.height = h; vctx.drawImage((() => { const now = { ...FD.doc }; Object.assign(FD.doc, { w: s.w, h: s.h }); const c = FD.flat(s.root); Object.assign(FD.doc, now); return c; })(), 0, 0); emit('painted'); return; } if (view.width !== w || view.height !== h) { view.width = w; view.height = h; } vctx.clearRect(0, 0, w, h);
   if (live) { if (!live.below) { live.below = mk(w, h); draw(FD.doc.root.slice(0, live.i), live.below.getContext('2d', { willReadFrequently: true })); } vctx.drawImage(live.below, 0, 0); draw(FD.doc.root, vctx, live.i); } else draw(FD.doc.root, vctx);
   emit('painted'); };
 const render = FD.render = () => { if (!raf) raf = requestAnimationFrame(FD.paint); };
@@ -154,7 +154,7 @@ const render = FD.render = () => { if (!raf) raf = requestAnimationFrame(FD.pain
 // ---------- text and shapes: kept as text and shapes, drawn again when they change; m places them in the document ----------
 const mul = FD.mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
 const at = FD.at = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
-function plate(n, m, x0, y0, x1, y1, f) { const q = [at(m, x0, y0), at(m, x1, y0), at(m, x0, y1), at(m, x1, y1)], xs = q.map(p => p[0]), ys = q.map(p => p[1]), l = Math.floor(Math.min(...xs)) - 2, t = Math.floor(Math.min(...ys)) - 2;
+const plate = FD.plate = function (n, m, x0, y0, x1, y1, f) { const q = [at(m, x0, y0), at(m, x1, y0), at(m, x0, y1), at(m, x1, y1)], xs = q.map(p => p[0]), ys = q.map(p => p[1]), l = Math.floor(Math.min(...xs)) - 2, t = Math.floor(Math.min(...ys)) - 2;
   const c = mk(clamp(Math.ceil(Math.max(...xs)) + 2 - l, 1, 12000), clamp(Math.ceil(Math.max(...ys)) + 2 - t, 1, 12000)), x = c.getContext('2d'); x.setTransform(m[0], m[1], m[2], m[3], m[4] - l, m[5] - t); f(x); n.canvas = c; n.x = l; n.y = t; FD.touch(n); }
 const probe = mk(1, 1).getContext('2d'); FD.isRtl = s => /[\u0590-\u08FF]/.test(s);
 FD.textLines = t => { probe.font = `${t.italic ? 'italic ' : ''}${t.weight} ${t.size}px "${t.font}"`; if ('letterSpacing' in probe) probe.letterSpacing = (t.track || 0) / 1000 * t.size + 'px'; const out = [];
@@ -188,11 +188,11 @@ FD.selModify = (how, n) => { if (!FD.sel) return; const c = mk(FD.doc.w, FD.doc.
 
 // ---------- history ----------
 const H = FD.history = { list: [], i: -1 };
-const freeze = n => ({ ...n, mask: n.mask && { ...n.mask }, text: n.text && { ...n.text, m: [...n.text.m] }, shape: n.shape && { ...n.shape, m: [...n.shape.m] }, adj: n.adj && { type: n.adj.type, p: structuredClone(n.adj.p) }, children: n.children && n.children.map(freeze) }); FD.freeze = freeze;
+const freeze = n => ({ ...n, mask: n.mask && { ...n.mask }, text: n.text && { ...n.text, m: [...n.text.m], feat: (n.text.feat || []).map(q => ({ ...q })) }, shape: n.shape && { ...n.shape, m: [...n.shape.m] }, adj: n.adj && { type: n.adj.type, p: structuredClone(n.adj.p) }, children: n.children && n.children.map(freeze) }); FD.freeze = freeze;
 FD.commit = (label, icon) => { H.list.length = H.i + 1; H.list.push({ label, icon, w: FD.doc.w, h: FD.doc.h, root: FD.doc.root.map(freeze), active: FD.active && FD.active.id, sel: FD.sel }); if (H.list.length > 60) H.list.shift(); H.i = H.list.length - 1; FD.dirty = H.i > 0; render(); emit('tree'); emit('history'); };
 let timer = 0; FD.commitSoon = (label, icon) => { clearTimeout(timer); timer = setTimeout(() => { timer = 0; FD.commit(label, icon); }, 450); render(); }; FD.settle = () => { if (timer) { clearTimeout(timer); timer = 0; FD.commit(T('Change', 'تعديل')); } };
 FD.go = i => { FD.settle(); if (i < 0 || i >= H.list.length) return; const s = H.list[i], size = FD.doc.w !== s.w || FD.doc.h !== s.h; H.i = i; Object.assign(FD.doc, { w: s.w, h: s.h, root: s.root.map(freeze) }); FD.active = FD.find(s.active) || FD.doc.root.at(-1) || null; if (!FD.active || !FD.active.mask) FD.onMask = false; FD.sel = s.sel; if (size) emit('size'); render(); emit('sel'); emit('tree'); emit('history'); };
 FD.undo = () => { FD.settle(); FD.go(H.i - 1); }; FD.redo = () => FD.go(H.i + 1);
-FD.open = (w, h, name, nodes, label) => { FD.live(null); clearTimeout(timer); timer = 0; FD.doc = { w, h, name, root: nodes }; H.list = []; H.i = -1; FD.sel = FD.lastSel = null; FD.onMask = false; let top = null; walk(n => { if (n.visible && n.kind !== 'group') top = n; }); FD.active = top || nodes.at(-1) || null; root.classList.add('has-doc'); emit('open'); emit('size'); FD.commit(label || T('Open', 'فتح'), 'image'); emit('sel'); };
+FD.open = (w, h, name, nodes, label) => { FD.live(null); clearTimeout(timer); timer = 0; FD.doc = { w, h, name, root: nodes, id: uid() }; H.list = []; H.i = -1; FD.sel = FD.lastSel = null; FD.onMask = false; let top = null; walk(n => { if (n.visible && n.kind !== 'group') top = n; }); FD.active = top || nodes.at(-1) || null; root.classList.add('has-doc'); emit('open'); emit('size'); FD.commit(label || T('Open', 'فتح'), 'image'); emit('sel'); };
 FD.engineReady = () => !!X;
 })();

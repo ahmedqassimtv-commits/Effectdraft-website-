@@ -1477,7 +1477,7 @@ def fotodraft_web(L):
     p = Page(L, 'fotodraft/'); t = p.t
     shell = foto_page.shell(p, lambda s: suite_app_icon('fotodraft', s), SPLASH, app_bar(p, 'fotodraft'), account_menu(p), help_and_bell(p))
     desc = t('FotoDraft on the web: edit photos with layers, masks, adjustments, selections and text in your browser, free with an EffectDraft account.', 'FotoDraft على الويب: عدّل الصور بالطبقات والماسكات والتعديلات والتحديد والنص في متصفحك، مجانًا بحساب EffectDraft.')
-    page_frame(p, 'FotoDraft', desc, shell, ('suite-web.js', 'cloud-files.js', 'foto-icons.js', 'foto-core.js', 'foto-tools.js', 'foto-files.js', 'foto-ui.js'), icon='fotodraft', css=('css/foto.css',))
+    page_frame(p, 'FotoDraft', desc, shell, ('suite-web.js', 'cloud-files.js', 'foto-icons.js', 'foto-core.js', 'foto-type.js', 'foto-tools.js', 'foto-files.js', 'foto-ui.js'), icon='fotodraft', css=('css/foto.css',))
 
 def pdf_tool_tile(p, tool):
     """A compact tool card, like the tool grid of a PDF web app: icon and name on one line, one line under it."""
