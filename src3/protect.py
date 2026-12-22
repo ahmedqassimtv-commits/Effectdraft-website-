@@ -58,7 +58,7 @@ CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://challen
        "frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://*.paddle.com; upgrade-insecure-requests")
 H = {'Content-Security-Policy': CSP, 'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
      'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin',
-     'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=*, usb=(), interest-cohort=(), browsing-topics=(), display-capture=(), serial=(), bluetooth=()',
+     'Permissions-Policy': 'camera=(), microphone=(self), geolocation=(), payment=*, usb=(), interest-cohort=(), browsing-topics=(), display-capture=(), serial=(), bluetooth=()',
      'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Resource-Policy': 'same-origin',
      'X-Permitted-Cross-Domain-Policies': 'none', 'Origin-Agent-Cluster': '?1'}
 LONG = 'public, max-age=31536000, immutable'

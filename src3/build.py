@@ -2,7 +2,7 @@ import re
 #!/usr/bin/env python3
 """effectdraft.com, v3: the original design, in English (site root) and Arabic (/ar/), with a page for every product.
    python3 build.py  ->  ../out (readable)      python3 protect.py  ->  ../dist (protected) + ../server"""
-import json, os, shutil, html, sys
+import json, os, shutil, subprocess, html, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from content import APP, CAT, W
 from help_content import HELP_ARTICLES
@@ -558,6 +558,27 @@ def fonts(L):
 # ---------------- account: sign in, create an account, forgot password, verify email, new password ----------------
 GOOGLE = '<svg class="g" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/><path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/><path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/><path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/></svg>'
 EYE = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg>'
+def fx_name():
+    """The effects (src3/fx) are built once; their entry's name carries a fingerprint."""
+    if not hasattr(fx_name, 'v'):
+        out = os.path.join(OUT, 'assets', 'js', 'fx'); os.makedirs(out, exist_ok=True)
+        r = subprocess.run(['node', os.path.join(SRC, 'fx', 'build.mjs'), out], capture_output=True, text=True)
+        if r.returncode: raise SystemExit(r.stderr)
+        fx_name.v = r.stdout.strip().split('\n')[-1]
+        shutil.copy(os.path.join(SRC, 'fx', 'LICENSES.txt'), out)
+    return fx_name.v
+def fx_tag(p): return f'<script src="{p.asset("js/fx-loader.js")}" data-fx="fx/{fx_name()}"></script>'
+
+def agreement_page(L):
+    """The agreement at the first sign-in (account.effectdraft.com/agreement/): sign, then the wave opens the welcome."""
+    p = Page(L, 'account/agreement/'); t = p.t
+    apps = [{'name': n, 'icon': p.asset(f'brand/app-{k}.svg'), 'href': p.web_app(k)} for k, n in (('quickdraft', 'QuickDraft'), ('fotodraft', 'FotoDraft'), ('pdfdraft', 'PDFDraft'), ('draftai', 'Draft AI'))]
+    data = {'home': p.account('home/'), 'signin': p.account('signin/'), 'links': {'terms': p.href('terms/'), 'privacy': p.href('privacy/')}, 'apps': apps}
+    title = t('Sign the agreement', 'وقّع الاتفاقية')
+    write(p, head(p, f'{title} — EffectDraft', title, title, css=('css/fx.css',)).replace('<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">', '<meta name="robots" content="noindex, nofollow">', 1)
+          + f'<main id="main" class="agr-frame" data-agreement></main><script type="application/json" id="agr-data">{json.dumps(data, ensure_ascii=False).replace("</", "<\\/")}</script>'
+          + f'<script src="{p.asset("js/common.js")}"></script>{fx_tag(p)}<script src="{p.asset("js/agreement.js")}"></script>\n</body>\n</html>\n')
+
 def auth_page(L, kind):
     p = Page(L, f'account/{kind}/'); t = p.t
     def field(name, label, typ='text', auto='', extra='', ltr=False, after=''):
@@ -622,6 +643,7 @@ PRIVACY = [
  ('What we collect', 'ما نجمعه', [
   ('Your account: your name, your email address and your password. We keep only a one-way hash of the password, never the password itself.', 'حسابك: اسمك وبريدك الإلكتروني وكلمة المرور. نحتفظ ببصمة مشفّرة لا يمكن عكسها لكلمة المرور فقط، ولا نحتفظ بكلمة المرور نفسها أبدًا.'),
   ('If you continue with Google: the name, email address and profile picture that Google shares with us.', 'إذا تابعت باستخدام Google: الاسم والبريد الإلكتروني وصورة الحساب التي يشاركها Google معنا.'),
+  ('The agreement: when you first sign in we keep the signature you draw, or the name you type, with the date and the version of the terms. It is included in Download my data and deleted with your account.', 'الاتفاقية: عند أول دخول نحتفظ بالتوقيع اللي بترسمه، أو الاسم اللي بتكتبه، مع التاريخ ونسخة الشروط. بيظهر في "نزّل بياناتي" وبيتحذف مع حسابك.'),
   ('The waitlist: your email address and the language you chose.', 'قائمة الانتظار: بريدك الإلكتروني واللغة التي اخترتها.'),
   ('Downloads: which installer you downloaded and when.', 'التنزيلات: أي ملف تثبيت نزّلته ومتى.'),
   ('Security details: your IP address, browser, device and approximate city/country each time you sign up or sign in. We keep this security log for 90 days, only the site admin can see it, and we use it to spot sign-ins that are not you, warn you and stop abuse. It is included in Download my data and deleted with your account. If an account is banned, we keep the ban reason while the ban lasts so we can show it to the account holder.', 'بيانات الأمان: عنوان IP والمتصفح والجهاز والمدينة/الدولة التقريبية في كل مرة تسجّل حسابًا أو تسجّل الدخول. نحتفظ بسجل الأمان هذا 90 يومًا، ولا يراه إلا مشرف الموقع، ونستخدمه لاكتشاف أي دخول ليس منك وتحذيرك ومنع إساءة الاستخدام. وهو موجود في "نزّل بياناتي" ويُحذف مع حسابك. وإذا حُظر حساب، نحتفظ بسبب الحظر طوال مدة الحظر لعرضه على صاحب الحساب.'),
@@ -1047,14 +1069,14 @@ def whatsnew_json(p, app):
 
 APP_FAVICON = {'pdfdraft': 'pdfdraft', 'quickdraft': 'quickdraft', 'draftai': 'draftai', 'fotodraft': 'fotodraft'}
 
-def page_frame(p, title, desc, shell, scripts, icon='', css=()):
+def page_frame(p, title, desc, shell, scripts, icon='', css=(), fx=False):
     """Every EffectDraft web app page. icon: the app whose icon is the tab's icon (PDFDraft shows PDFDraft's, …)."""
     h = head(p, title, desc, desc, css=('css/draftui.css', 'css/suite-web.css', 'css/appbar.css', 'css/hub.css') + tuple(css))
     if icon: h = h.replace(f'<link rel="icon" href="{p.asset("brand/favicon.svg")}" type="image/svg+xml">', f'<link rel="icon" href="{p.asset("brand/app-" + icon + ".svg")}" type="image/svg+xml">', 1)
     body = (re.sub(r'<html ', '<html data-theme-lock="dark" ', h, count=1)
             .replace('<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">', '<meta name="robots" content="noindex, nofollow">', 1)
             .replace('<body>', '<body class="edh-page">', 1)
-            + shell + f'<script type="application/json" id="edh-index">{search_index(p)}</script>\n' + whatsnew_json(p, icon)
+            + shell + f'<script type="application/json" id="edh-index">{search_index(p)}</script>\n' + whatsnew_json(p, icon) + (fx_tag(p) if fx else '')
             + ''.join(f'<script src="{p.asset("js/" + sc)}"></script>\n' for sc in ('appbar.js',) + tuple(scripts) + (('whatsnew.js',) if icon in WHATSNEW else ())) + '</body>\n</html>\n')
     write(p, body)
 
@@ -1438,6 +1460,7 @@ def ai_studio(L):
 <button type="button" data-ref="device"><span class="ai-ui">{suite_icon("upload", 20)}</span><span>{t("Your device", "جهازك")}<small>{t("Pictures, PDFs and text files", "صور وPDF وملفات نصوص")}</small></span></button>
 <button type="button" data-ref="cloud"><span class="ai-ui">{suite_app_icon("effectdraft-suite", 28)}</span><span>{t("EffectDraft Files", "ملفات EffectDraft")}</span></button>
 <span class="ai-pick" data-cloudpick hidden></span></span></span>
+<button type="button" class="hd-ib st-add st-mic" data-mic aria-pressed="false" aria-label="{t("Speak your message", "اتكلم بدل ما تكتب")}">{suite_icon("mic", 20)}</button>
 <button type="button" class="st-setbtn" data-sideopen aria-label="{t("Model and answer settings", "إعدادات النموذج والرد")}">{suite_icon("sort", 18)}<span data-mname>Auto</span></button>
 <button type="button" class="ai-gen" data-gen disabled>{suite_icon("send", 18)}<span>{t("Send", "ابعت")}</span></button></div></div><p class="st-cost" data-cost></p><p class="st-say" data-say role="status"></p></div>
 <div class="st-dropnote" aria-hidden="true"><b>{t("Drop it here", "سيبه هنا")}</b><span>{t("Pictures, PDFs and text files", "صور وPDF وملفات نصوص")}</span></div>
@@ -1445,7 +1468,7 @@ def ai_studio(L):
 {"".join(f'<template data-icon="{k}">{suite_icon(k, 16)}</template>' for k in ("send", "stop", "copy", "pen", "refresh", "library", "note", "close", "trash", "arrowDown", "sparkle"))}
 <div class="st-colmenu" data-colmenu hidden></div><div class="st-toast" data-toast hidden role="status"></div></div>
 '''
-    page_frame(p, 'Draft AI', t('Draft AI on the web: free models for scripts, titles, captions and answers about your pictures.', 'Draft AI على الويب: نماذج مجانية للسكريبتات والعناوين والكابشن والإجابات عن صورك.'), shell, ('suite-web.js', 'cloud-files.js', 'ai-core.js', 'ai-studio.js'), icon='draftai')
+    page_frame(p, 'Draft AI', t('Draft AI on the web: free models for scripts, titles, captions and answers about your pictures.', 'Draft AI على الويب: نماذج مجانية للسكريبتات والعناوين والكابشن والإجابات عن صورك.'), shell, ('suite-web.js', 'cloud-files.js', 'ai-core.js', 'ai-studio.js'), icon='draftai', css=('css/fx.css',), fx=True)
 
 def quickdraft_editor(L):
     """QuickDraft editor on the web (effectdraft.com/quickdraft/editor/), arranged like a quick-design web app: the
@@ -1934,6 +1957,7 @@ if __name__ == '__main__':
         home(L); apps_index(L); suite(L); draft_ai(L); plans(L); engine(L); overview(L); fonts(L)
         for k in APP: app_page(L, k)
         for k in ('signin', 'signup', 'forgot', 'verify', 'reset'): auth_page(L, k)
+        agreement_page(L)
         legal(L, 'privacy'); legal(L, 'terms'); legal(L, 'refund'); [account_page(L, x) for x in ACCOUNT_PAGES]; downloads_page(L); suite_web(L); suite_home(L); suite_files(L); pdfdraft_page(L); suite_discover(L); suite_benefits(L); quickdraft_web(L); quickdraft_web(L, 'quickdraft/'); quickdraft_editor(L); fotodraft_web(L); ai_studio(L); checkout_page(L)
         help_home(L); blog_home(L); developer(L); learn_home(L); status_page(L); community_page(L)
         community_thread(L)

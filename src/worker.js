@@ -5,6 +5,7 @@
 //   TURNSTILE_SECRET (optional; enforced only when set and a token is supplied/required by config)
 import { EMAILS } from './email-templates.js';
 import { handleAi } from './ai.js';
+import { mustSign, signTerms, signaturesOf, dropSignatures } from './terms.js';
 const COOKIE = 'ed_session';
 const OLD_COOKIE = '__Host-ed_session';
 const SESSION_DAYS = 30;
@@ -1546,7 +1547,7 @@ export default {
         return Response.redirect('https://effectdraft.com' + url.pathname + url.search, 302);
     }
     if (url.host === 'account.effectdraft.com') {
-      const map = { '/':'/account/', '/ar':'/ar/account/', '/apps':'/account/apps/', '/ar/apps':'/ar/account/apps/', '/home':'/account/home/', '/ar/home':'/ar/account/home/', '/files':'/account/files/', '/ar/files':'/ar/account/files/', '/pdfdraft':'/account/pdfdraft/', '/ar/pdfdraft':'/ar/account/pdfdraft/', '/discover':'/account/discover/', '/ar/discover':'/ar/account/discover/', '/benefits':'/account/benefits/', '/ar/benefits':'/ar/account/benefits/', '/ai':'/account/ai/', '/ar/ai':'/ar/account/ai/', '/signin':'/account/signin/', '/signup':'/account/signup/', '/verify':'/account/verify/', '/forgot':'/account/forgot/', '/reset':'/account/reset/',
+      const map = { '/':'/account/', '/ar':'/ar/account/', '/apps':'/account/apps/', '/ar/apps':'/ar/account/apps/', '/home':'/account/home/', '/ar/home':'/ar/account/home/', '/files':'/account/files/', '/ar/files':'/ar/account/files/', '/pdfdraft':'/account/pdfdraft/', '/ar/pdfdraft':'/ar/account/pdfdraft/', '/discover':'/account/discover/', '/ar/discover':'/ar/account/discover/', '/benefits':'/account/benefits/', '/ar/benefits':'/ar/account/benefits/', '/ai':'/account/ai/', '/ar/ai':'/ar/account/ai/', '/signin':'/account/signin/', '/signup':'/account/signup/', '/verify':'/account/verify/', '/forgot':'/account/forgot/', '/reset':'/account/reset/', '/agreement':'/account/agreement/', '/ar/agreement':'/ar/account/agreement/',
         '/ar/signin':'/ar/account/signin/', '/ar/signup':'/ar/account/signup/', '/ar/verify':'/ar/account/verify/', '/ar/forgot':'/ar/account/forgot/', '/ar/reset':'/ar/account/reset/' };
       // the account sections, each its own page (owner decision 21 Dec 2026)
       const section = path.match(/^(\/ar)?\/(profile|security|privacy|plan|preferences)$/);
@@ -1995,7 +1996,7 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
           env.DB.prepare('SELECT created_at FROM waitlist WHERE email = ?').bind(u.email.toLowerCase()).first().catch(() => null),
           // cloud usage is null until migration 0018 is applied
           env.DB.prepare('SELECT COALESCE(SUM(size),0) AS used, COUNT(*) AS n FROM user_files WHERE user_id = ?').bind(u.id).first().catch(() => null)]);
-        const owner = !!g && u.email.toLowerCase() === ADMIN_EMAIL, sub = owner ? ownerSubscription(u) : (u.banned_at ? bannedSubscription(u) : FREE ? freeSubscription(u) : subscription(u)); return json({ user: { ...publicUser(u), google: !!g, owner, allFeatures: owner, sessions: sc.n, plan: sub.label, subscription: sub, downloadsOpen: sub.programsActive, news: !!wl, waitlist: !!wl, waitlistSince: wl ? wl.created_at : null }, downloads: dl.results, cloud: cf ? cloudUsageOut(cf) : null });
+        const owner = !!g && u.email.toLowerCase() === ADMIN_EMAIL, sub = owner ? ownerSubscription(u) : (u.banned_at ? bannedSubscription(u) : FREE ? freeSubscription(u) : subscription(u)); return json({ user: { ...publicUser(u), mustSign: !owner && await mustSign(env, u), google: !!g, owner, allFeatures: owner, sessions: sc.n, plan: sub.label, subscription: sub, downloadsOpen: sub.programsActive, news: !!wl, waitlist: !!wl, waitlistSince: wl ? wl.created_at : null }, downloads: dl.results, cloud: cf ? cloudUsageOut(cf) : null });
       }
 
       if (path === '/api/auth/signup' && req.method === 'POST') {
@@ -2230,6 +2231,12 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
         await env.DB.prepare('UPDATE users SET name = ? WHERE id = ?').bind(name, u.id).run();
         return json({ ok: true });
       }
+      if (path === '/api/account/agree' && req.method === 'POST') {
+        const u = await currentUser(req, env);
+        if (!u) return json({ error: 'signin' }, 401);
+        if (!await rateLimit(env, `agree:${u.id}`, 10, 3600)) return json({ error: 'locked' }, 429);
+        return signTerms(env, u, body, json);
+      }
       if (path === '/api/account/avatar' && req.method === 'POST') {
         const u = await currentUser(req, env);
         if (!u) return json({ error: 'signin' }, 401);
@@ -2263,7 +2270,7 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
         const wl = await env.DB.prepare('SELECT email, lang, created_at FROM waitlist WHERE email = ?').bind(u.email.toLowerCase()).first();
         const ae = await env.DB.prepare('SELECT kind, method, ip, device_type, device, os, browser, country, city, created_at FROM auth_events WHERE user_id = ? ORDER BY created_at').bind(u.id).all().catch(() => ({ results: [] }));
         const cf = await env.DB.prepare('SELECT id, name, size, mime, starred, created_at, updated_at FROM user_files WHERE user_id = ? ORDER BY created_at').bind(u.id).all().catch(() => ({ results: [] }));
-        return new Response(JSON.stringify({ user: publicUser(u), downloads: dl.results, signinHistory: ae.results, waitlist: wl || null,
+        return new Response(JSON.stringify({ user: publicUser(u), downloads: dl.results, signinHistory: ae.results, waitlist: wl || null, agreements: await signaturesOf(env, u.id),
           cloudFiles: (cf.results || []).map(r => cloudOut(r)) }, null, 2),
           { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Content-Disposition': 'attachment; filename="effectdraft-my-data.json"' } });
       }
@@ -2280,6 +2287,7 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
           if (bucket) await Promise.all(cf.results
             .map(r => bucket.delete(r.r2_key).catch(() => {})));
         }
+        await dropSignatures(env, u.id);
         const stmts = [
           env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(u.id),
           env.DB.prepare('DELETE FROM email_tokens WHERE user_id = ?').bind(u.id),

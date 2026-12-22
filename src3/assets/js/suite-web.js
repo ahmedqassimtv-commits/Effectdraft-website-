@@ -21,7 +21,10 @@ fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' }).then(r => {
   if (r.status === 401) { location.href = root.dataset.signin + '?next=' + encodeURIComponent(appNext()); return null; }
   return r.ok ? r.json() : null;
 }).then(j => {
-  const u = j && j.user; ready(); if (!u) return;
+  const u = j && j.user;
+  // a new account signs the agreement once, then comes back here
+  if (u && u.mustSign) { location.href = root.dataset.signin.replace('/signin/', '/agreement/') + '?next=' + encodeURIComponent(appNext()); return; }
+  ready(); if (!u) return;
   const name = (u.name || '').trim(), email = (u.email || '').trim();
   const iniText = (name || email).split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase() || 'E';
   $$('[data-esw="initial"]').forEach(el => { el.textContent = iniText; if (u.avatar) el.hidden = true; });

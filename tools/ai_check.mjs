@@ -117,5 +117,11 @@ await test('the spare list leaves out models that cannot talk', () => {
   assert.deepEqual(readCatalogue([m('a/chat:free'), m('b/rerank-1:free'), m('c/toolcall:free'), m('d/paid'), m('e/small:free', { context_length: 4000 })]).spare.map(x => x.id), ['a/chat:free']);
   assert.equal(explain(429, 'Rate limit exceeded: free-models-per-min').stop, true);
 });
+const { readSignature } = await import('../src/terms.js');
+await test('a signature is whole numbers inside the pad, and more than a dot', () => {
+  const line = Array.from({ length: 9 }, (_, i) => [i * 100, 900, 30]);
+  assert.equal(readSignature([line]), JSON.stringify([line]));
+  for (const bad of [[], [[[1, 1, 1]]], [[...line, ['<svg>', 1, 1]]], [[...line, [1e9, 1, 1]]], 'x', [Array(7000).fill([1, 1, 1])]]) assert.equal(readSignature(bad), null);
+});
 await w.mf.dispose();
 console.log(`\n${n} checks passed`);

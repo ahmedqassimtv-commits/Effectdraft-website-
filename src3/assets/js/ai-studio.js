@@ -65,9 +65,10 @@ const setPref = (k, v) => { prefs[k] = v; keep('ed-ai-prefs', prefs); };
 function drawModels() {
   const eyes = needsEyes(), row = m => { const off = eyes && !m.vision;
     return `<button type="button" class="st-model${m.id === prefs.model ? ' on' : ''}" data-model="${esc(m.id)}" aria-pressed="${m.id === prefs.model}"${off ? ` disabled title="${T('Does not read pictures', 'مش بيقرا الصور')}"` : ''}>
-    <span class="st-mi" style="background:${esc(m.color)}"></span><span class="st-mt"><b>${esc(m.label)}</b><small>${esc(AR ? m.noteAr : m.note)}</small></span></button>`; };
+    ${face(m.id, 28)}<span class="st-mt"><b>${esc(m.label)}</b><small>${esc(AR ? m.noteAr : m.note)}</small></span></button>`; };
   $('[data-models]').innerHTML = models.map(row).join('');
   const two = models.filter(m => m.id !== prefs.model && m.id !== 'auto' && (!eyes || m.vision));
+  dress();
   if (!two.some(m => m.id === prefs.model2)) prefs.model2 = two[0]?.id || '';
   $('[data-model2]').innerHTML = two.map(m => `<option value="${esc(m.id)}"${m.id === prefs.model2 ? ' selected' : ''}>${esc(m.label)}</option>`).join('');
   $('[data-mname]').textContent = byId(prefs.model).label + (prefs.compare ? ' + ' + byId(prefs.model2).label : '');
@@ -93,6 +94,19 @@ async function loadModels() {
   drawModels();
 }
 
+// ---------- faces and movement (src3/fx): the page works the same when they do not load ----------
+// every model has its own bot: hopping while it writes, asleep when no answer came
+const BOT = [['gemma', 'clover'], ['ultra', 'mech'], ['glm', 'cloud'], ['super', 'droid'], ['lightning', 'star'], ['flint', 'hexagon'], ['auto', 'circle'], ['openrouter/free', 'circle']];
+const face = (id, size, state = 'default', still = false) => `<span class="st-face" style="--s:${size}px;--c:${esc(byId(id).color)}" data-bot="${(BOT.find(b => id.includes(b[0])) || [0, 'pebble'])[1]}" data-size="${size}" data-state="${state}"${still ? ' data-still' : ''} aria-hidden="true"></span>`;
+const ORB = { sent: 'connecting', thinking: 'solving', switch: 'searching' };
+let fx = null; const worn = new Map();
+function dress() {
+  if (!fx) return;
+  for (const [el, part] of worn) if (!el.isConnected) { part.end(); worn.delete(el); }
+  $$('[data-bot]:not([data-on])').forEach(el => { const d = el.dataset; d.on = ''; worn.set(el, fx.mount(el, 'bot', { type: d.bot, size: +d.size, state: d.state, color: el.style.getPropertyValue('--c'), theme: 'dark', paused: 'still' in d, interactive: !('still' in d), seed: Math.random() })); });
+  $$('[data-orb]:not([data-on])').forEach(el => { el.dataset.on = ''; worn.set(el, fx.mount(el, 'orb', { state: el.dataset.orb, size: 64, theme: 'dark' })); });
+}
+
 // ---------- the message box ----------
 const promptEl = $('[data-prompt]'), goEl = $('[data-gen]'), scroller = $('[data-view=generate]'), feed = $('[data-feed]');
 let attached = { picture: null, files: [] }, reading = 0;
@@ -102,6 +116,7 @@ function bar() {
   const busy = !!chat && runs.has(chat.id), n = prefs.compare && prefs.model2 ? 2 : 1, size = compose(promptEl.value, attached.files).length;
   goEl.innerHTML = icon(busy ? 'stop' : 'send') + `<span>${busy ? T('Stop', 'وقّف') : T('Send', 'ابعت')}</span>`;
   goEl.classList.toggle('stop', busy);
+  glow?.set({ writing: busy }); glow?.el.classList.toggle('busy', busy);
   const empty = !promptEl.value.trim() && !attached.picture && !attached.files.length, over = size > limits.message, out = left != null && left < n;
   goEl.disabled = !busy && (empty || over || out || reading > 0 || configured === false);
   const note = $('[data-cost]');
@@ -163,13 +178,33 @@ main.addEventListener('dragleave', e => { if (hasFiles(e) && --over <= 0) { over
 main.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
 main.addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); over = 0; main.classList.remove('drop'); showView('generate'); attach([...e.dataTransfer.files]); });
 
+// speaking instead of typing: the browser writes what is said, and the glow follows the voice
+const micEl = $('[data-mic]'), Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+const quiet = matchMedia('(pointer: coarse)').matches; // phones give the microphone to one of them only
+let glow = null, ear = null, voice = 0;
+const hear = on => { micEl.classList.toggle('on', on); micEl.setAttribute('aria-pressed', String(on)); micEl.setAttribute('aria-label', on ? T('Stop listening', 'وقّف الاستماع') : T('Speak your message', 'اتكلم بدل ما تكتب')); glow?.set({ listening: on }); };
+if (!Speech) { micEl.setAttribute('aria-disabled', 'true'); micEl.title = T('This browser cannot turn speech into text. Chrome, Edge and Safari can.', 'المتصفح ده ما بيحوّلش الكلام لنص. Chrome وEdge وSafari بيقدروا.'); }
+micEl.addEventListener('click', () => {
+  if (!Speech) { toast(micEl.title); return; }
+  if (ear) { ear.stop(); return; }
+  const before = promptEl.value.replace(/\s+$/, ''); let final = '';
+  ear = new Speech(); ear.lang = prefs.language === 'en' ? 'en-US' : prefs.language === 'ar' || AR ? 'ar-EG' : 'en-US'; ear.interimResults = true; ear.continuous = !quiet;
+  ear.onresult = e => { let now = ''; for (let i = e.resultIndex; i < e.results.length; i++) { if (e.results[i].isFinal) final += e.results[i][0].transcript; else now += e.results[i][0].transcript; } voice = 1; setPrompt([before, (final + now).trim()].filter(Boolean).join(' ')); };
+  ear.onspeechstart = () => { voice = 1; };
+  ear.onerror = e => { if (e.error === 'aborted') return; toast(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? T('The microphone is not allowed. Allow it for this site in your browser, then try again.', 'الميكروفون مش مسموح. اسمح بيه للموقع ده من المتصفح وجرّب تاني.') : e.error === 'no-speech' ? T('Nothing was heard. Try again.', 'ما سمعتش حاجة. جرّب تاني.') : T('Listening stopped. Try again.', 'الاستماع وقف. جرّب تاني.')); };
+  ear.onend = () => { ear = null; hear(false); promptEl.focus(); };
+  try { ear.start(); hear(true); } catch { ear = null; return; }
+  if (!load('ed-ai-mic', 0)) { keep('ed-ai-mic', 1); toast(T('Your browser writes what you say. Some browsers send the sound to their own service for that.', 'المتصفح بيكتب اللي بتقوله. بعض المتصفحات بتبعت الصوت لخدمتها عشان تعمل كده.')); }
+});
+const level = () => { voice *= .97; const t = Date.now(); return Math.max(.08, voice * (.55 + Math.sin(t / 150) * .22 + Math.sin(t / 61) * .12)); };
+
 // ---------- drawing the thread ----------
 /** English and Arabic counting: n messages, رسالتين, 3 رسايل. */
 const count = (n, en, ar) => AR ? (n === 1 ? ar[0] + ' واحدة' : n === 2 ? ar[1] : n + ' ' + (n % 100 >= 3 && n % 100 <= 10 ? ar[2] : ar[0])) : `${n} ${en}${n === 1 ? '' : 's'}`;
 const talks = n => count(n, 'conversation', ['محادثة', 'محادثتين', 'محادثات']);
 const when = t => new Date(t).toLocaleString(AR ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const act = (name, label, data, extra = '') => `<button type="button" class="st-act" ${data} ${extra}>${icon(name)}<span data-l>${label}</span></button>`;
-const STATE = { sent: T('Sent. Waiting for the model…', 'اتبعتت. مستني النموذج…'), thinking: T('Thinking…', 'بيفكر…'), switch: T('Busy. Trying other models…', 'مشغول. بيجرّب نماذج تانية…') };
+const STATE = { sent: T('Sent. Waiting for the model…', 'اتبعتت. مستني النموذج…'), thinking: T('Thinking…', 'بيفكر…'), switch: T('Busy. Trying other models…', 'مشغول. بيجرّب نماذج تانية…'), writing: T('Writing…', 'بيكتب…') };
 function answerHtml(a, slot, turn) {
   const m = byId(a.model), writing = a.state === 'write', bad = a.state === 'error', two = turn.slots.length > 1;
   const sub = writing ? (a.text ? T('Writing…', 'بيكتب…') : STATE[a.step] || STATE.sent) : bad ? T('No answer', 'مفيش إجابة') : when(a.at) + (a.fellBack ? '. ' + T('Your pick was busy, so this model answered', 'اختيارك كان مشغول، فالنموذج ده اللي رد') : '');
@@ -178,15 +213,15 @@ function answerHtml(a, slot, turn) {
   const foot = writing ? '' : bad ? `<footer>${help}${act('refresh', T('Send again', 'ابعت تاني'), 'data-again')}</footer>`
     : `<footer>${a.cut ? act('arrowDown', T('Continue', 'كمّل'), 'data-more') : ''}${two ? act('sparkle', turn.slots[turn.pick] === slot ? T('Continuing from this one', 'هنكمّل من دي') : T('Continue from this one', 'كمّل من دي'), 'data-pick', `aria-pressed="${turn.slots[turn.pick] === slot}"`) : ''}
       ${act('copy', T('Copy', 'انسخ'), 'data-copy')}${act('refresh', T('Try again', 'جرّب تاني'), 'data-again')}${act('library', T('Collect', 'أضف لمجموعة'), 'data-tocol')}${act('pen', T('Design in QuickDraft', 'صمّمه في QuickDraft'), 'data-toqd')}</footer>`;
-  return `<article class="st-ans${bad ? ' bad' : ''}${writing ? ' writing' : ''}" data-aid="${a.id}"><header><span class="st-mi" style="background:${esc(m.color)}"></span><span class="st-who"><b>${esc(a.label || m.label)}</b><small data-sub>${esc(sub)}</small></span>${pager}
+  return `<article class="st-ans${bad ? ' bad' : ''}${writing ? ' writing' : ''}" data-aid="${a.id}"><header>${face(a.model, 32, writing ? 'working' : bad ? 'sleeping' : 'default', !writing)}<span class="st-who"><b>${esc(a.label || m.label)}</b><small data-sub>${esc(sub)}</small></span>${pager}
     ${writing || bad ? '' : `<button type="button" class="hd-ib sm st-star${a.star ? ' on' : ''}" data-star aria-pressed="${!!a.star}" aria-label="${T('Star', 'نجمة')}">★</button>`}</header>
-    <div class="st-body">${a.text ? format(a.text) : bad ? `<p>${esc(errorText(a.error, a.info))}</p>` : '<span class="st-dots" aria-hidden="true"><i></i><i></i><i></i></span>'}${!writing && !bad && a.stopped ? `<p class="st-cut">${T('You stopped it here.', 'إنت وقّفتها هنا.')}</p>` : !writing && !bad && a.cut ? `<p class="st-cut">${T('The answer stopped before its end.', 'الإجابة وقفت قبل ما تخلص.')}</p>` : ''}</div>${foot}</article>`;
+    <div class="st-body">${a.text ? format(a.text) : bad ? `<p>${esc(errorText(a.error, a.info))}</p>` : `<span class="st-orb" data-orb="${ORB[a.step] || ORB.sent}" aria-hidden="true"><span class="st-dots"><i></i><i></i><i></i></span></span>`}${!writing && !bad && a.stopped ? `<p class="st-cut">${T('You stopped it here.', 'إنت وقّفتها هنا.')}</p>` : !writing && !bad && a.cut ? `<p class="st-cut">${T('The answer stopped before its end.', 'الإجابة وقفت قبل ما تخلص.')}</p>` : ''}</div>${foot}</article>`;
 }
 const turnInner = t => `<div class="st-q"><div class="st-qb">${t.thumb ? `<img src="${esc(t.thumb)}" alt="${T('The picture you sent', 'الصورة اللي بعتها')}">` : ''}${t.files.map(f => `<span class="st-qf">${icon('note')}<span dir="auto">${esc(f.name)}</span></span>`).join('')}${t.prompt ? `<p dir="auto">${esc(t.prompt)}</p>` : ''}</div>
   <div class="st-qa">${act('pen', T('Edit', 'عدّل'), 'data-edit')}${act('copy', T('Copy', 'انسخ'), 'data-qcopy')}</div></div>
   <div class="st-as${t.slots.length > 1 ? ' two' : ''}">${t.slots.map(s => answerHtml(shown(s), s, t)).join('')}</div>`;
 const nodeOf = t => feed.querySelector(`[data-tid="${t.id}"]`);
-function drawTurn(t) { let n = nodeOf(t); if (!n) { n = document.createElement('section'); n.className = 'st-turn'; n.dataset.tid = t.id; feed.append(n); } n.innerHTML = turnInner(t); }
+function drawTurn(t) { let n = nodeOf(t); if (!n) { n = document.createElement('section'); n.className = 'st-turn'; n.dataset.tid = t.id; feed.append(n); } n.innerHTML = turnInner(t); dress(); }
 function drawChat() { feed.innerHTML = ''; chat.turns.forEach(drawTurn); $('[data-empty]').hidden = chat.turns.length > 0; root.classList.toggle('talking', chat.turns.length > 0); drawModels(); }
 
 // the page follows the answer only while its end is on screen
@@ -217,8 +252,8 @@ async function write(c, t, slot, a, ask, signal, before = '') {
   const sub = s => { if (c === chat) { const n = feed.querySelector(`[data-aid="${a.id}"] [data-sub]`); if (n) n.textContent = s; } };
   try {
     const r = await send(ask, {
-      state: s => { a.step = s; sub(STATE[s] || ''); },
-      start: h => { a.model = h.model; a.label = h.label; a.fellBack = h.fellBack; if (c === chat && !before) drawTurn(t); if (follow) toEnd(); },
+      state: s => { a.step = s; sub(STATE[s] || ''); const o = c === chat && feed.querySelector(`[data-aid="${a.id}"] [data-orb]`); if (o) worn.get(o)?.set({ state: ORB[s] || ORB.sent }); },
+      start: h => { a.model = h.model; a.label = h.label; a.fellBack = h.fellBack; a.step = 'writing'; if (c === chat && !before) drawTurn(t); if (follow) toEnd(); },
       text: all => { a.text = before + all; later(); },
     }, signal);
     Object.assign(a, { text: before + r.text, state: 'done', cut: r.cut && !r.stopped, stopped: r.stopped, at: Date.now(), error: '' });
@@ -253,6 +288,7 @@ async function submit() {
   if (!prompt && !picture && !files.length) { promptEl.focus(); return; }
   if (needsEyes() && !byId(prefs.model).vision) setPref('model', 'auto');
   showView('generate');
+  ear?.stop();
   const t = { id: uid(), prompt, thumb: picture?.thumb || '', hasImage: !!picture, files, slots: [], pick: 0 };
   if (picture) await db.savePic(t.id, picture.image).catch(() => {});
   chat.turns.push(t); chat.title ||= (prompt || files[0]?.name || T('A picture', 'صورة')).replace(/\s+/g, ' ').slice(0, 80);
@@ -335,7 +371,7 @@ $$('[data-new]').forEach(b => b.addEventListener('click', () => { openChat(newCh
 const hq = $('[data-hq]'), hm = $('[data-hm]'), hf = $('[data-hfrom]'), ht = $('[data-hto]'), hs = $('[data-hstar]'), ho = $('[data-horder]');
 const day = v => new Date(v + 'T00:00').getTime();
 const lastText = c => answersOf(c).filter(a => a.text).at(-1);
-const markOf = a => `<span class="st-mi big" style="background:${esc(byId(a?.model || 'auto').color)}"></span>`;
+const markOf = a => face(a?.model || 'auto', 44, 'default', true);
 const line = s => esc(s.replace(/[#*`|>]|-{3,}/g, '').replace(/\s+/g, ' ').slice(0, 160));
 function drawHistory() {
   if (root.dataset.mode !== 'history') return;
@@ -351,6 +387,7 @@ function drawHistory() {
       <span class="st-rm"><small>${count(c.turns.length, 'message', ['رسالة', 'رسالتين', 'رسايل'])}</small><small>${esc(when(c.updated))}</small></span>${answersOf(c).some(x => x.star) ? '<span class="st-s" aria-hidden="true">★</span>' : ''}</button>
       <button type="button" class="hd-ib" data-delchat="${c.id}" aria-label="${T('Delete', 'احذف')} ${esc(c.title)}">${icon('trash')}</button></div>`; }).join('')
     : `<div class="edh-empty"><b>${chats.length ? T('Nothing matches', 'مفيش حاجة مطابقة') : T('No conversations yet', 'لسه مفيش محادثات')}</b><span>${chats.length ? T('Try other words or other dates.', 'جرّب كلام تاني أو تواريخ تانية.') : T('Every conversation is kept here, on this browser.', 'كل محادثة بتتحفظ هنا، على المتصفح ده.')}</span></div>`;
+  dress();
 }
 hq.addEventListener('input', drawHistory); [hm, hf, ht, hs, ho].forEach(el => el.addEventListener('change', drawHistory));
 $('[data-hlist]').addEventListener('click', async e => { const b = e.target.closest('[data-chat],[data-delchat]'); if (!b) return;
@@ -376,6 +413,7 @@ function drawCols() {
         : `<div class="edh-empty"><b>${T('This collection is empty', 'المجموعة دي فاضية')}</b><span>${T('Press Collect under any answer.', 'دوس «أضف لمجموعة» تحت أي إجابة.')}</span></div>`}</div>`;
   } else box.innerHTML = `<div class="st-colgrid"><button type="button" class="st-col new" data-colnew><span>+</span><b>${T('New collection', 'مجموعة جديدة')}</b></button>` + cols.map(k => { const items = inCol(k.id);
     return `<button type="button" class="st-col" data-colopen="${k.id}"><span class="st-cover">${items.slice(0, 3).map(x => `<i dir="auto">${esc(x.t.prompt.slice(0, 50))}</i>`).join('')}</span><b dir="auto">${esc(k.name)}</b><small>${count(items.length, 'answer', ['إجابة', 'إجابتين', 'إجابات'])}</small></button>`; }).join('') + '</div>';
+  dress();
 }
 const named = (ask, was = '') => (prompt(ask, was) || '').trim().slice(0, 60);
 $('[data-cols]').addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) return; const d = t.dataset;
@@ -410,6 +448,9 @@ $('[data-sideclose]').addEventListener('click', () => sheet(false)); $('[data-sh
 (async () => {
   chat = newChat(); drawPrefs(); bar(); showView(location.hash === '#history' ? 'history' : location.hash === '#collections' ? 'collections' : 'generate');
   loadModels();
+  window.EDFX?.().then(m => { if (!m) return; fx = m; const box = $('.st-pb'), at = document.createElement('div'), focus = document.activeElement === promptEl;
+    at.className = 'st-pbw'; box.before(at); glow = fx.mount(at, 'composer', { node: box, writing: false, listening: false, quiet, level });
+    if (focus) requestAnimationFrame(() => promptEl.focus()); dress(); bar(); });
   let mine = []; try { mine = await db.all() || []; } catch { /* storage is off: this visit still works */ }
   // an answer that was being written when the page closed keeps what had arrived
   for (const c of mine) for (const a of answersOf(c)) if (a.state === 'write') Object.assign(a, a.text ? { state: 'done', cut: true } : { state: 'error', error: 'network' });

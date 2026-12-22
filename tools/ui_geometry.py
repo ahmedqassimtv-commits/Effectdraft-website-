@@ -28,7 +28,7 @@ PAGES = ['', 'apps/', 'plans/', 'suite/', 'learn/', 'about/', 'contact/', 'help/
          'create/', 'quickdraft/', 'quickdraft/editor/', 'fotodraft/', 'fotodraft/?sample=felucca', 'fonts/', 'fonts/#browse', 'fonts/#family-cairo', 'fonts/#packs', 'fonts/#designers', 'fonts/#projects',
          'account/', 'account/profile/', 'account/security/', 'account/privacy/', 'account/plan/', 'account/preferences/',
          'account/downloads/', 'account/home/', 'account/apps/', 'account/files/', 'account/benefits/',
-         'account/pdfdraft/', 'account/ai/', 'account/signin/', 'account/signup/']
+         'account/pdfdraft/', 'account/ai/', 'account/signin/', 'account/signup/', 'account/agreement/']
 # pages where every menu, panel and dialog is also opened and measured
 OPEN = ['', 'fonts/', 'fonts/#browse', 'fonts/#family-cairo', 'fonts/#projects', 'quickdraft/', 'quickdraft/editor/', 'fotodraft/', 'fotodraft/?sample=felucca', 'create/', 'account/', 'account/profile/', 'account/privacy/', 'account/downloads/', 'account/home/', 'account/files/', 'account/pdfdraft/', 'account/ai/']
 OPEN_SIZES = {('en', 390), ('ar', 390), ('ar', 770), ('ar', 1280), ('en', 1440)}

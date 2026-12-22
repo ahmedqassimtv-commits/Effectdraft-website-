@@ -114,6 +114,17 @@ async def person(b, lang, w, h):
         await g.click('[data-new]'); await write('line'); await g.keyboard.press('Shift+Enter'); await g.keyboard.type('two'); check(say('Shift+Enter is a new line'), await g.input_value('[data-prompt]') == 'line\ntwo')
         await g.keyboard.press('Enter'); await done(); check(say('Enter sends'), await answers() == 1)
 
+    # the first sign-in: a new account signs, the wave opens the welcome, and the button leads on
+    await c.add_cookies([{'name': 'new', 'value': '1', 'url': BASE}]); await g.goto(BASE + ('ar/' if ar else '') + 'account/agreement/?next=ai'); await g.wait_for_selector('.sig', timeout=10000); await g.wait_for_timeout(300)
+    check(say('nothing to agree to before signing'), await g.locator('.agr-go button').is_disabled())
+    r = await g.locator('.sig').bounding_box(); await g.mouse.move(r['x'] + 50, r['y'] + 100); await g.mouse.down()
+    for i in range(30): await g.mouse.move(r['x'] + 50 + i * 6, r['y'] + 100 - (i % 7) * 5); await g.wait_for_timeout(5)
+    await g.mouse.up(); await g.wait_for_selector('.sig-pill', timeout=6000); await g.click('.agr-go button'); await g.wait_for_selector('.agr-go a', timeout=10000)
+    check(say('signing opens the welcome'), await g.get_attribute('.agr-go a', 'href') == 'https://ai.effectdraft.com/' + ('ar/' if ar else ''))
+    await g.reload(); await g.wait_for_selector('.sig', timeout=10000); await g.click('.agr-link'); await g.fill('#agr-name', 'Ahmed Mahdy'); await g.click('.agr-go button'); await g.wait_for_selector('.agr-go a', timeout=10000)
+    saved = await g.evaluate("fetch('/api/signed').then(r=>r.json())"); check(say('a drawing and a typed name are both saved'), any('signature' in x for x in saved) and any(x.get('name') == 'Ahmed Mahdy' for x in saved))
+    await c.clear_cookies()
+
     # Home: the answer in the card, then the same conversation in Draft AI
     await g.goto(BASE + ('ar/' if ar else '') + 'account/home/'); await g.wait_for_timeout(900)
     await g.fill('[data-ai-prompt]', 'Write a script'); await g.click('[data-ai-send]'); await g.wait_for_selector('[data-ai-go]', timeout=15000)
