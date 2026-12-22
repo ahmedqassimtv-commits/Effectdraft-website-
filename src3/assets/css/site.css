@@ -1025,3 +1025,10 @@ input,select,textarea{min-width:0;max-width:100%}
 /* the menu steps aside while the film plays, and is back the moment it is pointed at or focused */
 body:has(.film.playing) .nav:not(:hover):not(:focus-within){opacity:0}
 body:has(.film.playing) .nav{background:rgba(9,9,11,.72);transition:opacity .45s var(--ease),background .45s var(--ease)}
+/* sign-in: the passkey way in, and the second step */
+.gbtn.key{width:100%;margin-top:10px;border:0;background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line2);font-family:inherit;cursor:pointer}
+.gbtn.key:hover{box-shadow:inset 0 0 0 1.5px var(--sub)}.gbtn.key[hidden],.si-first[hidden],.si-second[hidden]{display:none}
+.gbtn.key:disabled{opacity:.6}
+.si-second{display:flex;flex-direction:column;gap:14px;margin-top:22px}.si-second .sub,.si-second .auth-alt{margin:0}.si-second .msg:empty{display:none}
+.si-code{border-top:1px solid var(--line);padding-top:14px}.si-code summary{min-height:44px;display:flex;align-items:center;color:var(--sub);font-size:15px;cursor:pointer;list-style:none;text-decoration:underline;text-underline-offset:3px}
+.si-code summary::-webkit-details-marker{display:none}.si-code form{display:flex;flex-direction:column;gap:14px;margin-top:6px}

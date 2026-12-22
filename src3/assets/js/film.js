@@ -10,7 +10,9 @@ let open = false, timer = 0, from = null;
 
 const source = () => {
   if (video.src) return;
-  video.src = innerHeight > innerWidth ? box.dataset.tall : box.dataset.wide;
+  // 4K for a screen that can show it, on a connection that can carry it
+  const net = navigator.connection;
+  video.src = innerHeight > innerWidth ? box.dataset.tall : innerWidth * devicePixelRatio > 2000 && (!net || net.effectiveType === '4g') ? box.dataset.big : box.dataset.wide;
 };
 const labels = () => {
   sound.setAttribute('aria-pressed', String(!video.muted));
@@ -31,6 +33,10 @@ const play = async withSound => {
   try { await video.play(); } catch { close(); }
 };
 video.addEventListener('playing', () => { clearTimeout(timer); if (open) box.classList.add('playing'); });
+// 4K stalls on this connection: go on from the same moment with the lighter file
+let stall = 0;
+video.addEventListener('waiting', () => { clearTimeout(stall); if (open && video.src.endsWith(box.dataset.big.split('/').pop())) stall = setTimeout(() => { const t = video.currentTime; video.src = box.dataset.wide; video.currentTime = t; video.play().catch(close); }, 900); });
+video.addEventListener('playing', () => clearTimeout(stall));
 video.addEventListener('ended', close);
 video.addEventListener('error', close);
 skip.addEventListener('click', close);

@@ -6,6 +6,7 @@
 import { EMAILS } from './email-templates.js';
 import { handleAi } from './ai.js';
 import { serveFilm } from './film.js';
+import { handleSignin, secondStep, describeSession, touchSession, proved, knownPlace, leaked, holdSignup, resendSignup, finishSignup, unconfirmed, claimEmail, NO_PASSWORD } from './signin.js';
 import { mustSign, signTerms, signaturesOf, dropSignatures, signatureList, SIGNATURES_SECTION } from './terms.js';
 const COOKIE = 'ed_session';
 const OLD_COOKIE = '__Host-ed_session';
@@ -153,24 +154,38 @@ async function useToken(env, token, kind) {
   return row.user_id;
 }
 
+// maxAge null: the cookie goes when the browser closes ("Keep me signed in" is off)
+const cookieAge = maxAge => maxAge === null ? '' : `; Max-Age=${maxAge}`;
 function sessionCookie(token, maxAge = SESSION_DAYS * 86400) {
-  return `${COOKIE}=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Domain=.effectdraft.com; Max-Age=${maxAge}`;
+  return `${COOKIE}=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Domain=.effectdraft.com${cookieAge(maxAge)}`;
 }
-const flagCookie = (on = true) => `ed_in=${on ? 1 : ''}; Secure; SameSite=Lax; Path=/; Domain=.effectdraft.com; Max-Age=${on ? SESSION_DAYS * 86400 : 0}`;
-const loginCookies = async (env, id, req = null, kind = 'signin', method = 'email') => {
+const flagCookie = (on = true, maxAge = SESSION_DAYS * 86400) => `ed_in=${on ? 1 : ''}; Secure; SameSite=Lax; Path=/; Domain=.effectdraft.com${cookieAge(on ? maxAge : 0)}`;
+const loginCookies = async (env, id, req = null, kind = 'signin', method = 'email', remember = true) => {
   if (req) await recordAuthEvent(env, req, id, kind, method);
-  return [sessionCookie(await createSession(env, id)), flagCookie(true)];
+  const age = remember ? SESSION_DAYS * 86400 : null;
+  return [sessionCookie(await createSession(env, id, req, method, remember), age), flagCookie(true, age)];
 };
+// An email about a sign-in goes out only when it comes from a browser, system or country this account has not used.
+async function alertNewPlace(env, req, u) {
+  if (await welcomeOnce(env, u) || await knownPlace(env, SIGNIN, u.id, req)) return;
+  const c = parseClient(req);
+  await sendEmail(env, u.email, u.lang, 'signin-alert', { name: u.name, ip: req.headers.get('CF-Connecting-IP') || '',
+    time: new Date().toLocaleString(u.lang === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo' }),
+    device: c.device || c.deviceType, browser: c.browser, location: [req.cf?.city, req.cf?.country].filter(Boolean).join(', ') }).catch(() => {});
+}
 const logoutCookies = () => [sessionCookie('', 0), `${OLD_COOKIE}=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0`, flagCookie(false)];
 const sessionToken = req => { const jar = {};
   for (const part of (req.headers.get('Cookie') || '').split(';')) { const i = part.indexOf('='); if (i > 0) jar[part.slice(0, i).trim()] ??= part.slice(i + 1).trim(); }
   return jar[COOKIE] || jar[OLD_COOKIE] || null; };
-async function createSession(env, userId) {
-  const token = randToken();
+async function createSession(env, userId, req = null, method = 'email', remember = true) {
+  const token = randToken(), hash = await sha256(token);
+  await env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND expires_at < ?').bind(userId, nowISO()).run();
   await env.DB.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
-    .bind(await sha256(token), userId, nowISO(), new Date(Date.now() + SESSION_DAYS * 86400e3).toISOString()).run();
+    .bind(hash, userId, nowISO(), new Date(Date.now() + (remember ? SESSION_DAYS : 1) * 86400e3).toISOString()).run();
+  await describeSession(env, SIGNIN, hash, req, method);
   return token;
 }
+const sessionHash = async req => { const t = sessionToken(req); return t ? sha256(t) : ''; };
 // ---- Auth security log (admin-only): device / browser / IP per signup & login ----
 function parseClient(req) {
   const ua = req.headers.get('User-Agent') || '';
@@ -318,6 +333,8 @@ function subscription(u) {
     periodDays, daysRemaining, daysUsed: active ? Math.max(0, periodDays - daysRemaining) : 0,
     renewUrl: 'https://effectdraft.com' + (ar?'/ar':'') + '/plans/' };
 }
+// what src/signin.js uses from here
+const SIGNIN = { json, rateLimit, sendEmail, sha256, randToken, hashPassword, checkPassword, nowISO, parseClient, loginCookies, recordAuthEvent, currentUser, sessionToken, banMessage, alertNewPlace };
 const publicUser = u => u && ({ name: u.name, email: u.email, lang: u.lang, verified: !!u.verified_at, avatar: u.avatar || null, plan: 'waitlist', createdAt: u.created_at });
 
 // ---- Community forum + Exchange (owner decision 2026-12-20) ----
@@ -1993,6 +2010,7 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
       if (path === '/api/me' && req.method === 'GET') {
         const u = await currentUser(req, env);
         if (!u) return json({ user: null }, 401);
+        await touchSession(env, SIGNIN, await sessionHash(req));
         const [dl, g, sc, wl, cf] = await Promise.all([
           env.DB.prepare('SELECT platform, at FROM downloads_log WHERE user_id = ? ORDER BY at DESC LIMIT 20').bind(u.id).all(),
           env.DB.prepare("SELECT 1 AS x FROM oauth_accounts WHERE user_id = ? AND provider = 'google'").bind(u.id).first().catch(() => null),
@@ -2014,58 +2032,69 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
         const existing = await env.DB.prepare('SELECT id, name, lang, verified_at, banned_at, ban_reason FROM users WHERE email = ?').bind(email).first();
         if (existing && existing.banned_at) return json({ error: 'banned', message: banMessage(existing.lang, existing.ban_reason), banReason: existing.ban_reason || null }, 403);
         if (existing && existing.verified_at) return json({ error: 'exists' }, 409);
-        if (existing) { // unverified: resend a fresh code instead of dead-ending
-          const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
-          await env.DB.prepare('INSERT INTO email_tokens (token_hash, user_id, kind, expires_at, created_at) VALUES (?, ?, ?, ?, ?)')
-            .bind(await sha256(email + ':' + code), existing.id, 'verify-code', new Date(Date.now() + 3600e3).toISOString(), nowISO()).run();
-          const sent = !!env.RESEND_API_KEY && await sendEmail(env, email, existing.lang, 'verify-code', { code, name: existing.name });
-          return json({ ok: true, emailSent: !!sent, emailConfigured: !!env.RESEND_API_KEY }, 201);
+        // An address nobody proved never becomes an account: no email service, no sign-up.
+        if (!env.RESEND_API_KEY) return json({ error: 'email_unavailable' }, 503);
+        if (!await rateLimit(env, `signup-to:${email}`, 5, 3600)) return json({ error: 'locked' }, 429);
+        if (await leaked(body.password)) return json({ error: 'leaked' }, 400);
+        const passwordHash = await hashPassword(body.password), id = existing ? existing.id : crypto.randomUUID();
+        if (!existing) {
+          await env.DB.prepare('INSERT INTO users (id, name, email, password_hash, lang, verified_at, created_at) VALUES (?, ?, ?, ?, ?, NULL, ?)')
+            .bind(id, name, email, NO_PASSWORD, lang, nowISO()).run();
+          await recordAuthEvent(env, req, id, 'signup');
         }
-        const id = crypto.randomUUID();
-        const emailConfigured = !!env.RESEND_API_KEY;
-        await env.DB.prepare('INSERT INTO users (id, name, email, password_hash, lang, verified_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-          .bind(id, name, email, await hashPassword(body.password), lang, emailConfigured ? null : nowISO(), nowISO()).run();
-        await recordAuthEvent(env, req, id, 'signup');
-        const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
-        await env.DB.prepare('INSERT INTO email_tokens (token_hash, user_id, kind, expires_at, created_at) VALUES (?, ?, ?, ?, ?)')
-          .bind(await sha256(email + ':' + code), id, 'verify-code', new Date(Date.now() + 3600e3).toISOString(), nowISO()).run();
-        const sent = emailConfigured && await sendEmail(env, email, lang, 'verify-code', { code, name });
-        const headers = {};
-        if (!sent) { await env.DB.prepare('UPDATE users SET verified_at = COALESCE(verified_at, ?) WHERE id = ?').bind(nowISO(), id).run();
-          headers['Set-Cookie'] = await loginCookies(env, id); }
-        return json({ ok: true, emailSent: !!sent, emailConfigured }, 201, headers);
+        // The name and password wait with this browser until the code proves the email (src/signin.js).
+        const held = await holdSignup(env, SIGNIN, { userId: id, email, name, passwordHash });
+        let code;
+        if (held) {
+          await env.DB.batch([env.DB.prepare('UPDATE users SET password_hash=? WHERE id=? AND verified_at IS NULL').bind(NO_PASSWORD, id), env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(id)]);
+          code = await held.code();
+        } else { // before migration 0020: the newest sign-up counts
+          await env.DB.batch([env.DB.prepare('UPDATE users SET name=?, password_hash=? WHERE id=? AND verified_at IS NULL').bind(name, passwordHash, id),
+            env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(id), env.DB.prepare("DELETE FROM email_tokens WHERE user_id=? AND kind='verify-code'").bind(id)]);
+          code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
+          await env.DB.prepare('INSERT INTO email_tokens (token_hash, user_id, kind, expires_at, created_at) VALUES (?, ?, ?, ?, ?)')
+            .bind(await sha256(email + ':' + code), id, 'verify-code', new Date(Date.now() + 3600e3).toISOString(), nowISO()).run();
+        }
+        const sent = await sendEmail(env, email, lang, 'verify-code', { code, name }).catch(() => false);
+        return json({ ok: true, emailSent: !!sent, emailConfigured: true }, 201, held ? { 'Set-Cookie': held.cookie } : {});
       }
 
       if (path === '/api/auth/signin' && req.method === 'POST') {
         if (!validEmail(email) || typeof body.password !== 'string') return json({ error: 'invalid' }, 400);
         if (!await rateLimit(env, `signin-ip:${ip}`, 20, 900) || !await rateLimit(env, `signin:${email}:${ip}`, 8, 900) || !await rateLimit(env, `signin-acct:${email}`, 40, 900))
           return json({ error: 'locked' }, 429);
-        const u = await env.DB.prepare('SELECT id, name, lang, password_hash, banned_at, ban_reason FROM users WHERE email = ?').bind(email).first();
+        const u = await env.DB.prepare('SELECT id, name, lang, password_hash, verified_at, banned_at, ban_reason FROM users WHERE email = ?').bind(email).first();
         // same answer whether the email exists or not; still hash to keep timing even
-        const ok = u ? await checkPassword(body.password, u.password_hash)
+        const ok = u && u.password_hash !== NO_PASSWORD ? await checkPassword(body.password, u.password_hash)
                      : (await hashPassword(body.password), false);
-        if (!ok) return json({ error: 'invalid' }, 401);
+        if (!ok) {
+          const held = u && await unconfirmed(env, SIGNIN, u, email, body.password);
+          if (!held) return json({ error: 'invalid' }, 401);
+          const code = await held.code();
+          await sendEmail(env, email, u.lang, 'verify-code', { code, name: held.name }).catch(() => {});
+          return json({ error: 'unverified' }, 403, { 'Set-Cookie': held.cookie });
+        }
         if (u.banned_at) return json({ error: 'banned', message: banMessage(u.lang, u.ban_reason), banReason: u.ban_reason || null }, 403);
         await maybeRehash(env, u.id, body.password, u.password_hash);
-        const ua = req.headers.get('User-Agent') || '';
-        if (!await welcomeOnce(env, { id: u.id, email, lang: u.lang, name: u.name }))
-        await sendEmail(env, email, u.lang, 'signin-alert', { name: u.name, ip,
-          time: new Date().toLocaleString(u.lang === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo' }),
-          device: /Mobile|Android|iPhone/.test(ua) ? 'Mobile' : 'Desktop',
-          browser: (ua.match(/(Edg|OPR|Chrome|Firefox|Safari)\/[\d.]+/) || [''])[0].replace('/', ' '),
-          location: [req.cf?.city, req.cf?.country].filter(Boolean).join(', ') });
-        return json({ ok: true }, 200, { 'Set-Cookie': await loginCookies(env, u.id, req, 'signin') });
+        const remember = !('remember' in body) || !!body.remember;
+        const second = await secondStep(env, SIGNIN, u, remember);
+        if (second) return second;
+        await alertNewPlace(env, req, { id: u.id, email, lang: u.lang, name: u.name });
+        return json({ ok: true }, 200, { 'Set-Cookie': await loginCookies(env, u.id, req, 'signin', 'email', remember) });
       }
+      { const r = await handleSignin(req, env, SIGNIN, path, body, ip); if (r) return r; }
 
       if (path === '/api/auth/verify' && req.method === 'POST') {
         let userId = null;
         if (body.code && validEmail(email)) {
           if (!await rateLimit(env, `verify:${email}:${ip}`, 8, 900) || !await rateLimit(env, `verify-acct:${email}`, 40, 900)) return json({ error: 'locked' }, 429);
+          userId = await finishSignup(env, SIGNIN, req, email, String(body.code).trim());
           const hash = await sha256(email + ':' + String(body.code).trim());
           const row = await env.DB.prepare("SELECT user_id, expires_at, used_at FROM email_tokens WHERE token_hash = ? AND kind = 'verify-code'").bind(hash).first();
-          if (row && !row.used_at && row.expires_at > nowISO()) {
+          if (!userId && row && !row.used_at && row.expires_at > nowISO()) {
             await env.DB.prepare('UPDATE email_tokens SET used_at = ? WHERE token_hash = ?').bind(nowISO(), hash).run();
             userId = row.user_id;
+            await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run(); // nobody stays in from before the email was proved
           }
         } else userId = await useToken(env, body.token, 'verify');
         if (!userId) return json({ error: 'token' }, 400);
@@ -2081,8 +2110,10 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
       if (path === '/api/auth/resend' && req.method === 'POST') {
         if (!await rateLimit(env, `resend:${ip}`, 5, 3600)) return json({ error: 'locked' }, 429);
         if (validEmail(email) && env.RESEND_API_KEY) {
-          const u = await env.DB.prepare('SELECT id, name, lang, verified_at FROM users WHERE email = ?').bind(email).first();
-          if (u && !u.verified_at) {
+          const mine = await resendSignup(env, SIGNIN, req, email);
+          if (mine) { await sendEmail(env, email, mine.lang, 'verify-code', { code: mine.code, name: mine.name }); return json({ ok: true }); }
+          const u = await env.DB.prepare('SELECT id, name, lang, verified_at, password_hash FROM users WHERE email = ?').bind(email).first();
+          if (u && !u.verified_at && u.password_hash !== NO_PASSWORD) {
             const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
             await env.DB.prepare('INSERT INTO email_tokens (token_hash, user_id, kind, expires_at, created_at) VALUES (?, ?, ?, ?, ?)')
               .bind(await sha256(email + ':' + code), u.id, 'verify-code', new Date(Date.now() + 3600e3).toISOString(), nowISO()).run();
@@ -2096,9 +2127,10 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
         if (!await verifyTurnstile(env, body.turnstileToken, ip)) return json({ error: 'captcha' }, 403);
         if (!await rateLimit(env, `forgot:${ip}`, 5, 3600)) return json({ error: 'locked' }, 429);
         const emailConfigured = !!env.RESEND_API_KEY;
-        if (validEmail(email) && emailConfigured) {
-          const u = await env.DB.prepare('SELECT id, name, lang FROM users WHERE email = ?').bind(email).first();
-          if (u) {
+        if (validEmail(email) && emailConfigured && await rateLimit(env, `forgot-to:${email}`, 4, 3600)) {
+          const u = await env.DB.prepare('SELECT id, name, lang, verified_at FROM users WHERE email = ?').bind(email).first();
+          if (u && u.verified_at) {
+            await env.DB.prepare("DELETE FROM email_tokens WHERE user_id = ? AND kind = 'reset'").bind(u.id).run(); // only the newest link works
             const token = await makeToken(env, u.id, 'reset', 1);
             await sendEmail(env, email, u.lang, 'reset-password', { name: u.name, link: `https://effectdraft.com${u.lang === 'ar' ? '/ar' : ''}/account/reset/?token=${token}` });
           }
@@ -2108,6 +2140,8 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
 
       if (path === '/api/auth/reset' && req.method === 'POST') {
         if (typeof body.password !== 'string' || body.password.length < 10) return json({ error: 'weak' }, 400);
+        if (!await rateLimit(env, `reset:${ip}`, 10, 3600)) return json({ error: 'locked' }, 429);
+        if (await leaked(body.password)) return json({ error: 'leaked' }, 400);
         const userId = await useToken(env, body.token, 'reset');
         if (!userId) return json({ error: 'token' }, 400);
         const bannedR = await env.DB.prepare('SELECT lang, banned_at, ban_reason FROM users WHERE id = ?').bind(userId).first();
@@ -2129,8 +2163,10 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
         const u = await currentUser(req, env);
         if (!u) return json({ error: 'invalid' }, 401);
         if (typeof body.password !== 'string' || body.password.length < 10) return json({ error: 'weak' }, 400);
+        if (!await rateLimit(env, `change-password:${u.id}`, 8, 900)) return json({ error: 'locked' }, 429);
         const row = await env.DB.prepare('SELECT password_hash FROM users WHERE id = ?').bind(u.id).first();
         if (!await checkPassword(body.current || '', row.password_hash)) return json({ error: 'invalid' }, 401);
+        if (await leaked(body.password)) return json({ error: 'leaked' }, 400);
         await env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?').bind(await hashPassword(body.password), u.id).run();
         await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(u.id).run();
         await sendEmail(env, u.email, u.lang, 'password-changed', { name: u.name });
@@ -2192,25 +2228,20 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
         const audOk = Array.isArray(claims.aud) ? claims.aud.includes(OAUTH[p].id(env)) : claims.aud === OAUTH[p].id(env);
         const issOk = p === 'microsoft' ? /^https:\/\/login\.microsoftonline\.com\/[\w-]+\/v2\.0$/.test(claims.iss || '') : ISS[p].includes(claims.iss);
         const expOk = typeof claims.exp === 'number' && claims.exp > Math.floor(Date.now() / 1000);
-        const emailVerifiedOk = p === 'microsoft' || claims.email_verified === true || claims.email_verified === 'true';
+        // Microsoft lets a tenant put any address in "email"; only its verified-domain claim makes it proof.
+        const yes = v => v === true || v === 'true' || v === 1 || v === '1';
+        const emailVerifiedOk = p === 'microsoft' ? yes(claims.xms_edov) : yes(claims.email_verified);
         if (!claims.sub || !claims.email || !audOk || !issOk || !expOk || !emailVerifiedOk) return back('error');
         const name = claims.name || (appleUser && appleUser.name ? [appleUser.name.firstName, appleUser.name.lastName].filter(Boolean).join(' ') : '');
         const bannedRow = claims.email ? await env.DB.prepare('SELECT banned_at, ban_reason FROM users WHERE email = ?').bind(String(claims.email).toLowerCase()).first().catch(() => null) : null;
         if (bannedRow && bannedRow.banned_at)
           return Response.redirect(`https://account.effectdraft.com${st.lang === 'ar' ? '/ar' : ''}/signin/?oauth=banned&reason=${encodeURIComponent(bannedRow.ban_reason || '')}`, 302);
+        await claimEmail(env, String(claims.email).toLowerCase());
         const ou = await oauthUser(env, p, { sub: claims.sub, email: claims.email, name }, st.lang);
         if (!ou) return back('error');
         const userId = ou.userId;
         const uu = await env.DB.prepare('SELECT name, email, lang FROM users WHERE id = ?').bind(userId).first();
-        if (uu) {
-          if (ou.isNew) await welcomeOnce(env, { id: userId, ...uu }); else if (await welcomeOnce(env, { id: userId, ...uu })) {}
-          else { const ua = req.headers.get('User-Agent') || '';
-            await sendEmail(env, uu.email, uu.lang, 'signin-alert', { name: uu.name, ip: req.headers.get('CF-Connecting-IP') || '',
-              time: new Date().toLocaleString(uu.lang === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo' }),
-              device: /Mobile|Android|iPhone/.test(ua) ? 'Mobile' : 'Desktop',
-              browser: (ua.match(/(Edg|OPR|Chrome|Firefox|Safari)\/[\d.]+/) || [''])[0].replace('/', ' '),
-              location: [req.cf?.city, req.cf?.country].filter(Boolean).join(', ') }); }
-        }
+        if (uu) { if (ou.isNew) await welcomeOnce(env, { id: userId, ...uu }); else await alertNewPlace(env, req, { id: userId, ...uu }); }
         const dest = st.next || (st.lang === 'ar' ? '/ar/' : '/');
         const destHost = /^\/(admin|activate)(\/|\?|$)/.test(dest) ? 'https://effectdraft.com' : 'https://account.effectdraft.com';
         // Exact sentinel only: Google sign-in that started on the exchange
@@ -2223,7 +2254,7 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
             : destHost + dest;
         const oh = new Headers({ Location: destUrl, 'Cache-Control': 'no-store' });
         await recordAuthEvent(env, req, userId, ou.isNew ? 'signup' : 'signin', p);
-        oh.append('Set-Cookie', sessionCookie(await createSession(env, userId)));
+        oh.append('Set-Cookie', sessionCookie(await createSession(env, userId, req, p)));
         oh.append('Set-Cookie', flagCookie(true));
         oh.append('Set-Cookie', 'ed_oauth_state=; HttpOnly; Secure; SameSite=Lax; Path=/api/auth; Domain=.effectdraft.com; Max-Age=0');
         return new Response(null, { status: 302, headers: oh });
@@ -2284,6 +2315,7 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
       if (path === '/api/account/delete' && req.method === 'POST') {
         const u = await currentUser(req, env);
         if (!u) return json({ error: 'invalid' }, 401);
+        if (!await proved(env, await sessionHash(req))) return json({ error: 'prove' }, 403);
         // Cloud files go with the account: objects first, then rows (the
         // user_files table may not exist yet, hence the guarded query).
         const cf = await env.DB.prepare('SELECT r2_key FROM user_files WHERE user_id = ?')
@@ -2342,13 +2374,15 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
 
       // ---- Licensing API (desktop apps) ----
       if (path === '/api/activate' && req.method === 'POST') {
-        if (!await rateLimit(env, `activate:${ip}`, 20, 900)) return json({ error: 'locked' }, 429);
+        if (!await rateLimit(env, `activate:${ip}`, 20, 900) || !await rateLimit(env, `signin-acct:${email}`, 40, 900)) return json({ error: 'locked' }, 429);
         if (!validEmail(email) || typeof body.password !== 'string') return json({ error: 'invalid' }, 400);
         const row = await env.DB.prepare('SELECT id,password_hash,verified_at,lang,banned_at,ban_reason FROM users WHERE email=?').bind(email).first();
         const ok = row ? await checkPassword(body.password, row.password_hash) : (await hashPassword(body.password), false);
         if (!ok) return json({ error: 'invalid' }, 401);
         if (row.banned_at) return json({ error: 'banned', message: banMessage(row.lang, row.ban_reason), banReason: row.ban_reason || null }, 403);
         if (!row.verified_at) return json({ error: 'unverified' }, 403);
+        // With the second step on, a password alone does not sign an app in: the app opens the browser (device code).
+        if (await secondStep(env, SIGNIN, row, false)) return json({ error: 'browser_signin' }, 403);
         await maybeRehash(env, row.id, body.password, row.password_hash);
         const r = await activateDevice(env, await fullUser(env, row.id), body);
         return json(r, r.status || 200);
@@ -2408,6 +2442,7 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
       if (path === '/api/device/approve' && req.method === 'POST') {
         const u = await currentUser(req, env);
         if (!u) return json({ error: 'signin' }, 401);
+        if (!await rateLimit(env, `device-approve:${u.id}`, 12, 900)) return json({ error: 'locked' }, 429);
         const code = String(body.code || '').trim().toUpperCase();
         const r = await env.DB.prepare('UPDATE device_codes SET user_id=? WHERE code_hash=? AND user_id IS NULL AND used_at IS NULL AND expires_at>?')
           .bind(u.id, await sha256(code), nowISO()).run();

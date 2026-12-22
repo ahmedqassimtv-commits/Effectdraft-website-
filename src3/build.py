@@ -285,7 +285,7 @@ def home(L):
 <button class="film-again" id="watchFilm" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>{t("Watch the film", "شاهد الفيلم")}</button>
 </div>
 <div class="hero-end"><div class="wrap"><h2>{t("Nineteen apps. One engine.", "تسعة عشر تطبيقًا. محرك واحد.")}</h2><p>{t("Video, motion, photo, design, documents and 3D, all made by EffectDraft.", "فيديو وموشن وصور وتصميم ومستندات وثلاثي الأبعاد، كلها من صنع EffectDraft.")}</p></div></div>
-<div class="film" id="film" hidden data-wide="{p.asset("film/showreel-1.mp4")}" data-tall="{p.asset("film/showreel-1-phone.mp4")}">
+<div class="film" id="film" hidden data-wide="{p.asset("film/showreel-1.mp4")}" data-tall="{p.asset("film/showreel-1-phone.mp4")}" data-big="{p.asset("film/showreel-1-4k.mp4")}">
 <video playsinline muted preload="auto" disablepictureinpicture aria-label="{t("EffectDraft film, 15 seconds: the logo is drawn, animated, edited, modelled in 3D and built from the nineteen app icons", "فيلم EffectDraft، 15 ثانية: الشعار يُرسم ويتحرّك ويُمنتج ويتجسّم ثم يتكوّن من أيقونات التطبيقات التسعة عشر")}"></video>
 <div class="film-bar"><button type="button" class="film-btn round" data-sound aria-pressed="false" data-on="{t("Turn sound on", "شغّل الصوت")}" data-off="{t("Turn sound off", "أوقف الصوت")}" aria-label="{t("Turn sound on", "شغّل الصوت")}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.500z"/><path class="on" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button><button type="button" class="film-btn" data-skip>{t("Skip", "تخطي")}</button></div>
 </div>
@@ -599,11 +599,14 @@ def auth_page(L, kind):
     back = lambda href, txt: f'<p class="auth-alt"><a class="back" href="{href}">{I("prev", 16, "icon flip")}<span>{txt}</span></a></p>'
     if kind == 'signin':
         title, lead = t('Sign in to EffectDraft', 'سجّل الدخول إلى EffectDraft'), t('One account for every app, your files and your fonts.', 'حساب واحد لكل التطبيقات وملفاتك وخطوطك.')
-        body = (google('signin') + f'<form data-auth="signin" data-next="{p.account()}" novalidate>{email}'
+        body = (f'<div class="si-first">' + google('signin').replace('<div class="or">', f'<button type="button" class="gbtn key" data-passkey hidden>{suite_icon("key", 20)}<span>{roll(t("Sign in with a passkey", "الدخول بمفتاح المرور"))}</span></button><div class="or">') + f'<form data-auth="signin" data-next="{p.account()}" novalidate>{email}'
                 + field("password", t("Password", "كلمة المرور"), "password", "current-password", "required", True, f'<a class="forgot" href="{p.account('forgot/')}">{t("Forgot password?", "نسيت كلمة المرور؟")}</a>')
                 + f'<label class="check"><input type="checkbox" name="remember" checked><span>{t("Keep me signed in", "ابقَ مسجّلًا")}</span></label>'
                 + sub(t("Sign in", "تسجيل الدخول")) + msg + '</form>'
-                + f'<p class="auth-alt">{t("New to EffectDraft?", "جديد على EffectDraft؟")} <a href="{p.account('signup/')}">{t("Create an account", "أنشئ حسابًا")}</a></p>')
+                + f'<p class="auth-alt">{t("New to EffectDraft?", "جديد على EffectDraft؟")} <a href="{p.account('signup/')}">{t("Create an account", "أنشئ حسابًا")}</a></p></div>'
+                + f'<div class="si-second" hidden><p class="sub">{t("Your password is right. This account also asks for your passkey.", "كلمة المرور صحيحة. الحساب ده بيطلب مفتاح المرور كمان.")}</p><button type="button" class="btn wide" data-step>{t("Use your passkey", "استخدم مفتاح المرور")}</button><p class="msg" role="status" aria-live="polite"></p>'
+                + f'<details class="si-code"><summary>{t("I do not have my passkey with me", "مفتاح المرور مش معايا")}</summary><form data-recovery novalidate>' + field("code", t("Recovery code", "كود استرجاع"), "text", "off", 'maxlength="14" spellcheck="false" autocapitalize="characters" placeholder="ABCDE-12345"', True) + sub(t("Sign in with the code", "ادخل بالكود")) + '</form></details>'
+                + f'<p class="auth-alt"><button type="button" class="linkish" data-restart>{t("Use another account", "استخدم حساب تاني")}</button></p></div>')
     elif kind == 'signup':
         title, lead = t('Create your EffectDraft account', 'أنشئ حسابك في EffectDraft'), t('It is free, and it works in EffectDraft Space, Draft Fonts and every app.', 'مجاني، ويعمل في EffectDraft Space و Draft Fonts وكل التطبيقات.')
         body = (google('signup') + f'<form data-auth="signup" data-next="{p.account('verify/')}" novalidate>'
@@ -637,7 +640,7 @@ def auth_page(L, kind):
             + f'<main id="main" class="auth"><div class="auth-grid"><section class="auth-card"><h1>{title}</h1><p class="sub">{lead}</p>{body}<p class="auth-foot">\u00a9 2027 EffectDraft \u00b7 <a href="mailto:support@effectdraft.com" dir="ltr">support@effectdraft.com</a></p></section>'
             + f'<aside class="auth-art" aria-hidden="true"><canvas id="authCv"></canvas><div class="cap"><b>{t("Nineteen apps. One account.", "تسعة عشر تطبيقًا. حساب واحد.")}</b><span>{t("FilmDraft Pro, MotionDraft Pro, FotoDraft, Draft Fonts and EffectDraft Space.", "FilmDraft Pro, MotionDraft Pro, FotoDraft, Draft Fonts, EffectDraft Space.")}</span></div></aside></div>'
             + '</main>'
-            + f'<script src="{p.asset("js/apps.js")}"></script><script src="{p.asset("js/common.js")}"></script><script src="{p.asset("js/auth.js")}"></script>\n</body>\n</html>\n')
+            + f'<script src="{p.asset("js/apps.js")}"></script><script src="{p.asset("js/common.js")}"></script><script src="{p.asset("js/passkey.js")}"></script><script src="{p.asset("js/auth.js")}"></script>\n</body>\n</html>\n')
     write(p, page)
 
 # ---------------- privacy policy, terms of use and refund policy (final, owner-approved 2026-12-18) ----------------
@@ -650,6 +653,7 @@ PRIVACY = [
   ('If you continue with Google: the name, email address and profile picture that Google shares with us.', 'إذا تابعت باستخدام Google: الاسم والبريد الإلكتروني وصورة الحساب التي يشاركها Google معنا.'),
   ('The agreement: when you first sign in we keep the signature you draw, or the name you type, with the date and the version of the terms. It is included in Download my data and deleted with your account.', 'الاتفاقية: عند أول دخول نحتفظ بالتوقيع اللي بترسمه، أو الاسم اللي بتكتبه، مع التاريخ ونسخة الشروط. بيظهر في "نزّل بياناتي" وبيتحذف مع حسابك.'),
   ('The waitlist: your email address and the language you chose.', 'قائمة الانتظار: بريدك الإلكتروني واللغة التي اخترتها.'),
+  ('Sign-in: where your account is signed in now (device, browser and approximate place), and the public half of each passkey you add. Your face, fingerprint and PIN never leave your device. When you choose a password we ask a leak-checking service whether it is known; only the first five characters of its fingerprint are sent, never the password or your name.', 'الدخول: الأماكن اللي حسابك مفتوح فيها دلوقتي (الجهاز والمتصفح والمكان التقريبي)، والنص العام من كل مفتاح مرور تضيفه. وشك وبصمتك والـ PIN ما بيخرجوش من جهازك. ولما تختار كلمة مرور بنسأل خدمة كشف التسريبات إذا كانت معروفة؛ وبنبعت أول خمس حروف بس من بصمتها، مش الكلمة ولا اسمك.'),
   ('Downloads: which installer you downloaded and when.', 'التنزيلات: أي ملف تثبيت نزّلته ومتى.'),
   ('Security details: your IP address, browser, device and approximate city/country each time you sign up or sign in. We keep this security log for 90 days, only the site admin can see it, and we use it to spot sign-ins that are not you, warn you and stop abuse. It is included in Download my data and deleted with your account. If an account is banned, we keep the ban reason while the ban lasts so we can show it to the account holder.', 'بيانات الأمان: عنوان IP والمتصفح والجهاز والمدينة/الدولة التقريبية في كل مرة تسجّل حسابًا أو تسجّل الدخول. نحتفظ بسجل الأمان هذا 90 يومًا، ولا يراه إلا مشرف الموقع، ونستخدمه لاكتشاف أي دخول ليس منك وتحذيرك ومنع إساءة الاستخدام. وهو موجود في "نزّل بياناتي" ويُحذف مع حسابك. وإذا حُظر حساب، نحتفظ بسبب الحظر طوال مدة الحظر لعرضه على صاحب الحساب.'),
   ('EffectDraft is free, so we do not process payments and do not collect card or bank details.', 'EffectDraft مجاني، فإحنا ما بنعالجش أي مدفوعات ولا بنجمع بيانات بطاقات أو حسابات بنكية.'),
@@ -789,10 +793,18 @@ def account_page(L, path=''):
 <div class="field"><label for="a-email">{t("Email", "البريد الإلكتروني")}</label><div class="inp"><input id="a-email" name="email" type="email" dir="ltr" autocomplete="email" data-me-val="email" readonly></div></div>
 <div class="ax-foot"><p class="msg" role="status"></p><button class="btn sm" type="submit">{roll(t("Save", "احفظ"))}</button></div></form>""")
     elif cur == 'security':
-        body = card(t('Ways to sign in', 'طرق تسجيل الدخول'), '', row(t('Password', 'كلمة المرور'), t('We email you a code to set a new one.', 'بنبعتلك كود على إيميلك عشان تعمل واحدة جديدة.'), go(t('Change', 'تغيير'), p.account('forgot/')))
+        msg = lambda k: f'<p class="msg" role="status" aria-live="polite" data-msg="{k}"></p>'
+        tpl = ''.join(f'<template id="sec-ic-{k}">{suite_icon(g, 20)}</template>' for k, g in (('key', 'key'), ('laptop', 'laptop'), ('phone', 'phone')))
+        body = tpl + card(t('Passkeys', 'مفاتيح المرور'), t('Sign in with your face, your fingerprint or your computer PIN. There is no password to steal, and it does not work on fake sites.', 'ادخل بوشك أو بصمتك أو رقم الـ PIN بتاع جهازك. مفيش كلمة مرور تتسرق، ومش بيشتغل على المواقع المزيفة.'),
+                    '<ul class="sec-list" data-sec="keys"></ul>' + f'<p class="sec-empty" data-sec-empty>{t("You have no passkeys yet.", "لسه معندكش مفاتيح مرور.")}</p>' + f'<div class="sec-foot">{btn(t("Add a passkey", "ضيف مفتاح مرور"), "data-add-key", "btn sm")}{msg("keys")}</div>')
+        body += card(t('Second step', 'الخطوة التانية'), '', f'<div class="ax-row"><div class="ax-t"><b>{t("Ask for a passkey after the password", "اطلب مفتاح المرور بعد كلمة المرور")}</b><span data-two-note>{t("After your password, we also ask for your passkey.", "بعد كلمة المرور بنطلب مفتاح المرور كمان.")}</span></div><label class="sw"><input type="checkbox" data-two disabled aria-label="{t("Second step", "الخطوة التانية")}"><span></span></label></div>'
+                    + f'<div class="ax-row" data-codes hidden><div class="ax-t"><b>{t("Recovery codes", "أكواد الاسترجاع")}</b><span data-codes-note></span></div>{btn(t("Make new codes", "اعمل أكواد جديدة"), "data-new-codes")}</div>' + msg('two'))
+        body += card(t('Other ways to sign in', 'طرق الدخول التانية'), '', row(t('Password', 'كلمة المرور'), t('We email you a link to set a new one.', 'بنبعتلك لينك على إيميلك عشان تعمل واحدة جديدة.'), go(t('Change', 'تغيير'), p.account('forgot/')))
                     + row('Google', f'<span data-me="google">{t("Not connected", "غير مربوط")}</span>', go(t('Connect', 'اربط'), '/api/auth/google?link=1', extra='data-google="link"')))
-        body += card(t('Where you are signed in', 'مسجّل دخولك فين'), '', row(t('Active sign-ins', 'الدخول النشط'), f'<span data-me="sessions">{t("This device", "هذا الجهاز")}</span>', btn(t('Sign out everywhere', 'اخرج من كل الأجهزة'), 'data-acct="signout-all"'))
-                     + row(t('This browser', 'المتصفح ده'), t('Leaves your other devices signed in.', 'أجهزتك التانية هتفضل مسجّلة.'), btn(t('Sign out', 'تسجيل الخروج'), 'data-acct="signout"')))
+        body += card(t('Where you are signed in', 'مسجّل دخولك فين'), t('If you do not know one of these, sign it out and change your password.', 'لو فيه جهاز مش بتاعك، اخرج منه وغيّر كلمة المرور.'), '<ul class="sec-list" data-sec="sessions"></ul>'
+                     + f'<div class="sec-foot">{btn(t("Sign out of the others", "اخرج من الباقي"), "data-others hidden")}{btn(t("Sign out here", "اخرج من هنا"), 'data-acct="signout"')}{msg("sessions")}</div>')
+        body += card(t('Recent activity', 'آخر نشاط'), t('Kept for 90 days.', 'بيتحفظ 90 يوم.'), '<ul class="sec-list acts" data-sec="activity"></ul>')
+        body = f'<div class="sec-wrap" data-security>{body}</div>'
     elif cur == 'privacy':
         clear = lambda k, label, note: row(label, note, btn(t('Clear', 'امسح'), f'data-clear="{k}"'))
         body = card(t('Your data', 'بياناتك'), '', row(t('A copy of everything we keep about you', 'نسخة من كل اللي بنحتفظ بيه عنك'), t('Downloads as a file.', 'بتنزل في ملف.'), btn(t('Download my data', 'نزّل بياناتي'), 'data-acct="export"')))
@@ -826,7 +838,7 @@ def account_page(L, path=''):
     html = (head(p, f'{title} — EffectDraft', t('Your EffectDraft account.', 'حسابك في EffectDraft.'), 'The EffectDraft account site, in English and Arabic.').replace('<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">', '<meta name="robots" content="noindex, nofollow">', 1)
             + nav(p, '') + account_header(p, cur) + f"""<main id="main" class="acct acx{" has-side" if cur in ("profile", "security", "privacy") else ""}" data-signin="{p.account('signin/')}">
 {head_html}<section class="sec ac-wrap"><div class="wrap ac-grid">{body}</div></section></main>
-""" + foot(p, ['account.js']))
+""" + foot(p, (['passkey.js'] if cur in ('security', 'privacy') else []) + ['account.js'] + (['security.js'] if cur == 'security' else [])))
     write(p, html)
 
 def downloads_card(p):

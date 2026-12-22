@@ -134,7 +134,8 @@ $('[data-acct=delete]')?.addEventListener('click', () => { dlg.querySelector('in
 dlg?.querySelector('input').addEventListener('input', e => { ok.disabled = e.target.value.trim() !== 'DELETE'; });
 dlg?.addEventListener('close', async () => {
   if (dlg.returnValue !== 'ok') return;
-  const r = await post('/api/account/delete', { confirm: 'DELETE' }).catch(() => null);
+  const r = await window.EDKey.guarded('/api/account/delete', { confirm: 'DELETE' });
+  if (!r) return; // they chose not to confirm it was them
   if (r && r.ok) { try { localStorage.removeItem('ed-me'); localStorage.removeItem('ed-waitlist'); } catch {} location.href = 'https://effectdraft.com/' + (AR ? 'ar/' : ''); } else soon();
 });
 const avIn = $('[data-acct=avatar]');

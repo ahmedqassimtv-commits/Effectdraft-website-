@@ -174,3 +174,5 @@ html[data-theme=light] .agr-view{background:#f4f4f6;color:#131316}
 .agr-apps{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}.agr-apps img{width:52px;height:52px;border-radius:12px}
 .agr-after{background:linear-gradient(160deg,#16255c,#0c0c0e 62%)}html[data-theme=light] .agr-after{background:linear-gradient(160deg,#cfdcff,#f4f4f6 62%)}
 @media (prefers-reduced-motion:reduce){.sig,.sig-face,.sig-ink,.sig-pill,.sig-check{transition-duration:1ms!important;animation-duration:1ms!important}}
+/* the light around the message box clips what is inside it; the attach menu opens above the box */
+.st-pbw div:has(.ai-upmenu:not([hidden])),.st-pbw div:has([data-cloudpick]:not([hidden])){overflow:visible!important}
