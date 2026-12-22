@@ -7,8 +7,23 @@
 | `account.effectdraft.com` | The account and nothing else: overview, plan, profile, sign-in and security, privacy, preferences |
 
 The web apps keep their own addresses (`ai.`, `quick.`, `foto.`, `pdf.`, `fonts.`). Old links to Home, Apps, Files and Benefits
-under `account.` are redirected. Every place links to the others: the rail and the avatar menu in the apps have Account, and the
-account's header has Home. The desktop app that installs the others is named **EffectDraft Suite** everywhere.
+under `account.` are redirected. The desktop app that installs the others is named **EffectDraft Suite** everywhere.
+
+## One name, one place (owner, 22 Dec 2026, evening)
+
+| Name, wherever it stands | Opens |
+| --- | --- |
+| EffectDraft (the logo), Website / الموقع | `effectdraft.com` |
+| EffectDraft Suite, Open Suite | `effectdraft.com/home/` |
+| Draft AI, QuickDraft, FotoDraft, PDFDraft, Draft Fonts | the app itself. The page about it is reached as "About ..." or from All 19 apps, and has an Open button |
+| FilmDraft Pro and the other desktop apps | their page |
+| Download / التنزيل | `effectdraft.com/suite/`, the desktop installer |
+| Your account, and the picture at the top | `account.effectdraft.com` |
+
+- Website header: Apps (menu), Draft AI, Fonts, Plans, Download, Help (menu), search. The menus open on a press, or when a mouse rests on them.
+- Search (`find.js`, Ctrl K) covers every page; its list `assets/find-en.json` and `find-ar.json` is written by the build.
+- In the Suite and the web apps, the website is one press away: the logo and the last item of the rail (Suite), the nine dots, the three dots and the picture menu (all apps). Account left the rail: it is in the picture menu.
+- `tools/links_check.py` fails when a link has no page, or when one of these names leads somewhere else.
 
 ## Motion inside the Suite (`/home/`, `/create/`)
 

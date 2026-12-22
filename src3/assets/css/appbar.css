@@ -101,3 +101,6 @@ html[lang=ar] .ab{font-family:'Thmanyah Sans',system-ui,sans-serif}
 /* the first is the Suite itself: its name is longer, so it takes the room it needs */
 .ab-i[data-ab-app=home]{width:auto;min-width:94px;padding-inline:8px}.ab-i[data-ab-app=home] span{max-width:none}
 @media (max-width:760px){.ab-i[data-ab-app=home]{min-width:72px;padding-inline:6px}}
+
+.ab-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.ab-app span{white-space:normal;text-overflow:clip;overflow:visible;line-height:1.35;text-align:center;overflow-wrap:break-word}

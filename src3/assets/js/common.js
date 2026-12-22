@@ -44,12 +44,31 @@ if (nav) {
 }
 if (pill) {
   const place = a => { const r = a.getBoundingClientRect(), m = menu.getBoundingClientRect(); menu.style.setProperty('--px', (r.left - m.left) + 'px'); menu.style.setProperty('--pw', r.width + 'px'); };
-  menu.querySelectorAll('li:not(.pill):not(.m-only) > a').forEach(a => {
+  menu.querySelectorAll('li:not(.pill):not(.m-only) > :is(a,button)').forEach(a => {
     a.addEventListener('pointerenter', e => { if (e.pointerType !== 'mouse') return; if (!menu.classList.contains('hovering')) { pill.style.transition = 'none'; place(a); void pill.offsetWidth; pill.style.transition = ''; } place(a); menu.classList.add('hovering'); });
     a.addEventListener('focus', () => { place(a); menu.classList.add('hovering'); });
     a.addEventListener('blur', () => menu.classList.remove('hovering'));
   });
   menu.addEventListener('pointerleave', () => menu.classList.remove('hovering'));
+}
+// the two menus of the header (Apps, Help): a press opens and closes, a mouse that rests on the name opens it too,
+// arrows and Escape work, and only one is open at a time
+const tops = [...document.querySelectorAll('#nav [data-nv]')];
+if (tops.length) {
+  let wait = 0; const pop = b => document.getElementById('nv-' + b.dataset.nv), shut = () => tops.forEach(b => { b.setAttribute('aria-expanded', 'false'); pop(b).hidden = true; });
+  const show = b => { clearTimeout(wait); if (b.getAttribute('aria-expanded') === 'true') return; const from = tops.some(x => x.getAttribute('aria-expanded') === 'true'); shut(); const p = pop(b); p.classList.toggle('swap', from); p.hidden = false; b.setAttribute('aria-expanded', 'true');
+    const r = b.getBoundingClientRect(), n = nav.getBoundingClientRect(), w = p.offsetWidth, x = document.dir === 'rtl' ? r.right - w + 14 : r.left - 14; p.style.left = Math.max(16, Math.min(n.width - w - 16, x)) + 'px'; };
+  tops.forEach(b => { const p = pop(b); let by = 0;
+    b.addEventListener('click', () => { if (b.getAttribute('aria-expanded') === 'true' && performance.now() - by > 400) shut(); else show(b); });
+    b.addEventListener('pointerenter', e => { if (e.pointerType !== 'mouse') return; clearTimeout(wait); wait = setTimeout(() => { by = performance.now(); show(b); }, tops.some(x => x.getAttribute('aria-expanded') === 'true') ? 60 : 130); });
+    for (const x of [b, p]) x.addEventListener('pointerleave', e => { if (e.pointerType !== 'mouse') return; clearTimeout(wait); wait = setTimeout(shut, 260); });
+    p.addEventListener('pointerenter', () => clearTimeout(wait));
+    const go = d => { const a = [...p.querySelectorAll('a')], i = a.indexOf(document.activeElement); a[(i + d + a.length) % a.length].focus(); };
+    b.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { e.preventDefault(); show(b); p.querySelector('a').focus(); } });
+    p.addEventListener('keydown', e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); go(e.key === 'ArrowDown' ? 1 : -1); } });
+  });
+  nav.addEventListener('keydown', e => { if (e.key !== 'Escape') return; const b = tops.find(x => x.getAttribute('aria-expanded') === 'true'); if (b) { shut(); b.focus(); } });
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('.nv-p,[data-nv]')) shut(); }); nav.addEventListener('focusout', e => { if (e.relatedTarget && !e.relatedTarget.closest('.nv-p,[data-nv]')) shut(); });
 }
 let menuCloseTimer;
 const toggleMenu = on => {
@@ -326,7 +345,7 @@ const hideOwnerBilling = () => {
 const ME_ICONS = { home: '<path d="M4 11l8-7 8 7v8.500a1 1 0 0 1-1 1h-4.500v-6h-5v6H5a1 1 0 0 1-1-1z"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4.500 20.500c.8-4 3.700-6 7.500-6s6.700 2 7.500 6"/>', key: '<path d="M12 3l7.500 3v5.500c0 4.500-3 7.700-7.500 9.500-4.500-1.800-7.500-5-7.500-9.500V6z"/><path d="M9 11.800l2.200 2.200L15.300 10"/>', down: '<path d="M12 4v11M7.500 11l4.500 4.500L16.500 11M5 20h14"/>', out: '<path d="M14 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h8M10.500 12H20M16.500 8.500L20 12l-3.500 3.500"/>' };
 const meIcon = k => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ME_ICONS[k]}</svg>`;
 const renderMe = u => {
-  // signed in: the header's "Start free" becomes "Open EffectDraft" and leads to the web home
+  // signed in: the header's "Start free" becomes "Open Suite" and leads to the web home
   document.querySelectorAll('[data-start-cta]').forEach(a => { if (a.dataset.signed) return; a.dataset.signed = '1';
     a.href = a.dataset.home; a.replaceChildren(rollLabel(a.dataset.labelIn)); });
   if (!u) return;
@@ -349,7 +368,7 @@ const renderMe = u => {
 <div class="me-menu" hidden><div class="mm-id"><span class="mm-av">${u.avatar ? `<img src="${u.avatar}" alt="">` : `<i>${esc(initials(name))}</i>`}</span><span class="mm-who"><b dir="auto">${esc(name)}</b>${u.email && u.email !== name ? `<small dir="ltr">${esc(u.email)}</small>` : ''}</span></div>
 <div class="mm-apps">${owner ? '' : meApps()}</div>
 <nav class="mm-links">${(owner ? [['key', 'https://effectdraft.com/admin/', T('Owner console', 'لوحة المالك')]]
-    : [['home', `https://effectdraft.com/${AR ? 'ar/' : ''}home/`, T('Home', 'الرئيسية')], ['user', acct, T('Your account', 'حسابك')], ['key', acct + 'security/', T('Sign-in and security', 'الدخول والأمان')], ['down', `https://get.effectdraft.com/${AR ? 'ar/' : ''}`, T('Downloads', 'التنزيلات')]])
+    : [['home', `https://effectdraft.com/${AR ? 'ar/' : ''}home/`, 'EffectDraft Suite'], ['user', acct, T('Your account', 'حسابك')], ['key', acct + 'security/', T('Sign-in and security', 'الدخول والأمان')], ['down', acct + 'downloads/', T('Downloads', 'التنزيلات')]])
     .map(([ic, href, label]) => `<a href="${href}">${meIcon(ic)}<span>${label}</span></a>`).join('')}</nav>
 <button type="button" data-out>${meIcon('out')}<span>${T('Sign out', 'تسجيل الخروج')}</span></button></div></div>`;
   const me = nav.querySelector('.me'), btn = me.querySelector('.me-btn'), menu = me.querySelector('.me-menu');
@@ -373,9 +392,9 @@ const renderMe = u => {
       mob.setAttribute('href', 'https://effectdraft.com/admin/'); mob.replaceChildren(rollLabel(T('Owner console', 'لوحة المالك')));
       outLi = extra('#', T('Sign out', 'تسجيل الخروج'));
     } else {
-      mob.setAttribute('href', `https://effectdraft.com/${document.documentElement.lang==='ar'?'ar/':''}home/`); mob.replaceChildren(rollLabel(T('Home', 'الرئيسية')));
+      mob.setAttribute('href', acct); mob.replaceChildren(rollLabel(T('Your account', 'حسابك')));
       outLi = extra('#', T('Sign out', 'تسجيل الخروج'));
-      extra(`https://get.effectdraft.com/${document.documentElement.lang==='ar'?'ar/':''}`, T('Downloads', 'التنزيلات'));
+      extra(acct + 'downloads/', T('Downloads', 'التنزيلات'));
     }
     outLi.querySelector('a').addEventListener('click', e => { e.preventDefault(); fetch('/api/auth/signout', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' }).finally(() => { try { localStorage.removeItem('ed-me'); localStorage.removeItem('ed-waitlist'); } catch {} location.reload(); }); }); // sign out clears the waitlist status too
   }
