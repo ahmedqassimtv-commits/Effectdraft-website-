@@ -75,6 +75,7 @@ fetch('/api/me', { credentials: 'same-origin' }).then(r => {
   if (!r.ok) { soon(); return null; }
   return r.json();
 }).then(async j => { if (j && j.user) {
+  if (j.user.mustSign) { location.href = main.dataset.signin.replace('/signin/', '/agreement/') + '?next=' + encodeURIComponent(location.pathname); return; }
   if (j.user.avatar) { const im = new Image(); im.src = j.user.avatar; await im.decode?.().catch(() => {}); }
   await settle(); fill(j.user, true); reveal();
   try { localStorage.setItem('ed-me', JSON.stringify({ name: j.user.name, email: j.user.email, avatar: j.user.avatar || null, owner: !!j.user.owner, waitlist: !!j.user.waitlist, news: !!j.user.news }));
@@ -133,7 +134,8 @@ $('[data-acct=delete]')?.addEventListener('click', () => { dlg.querySelector('in
 dlg?.querySelector('input').addEventListener('input', e => { ok.disabled = e.target.value.trim() !== 'DELETE'; });
 dlg?.addEventListener('close', async () => {
   if (dlg.returnValue !== 'ok') return;
-  const r = await post('/api/account/delete', { confirm: 'DELETE' }).catch(() => null);
+  const r = await window.EDKey.guarded('/api/account/delete', { confirm: 'DELETE' });
+  if (!r) return; // they chose not to confirm it was them
   if (r && r.ok) { try { localStorage.removeItem('ed-me'); localStorage.removeItem('ed-waitlist'); } catch {} location.href = 'https://effectdraft.com/' + (AR ? 'ar/' : ''); } else soon();
 });
 const avIn = $('[data-acct=avatar]');

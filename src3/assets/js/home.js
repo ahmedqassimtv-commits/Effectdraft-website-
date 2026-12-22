@@ -135,17 +135,21 @@ addEventListener('resize', () => puzzle.reset());
   const strip = document.querySelector('section.strip'), rows = strip ? [...strip.querySelectorAll('.marq')] : [];
   if (still || rows.length < 2) return;
   strip.classList.add('marq-js');
-  const SPEED = .5 / 60; // fraction of the row width per second (60s to -50%, as before)
-  const pos = rows.map((r, i) => i % 2 ? -.5 : 0); // .rev row runs the other way
+  const SPEED = 46; // pixels a second, the same on every screen
+  // one turn of the loop: the exact distance between a chip and its copy, so the seam never shows
+  let turn = [], dpr = 1; const measure = () => { dpr = devicePixelRatio || 1; turn = rows.map(r => r.children[r.children.length / 2].offsetLeft - r.children[0].offsetLeft || 1); };
+  measure(); const pos = turn.map((w, i) => i % 2 ? -w : 0); // .rev row runs the other way
+  addEventListener('resize', () => { const old = turn; measure(); pos.forEach((p, i) => { pos[i] = p / old[i] * turn[i]; }); draw(); }); document.fonts?.ready.then(measure);
   let factor = 1, target = 1, raf = 0, last = 0, visible = false, held = false, hovering = false;
-  const draw = () => rows.forEach((r, i) => { r.style.transform = `translateX(${(pos[i] * r.offsetWidth).toFixed(2)}px)`; });
+  // whole device pixels: the names stay sharp while they move
+  const draw = () => rows.forEach((r, i) => { r.style.transform = `translate3d(${Math.round(pos[i] * dpr) / dpr}px,0,0)`; });
   const frame = t => {
     const dt = Math.min(.05, (t - (last || t)) / 1000); last = t;
     factor += (target - factor) * (1 - Math.exp(-dt / .45)); // smooth stop/start, ~0.45s time constant
     if (Math.abs(target - factor) < .001) factor = target;
     rows.forEach((r, i) => {
       pos[i] += (i % 2 ? 1 : -1) * SPEED * factor * dt;
-      if (pos[i] <= -.5) pos[i] += .5; else if (pos[i] >= 0) pos[i] -= .5;
+      if (pos[i] <= -turn[i]) pos[i] += turn[i]; else if (pos[i] >= 0) pos[i] -= turn[i];
     });
     draw();
     raf = visible && (factor > 0 || target > 0) ? requestAnimationFrame(frame) : 0;

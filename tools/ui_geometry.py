@@ -28,7 +28,7 @@ PAGES = ['', 'apps/', 'plans/', 'suite/', 'learn/', 'about/', 'contact/', 'help/
          'create/', 'quickdraft/', 'quickdraft/editor/', 'fotodraft/', 'fotodraft/?sample=felucca', 'fonts/', 'fonts/#browse', 'fonts/#family-cairo', 'fonts/#packs', 'fonts/#designers', 'fonts/#projects',
          'account/', 'account/profile/', 'account/security/', 'account/privacy/', 'account/plan/', 'account/preferences/',
          'account/downloads/', 'account/home/', 'account/apps/', 'account/files/', 'account/benefits/',
-         'account/pdfdraft/', 'account/ai/', 'account/signin/', 'account/signup/']
+         'account/pdfdraft/', 'account/ai/', 'account/signin/', 'account/signup/', 'account/agreement/']
 # pages where every menu, panel and dialog is also opened and measured
 OPEN = ['', 'fonts/', 'fonts/#browse', 'fonts/#family-cairo', 'fonts/#projects', 'quickdraft/', 'quickdraft/editor/', 'fotodraft/', 'fotodraft/?sample=felucca', 'create/', 'account/', 'account/profile/', 'account/privacy/', 'account/downloads/', 'account/home/', 'account/files/', 'account/pdfdraft/', 'account/ai/']
 OPEN_SIZES = {('en', 390), ('ar', 390), ('ar', 770), ('ar', 1280), ('en', 1440)}
@@ -97,7 +97,7 @@ async def main(pages):
         b = await pw.chromium.launch(executable_path=CHROME)
         async def size(lang, w):
             c = await b.new_context(viewport={'width': w, 'height': 900 if w > 800 else 800}, reduced_motion='reduce')
-            api = lambda r: r.fulfill(json={'user': {'name': 'Ahmed Mahdy', 'email': 'ahmed@example.com', 'plan': 'Free'}, 'files': [], 'models': []})
+            api = lambda r: r.fulfill(json={'user': {'mustSign': '/account/agreement/' in r.request.headers.get('referer', ''), 'name': 'Ahmed Mahdy', 'email': 'ahmed@example.com', 'plan': 'Free'}, 'files': [], 'models': []})
             await c.route('**/api/**', api)
             for p in pages:
                 g = await c.new_page()

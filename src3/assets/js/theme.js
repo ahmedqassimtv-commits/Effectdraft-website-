@@ -30,6 +30,11 @@
     setLess: function (on) { document.cookie = 'ed_motion=' + (on ? 'less' : 'full') + '; Path=/; Domain=.effectdraft.com; Max-Age=31536000; SameSite=Lax; Secure'; document.documentElement.toggleAttribute('data-less-motion', on); } };
   // the opening screen with the E shows once per visit; after that a page opens on its own skeleton
   try { if (sessionStorage.getItem('ed-opened')) document.documentElement.classList.add('ed-opened'); else sessionStorage.setItem('ed-opened', '1'); } catch (e) {}
+  // the opening film on the home page plays once per visit, and never for someone who asked for less motion or to save data
+  try {
+    var home = /^\/(ar\/)?(index\.html)?$/.test(location.pathname), calm = window.EDPrefs.less() || matchMedia('(prefers-reduced-motion: reduce)').matches || (navigator.connection && navigator.connection.saveData);
+    if (home && !calm && !location.hash && !sessionStorage.getItem('ed-film')) { sessionStorage.setItem('ed-film', '1'); document.documentElement.classList.add('film-first'); }
+  } catch (e) {}
   apply(read());
   var save = function (v) {
     // Domain-wide cookie: the same choice on the main site and every

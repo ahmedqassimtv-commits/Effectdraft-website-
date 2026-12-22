@@ -50,7 +50,7 @@ for root, _, files in os.walk(DIST):
 WAITLIST = ''  # the waitlist endpoint's origin, if it is on another domain, e.g. https://api.effectdraft.com
 CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com https://cdn.paddle.com https://public.profitwell.com; "
        "style-src 'self' https://cdn.paddle.com; style-src-attr 'unsafe-inline'; "
-       "font-src 'self' https://cdn.paddle.com; img-src 'self' data: blob: https://*.paddle.com; "
+       "font-src 'self' https://cdn.paddle.com; img-src 'self' data: blob: https://*.paddle.com; media-src 'self' blob:; "
        "connect-src 'self' https://challenges.cloudflare.com https://*.paddle.com https://*.paddle.io https://*.profitwell.com" + (' ' + WAITLIST if WAITLIST else '') +
        # frame-src blob: is PDFDraft's in-browser page preview (a blob: PDF in
        # an iframe; the file never leaves the device). Without it: blank preview.
@@ -58,7 +58,7 @@ CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://challen
        "frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://*.paddle.com; upgrade-insecure-requests")
 H = {'Content-Security-Policy': CSP, 'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
      'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin',
-     'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=*, usb=(), interest-cohort=(), browsing-topics=(), display-capture=(), serial=(), bluetooth=()',
+     'Permissions-Policy': 'camera=(), microphone=(self), geolocation=(), payment=*, usb=(), interest-cohort=(), browsing-topics=(), display-capture=(), serial=(), bluetooth=()',
      'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Resource-Policy': 'same-origin',
      'X-Permitted-Cross-Domain-Policies': 'none', 'Origin-Agent-Cluster': '?1'}
 LONG = 'public, max-age=31536000, immutable'

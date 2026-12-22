@@ -2,7 +2,7 @@ import re
 #!/usr/bin/env python3
 """effectdraft.com, v3: the original design, in English (site root) and Arabic (/ar/), with a page for every product.
    python3 build.py  ->  ../out (readable)      python3 protect.py  ->  ../dist (protected) + ../server"""
-import json, os, shutil, html, sys
+import json, os, shutil, subprocess, html, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from content import APP, CAT, W
 from help_content import HELP_ARTICLES
@@ -92,7 +92,7 @@ def head(p, title, desc, search, css=(), router=False):
 <link rel="alternate" hreflang="en" href="{en_url}"><link rel="alternate" hreflang="ar" href="{ar_url}"><link rel="alternate" hreflang="x-default" href="{en_url}">
 <link rel="icon" href="{p.asset("brand/favicon.svg")}" type="image/svg+xml">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="apple-touch-icon" href="https://effectdraft.com/assets/brand/email-logo.png">
+<link rel="apple-touch-icon" href="{p.asset("brand/email-logo.png")}">
 <script type="application/ld+json">{ld}</script>
 <link rel="preload" href="{p.asset("fonts/thmanyah/thmanyahsans-Regular.woff2")}" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="{p.asset("fonts/thmanyah/thmanyahsans-Bold.woff2")}" as="font" type="font/woff2" crossorigin>
@@ -261,7 +261,7 @@ def home(L):
 <img class="mshot" src="{p.asset("shots/" + sh + ".jpg")}" alt="{E(c)}" loading="lazy" style="display:none" width="1440" height="900"></article>''' for i, (k, h, sh, c, pts) in enumerate(FLAG))
     shots = ''.join(f'<img src="{p.asset("shots/" + sh + ".jpg")}" alt="{E(c)}" data-cap="{E(c)}" loading="lazy" width="1440" height="900"{" class=on" if i == 0 else ""}>' for i, (k, h, sh, c, pts) in enumerate(FLAG))
     half = (len(APPS) + 1) // 2
-    chips = lambda xs: ''.join(f'<a class="chip-app" style="--c:{a["c"]}" href="{p.href("apps/" + a["k"] + "/")}">{tile(a, 40)}{E(a["n"])}</a>' for a in xs) * 3
+    chips = lambda xs: ''.join(f'<a class="chip-app" style="--c:{a["c"]}" href="{p.href("apps/" + a["k"] + "/")}">{tile(a, 40)}{E(a["n"])}</a>' for a in xs) * 4
     prompts = [[t('Replace the sky with a warmer sunset, keep the boat', 'استبدل السماء بغروب أدفأ، وأبقِ القارب'), 'fotodraft-genfill', t('FotoDraft · Generative fill', 'FotoDraft · التعبئة التوليدية')],
                [t('Find every interview shot and add captions in Arabic', 'اعثر على كل لقطات المقابلة وأضف ترجمة عربية'), 'filmdraft', t('FilmDraft Pro · Scene search and captions', 'FilmDraft Pro · البحث في المشاهد والترجمة')],
                [t('Ease the title in and settle it with a soft overshoot', 'أدخل العنوان بنعومة واجعله يستقر بارتداد خفيف'), 'motiondraft-graph', t('MotionDraft Pro · Graph editor', 'MotionDraft Pro · محرر المنحنيات')],
@@ -282,8 +282,13 @@ def home(L):
 <h1 class="text-shine">{p.w("tagline")}</h1>
 <p>{t("EffectDraft makes FilmDraft Pro, MotionDraft Pro, FotoDraft and sixteen more creative apps, all on one engine of our own.", "EffectDraft تصنع FilmDraft Pro وMotionDraft Pro وFotoDraft وستة عشر تطبيقًا إبداعيًا آخر، كلها على محرك واحد صنعناه بأنفسنا.")}</p>
 <div class="row"><a class="btn" href="{p.href("apps/")}">{t("Explore the apps", "اكتشف التطبيقات")}</a><a class="btn ghost" href="{p.fonts()}">{t("Browse Draft Fonts", "تصفح Draft Fonts")}</a></div>
+<button class="film-again" id="watchFilm" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>{t("Watch the film", "شاهد الفيلم")}</button>
 </div>
 <div class="hero-end"><div class="wrap"><h2>{t("Nineteen apps. One engine.", "تسعة عشر تطبيقًا. محرك واحد.")}</h2><p>{t("Video, motion, photo, design, documents and 3D, all made by EffectDraft.", "فيديو وموشن وصور وتصميم ومستندات وثلاثي الأبعاد، كلها من صنع EffectDraft.")}</p></div></div>
+<div class="film" id="film" hidden data-wide="{p.asset("film/showreel-1.mp4")}" data-tall="{p.asset("film/showreel-1-phone.mp4")}" data-big="{p.asset("film/showreel-1-4k.mp4")}">
+<video playsinline muted preload="auto" disablepictureinpicture aria-label="{t("EffectDraft film, 15 seconds: the logo is drawn, animated, edited, modelled in 3D and built from the nineteen app icons", "فيلم EffectDraft، 15 ثانية: الشعار يُرسم ويتحرّك ويُمنتج ويتجسّم ثم يتكوّن من أيقونات التطبيقات التسعة عشر")}"></video>
+<div class="film-bar"><button type="button" class="film-btn round" data-sound aria-pressed="false" data-on="{t("Turn sound on", "شغّل الصوت")}" data-off="{t("Turn sound off", "أوقف الصوت")}" aria-label="{t("Turn sound on", "شغّل الصوت")}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.500z"/><path class="on" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button><button type="button" class="film-btn" data-skip>{t("Skip", "تخطي")}</button></div>
+</div>
 </div>
 </section>
 
@@ -380,7 +385,7 @@ def home(L):
 </div>
 </section>
 </main>
-''' + foot(p, ['home.js', 'fluid.js'])
+''' + foot(p, ['home.js', 'film.js', 'fluid.js'])
     write(p, body)
 
 # ---------------- inner pages ----------------
@@ -558,6 +563,27 @@ def fonts(L):
 # ---------------- account: sign in, create an account, forgot password, verify email, new password ----------------
 GOOGLE = '<svg class="g" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/><path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/><path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/><path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/></svg>'
 EYE = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg>'
+def fx_name():
+    """The effects (src3/fx) are built once; their entry's name carries a fingerprint."""
+    if not hasattr(fx_name, 'v'):
+        out = os.path.join(OUT, 'assets', 'js', 'fx'); os.makedirs(out, exist_ok=True)
+        r = subprocess.run(['node', os.path.join(SRC, 'fx', 'build.mjs'), out], capture_output=True, text=True)
+        if r.returncode: raise SystemExit(r.stderr)
+        fx_name.v = r.stdout.strip().split('\n')[-1]
+        shutil.copy(os.path.join(SRC, 'fx', 'LICENSES.txt'), out)
+    return fx_name.v
+def fx_tag(p): return f'<script src="{p.asset("js/fx-loader.js")}" data-fx="fx/{fx_name()}"></script>'
+
+def agreement_page(L):
+    """The agreement at the first sign-in (account.effectdraft.com/agreement/): sign, then the wave opens the welcome."""
+    p = Page(L, 'account/agreement/'); t = p.t
+    apps = [{'name': n, 'icon': p.asset(f'brand/app-{k}.svg'), 'href': p.web_app(k)} for k, n in (('quickdraft', 'QuickDraft'), ('fotodraft', 'FotoDraft'), ('pdfdraft', 'PDFDraft'), ('draftai', 'Draft AI'))]
+    data = {'home': p.account('home/'), 'signin': p.account('signin/'), 'links': {'terms': p.href('terms/'), 'privacy': p.href('privacy/')}, 'apps': apps}
+    title = t('Sign the agreement', 'وقّع الاتفاقية')
+    write(p, head(p, f'{title} — EffectDraft', title, title, css=('css/fx.css',)).replace('<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">', '<meta name="robots" content="noindex, nofollow">', 1)
+          + f'<main id="main" class="agr-frame" data-agreement></main><script type="application/json" id="agr-data">{json.dumps(data, ensure_ascii=False).replace("</", "<\\/")}</script>'
+          + f'<script src="{p.asset("js/common.js")}"></script>{fx_tag(p)}<script src="{p.asset("js/agreement.js")}"></script>\n</body>\n</html>\n')
+
 def auth_page(L, kind):
     p = Page(L, f'account/{kind}/'); t = p.t
     def field(name, label, typ='text', auto='', extra='', ltr=False, after=''):
@@ -573,11 +599,14 @@ def auth_page(L, kind):
     back = lambda href, txt: f'<p class="auth-alt"><a class="back" href="{href}">{I("prev", 16, "icon flip")}<span>{txt}</span></a></p>'
     if kind == 'signin':
         title, lead = t('Sign in to EffectDraft', 'سجّل الدخول إلى EffectDraft'), t('One account for every app, your files and your fonts.', 'حساب واحد لكل التطبيقات وملفاتك وخطوطك.')
-        body = (google('signin') + f'<form data-auth="signin" data-next="{p.account()}" novalidate>{email}'
+        body = (f'<div class="si-first">' + google('signin').replace('<div class="or">', f'<button type="button" class="gbtn key" data-passkey hidden>{suite_icon("key", 20)}<span>{roll(t("Sign in with a passkey", "الدخول بمفتاح المرور"))}</span></button><div class="or">') + f'<form data-auth="signin" data-next="{p.account()}" novalidate>{email}'
                 + field("password", t("Password", "كلمة المرور"), "password", "current-password", "required", True, f'<a class="forgot" href="{p.account('forgot/')}">{t("Forgot password?", "نسيت كلمة المرور؟")}</a>')
                 + f'<label class="check"><input type="checkbox" name="remember" checked><span>{t("Keep me signed in", "ابقَ مسجّلًا")}</span></label>'
                 + sub(t("Sign in", "تسجيل الدخول")) + msg + '</form>'
-                + f'<p class="auth-alt">{t("New to EffectDraft?", "جديد على EffectDraft؟")} <a href="{p.account('signup/')}">{t("Create an account", "أنشئ حسابًا")}</a></p>')
+                + f'<p class="auth-alt">{t("New to EffectDraft?", "جديد على EffectDraft؟")} <a href="{p.account('signup/')}">{t("Create an account", "أنشئ حسابًا")}</a></p></div>'
+                + f'<div class="si-second" hidden><p class="sub">{t("Your password is right. This account also asks for your passkey.", "كلمة المرور صحيحة. الحساب ده بيطلب مفتاح المرور كمان.")}</p><button type="button" class="btn wide" data-step>{t("Use your passkey", "استخدم مفتاح المرور")}</button><p class="msg" role="status" aria-live="polite"></p>'
+                + f'<details class="si-code"><summary>{t("I do not have my passkey with me", "مفتاح المرور مش معايا")}</summary><form data-recovery novalidate>' + field("code", t("Recovery code", "كود استرجاع"), "text", "off", 'maxlength="14" spellcheck="false" autocapitalize="characters" placeholder="ABCDE-12345"', True) + sub(t("Sign in with the code", "ادخل بالكود")) + '</form></details>'
+                + f'<p class="auth-alt"><button type="button" class="linkish" data-restart>{t("Use another account", "استخدم حساب تاني")}</button></p></div>')
     elif kind == 'signup':
         title, lead = t('Create your EffectDraft account', 'أنشئ حسابك في EffectDraft'), t('It is free, and it works in EffectDraft Space, Draft Fonts and every app.', 'مجاني، ويعمل في EffectDraft Space و Draft Fonts وكل التطبيقات.')
         body = (google('signup') + f'<form data-auth="signup" data-next="{p.account('verify/')}" novalidate>'
@@ -611,7 +640,7 @@ def auth_page(L, kind):
             + f'<main id="main" class="auth"><div class="auth-grid"><section class="auth-card"><h1>{title}</h1><p class="sub">{lead}</p>{body}<p class="auth-foot">\u00a9 2027 EffectDraft \u00b7 <a href="mailto:support@effectdraft.com" dir="ltr">support@effectdraft.com</a></p></section>'
             + f'<aside class="auth-art" aria-hidden="true"><canvas id="authCv"></canvas><div class="cap"><b>{t("Nineteen apps. One account.", "تسعة عشر تطبيقًا. حساب واحد.")}</b><span>{t("FilmDraft Pro, MotionDraft Pro, FotoDraft, Draft Fonts and EffectDraft Space.", "FilmDraft Pro, MotionDraft Pro, FotoDraft, Draft Fonts, EffectDraft Space.")}</span></div></aside></div>'
             + '</main>'
-            + f'<script src="{p.asset("js/apps.js")}"></script><script src="{p.asset("js/common.js")}"></script><script src="{p.asset("js/auth.js")}"></script>\n</body>\n</html>\n')
+            + f'<script src="{p.asset("js/apps.js")}"></script><script src="{p.asset("js/common.js")}"></script><script src="{p.asset("js/passkey.js")}"></script><script src="{p.asset("js/auth.js")}"></script>\n</body>\n</html>\n')
     write(p, page)
 
 # ---------------- privacy policy, terms of use and refund policy (final, owner-approved 2026-12-18) ----------------
@@ -622,12 +651,14 @@ PRIVACY = [
  ('What we collect', 'ما نجمعه', [
   ('Your account: your name, your email address and your password. We keep only a one-way hash of the password, never the password itself.', 'حسابك: اسمك وبريدك الإلكتروني وكلمة المرور. نحتفظ ببصمة مشفّرة لا يمكن عكسها لكلمة المرور فقط، ولا نحتفظ بكلمة المرور نفسها أبدًا.'),
   ('If you continue with Google: the name, email address and profile picture that Google shares with us.', 'إذا تابعت باستخدام Google: الاسم والبريد الإلكتروني وصورة الحساب التي يشاركها Google معنا.'),
+  ('The agreement: when you first sign in we keep the signature you draw, or the name you type, with the date and the version of the terms. It is included in Download my data and deleted with your account.', 'الاتفاقية: عند أول دخول نحتفظ بالتوقيع اللي بترسمه، أو الاسم اللي بتكتبه، مع التاريخ ونسخة الشروط. بيظهر في "نزّل بياناتي" وبيتحذف مع حسابك.'),
   ('The waitlist: your email address and the language you chose.', 'قائمة الانتظار: بريدك الإلكتروني واللغة التي اخترتها.'),
+  ('Sign-in: where your account is signed in now (device, browser and approximate place), and the public half of each passkey you add. Your face, fingerprint and PIN never leave your device. When you choose a password we ask a leak-checking service whether it is known; only the first five characters of its fingerprint are sent, never the password or your name.', 'الدخول: الأماكن اللي حسابك مفتوح فيها دلوقتي (الجهاز والمتصفح والمكان التقريبي)، والنص العام من كل مفتاح مرور تضيفه. وشك وبصمتك والـ PIN ما بيخرجوش من جهازك. ولما تختار كلمة مرور بنسأل خدمة كشف التسريبات إذا كانت معروفة؛ وبنبعت أول خمس حروف بس من بصمتها، مش الكلمة ولا اسمك.'),
   ('Downloads: which installer you downloaded and when.', 'التنزيلات: أي ملف تثبيت نزّلته ومتى.'),
   ('Security details: your IP address, browser, device and approximate city/country each time you sign up or sign in. We keep this security log for 90 days, only the site admin can see it, and we use it to spot sign-ins that are not you, warn you and stop abuse. It is included in Download my data and deleted with your account. If an account is banned, we keep the ban reason while the ban lasts so we can show it to the account holder.', 'بيانات الأمان: عنوان IP والمتصفح والجهاز والمدينة/الدولة التقريبية في كل مرة تسجّل حسابًا أو تسجّل الدخول. نحتفظ بسجل الأمان هذا 90 يومًا، ولا يراه إلا مشرف الموقع، ونستخدمه لاكتشاف أي دخول ليس منك وتحذيرك ومنع إساءة الاستخدام. وهو موجود في "نزّل بياناتي" ويُحذف مع حسابك. وإذا حُظر حساب، نحتفظ بسبب الحظر طوال مدة الحظر لعرضه على صاحب الحساب.'),
   ('EffectDraft is free, so we do not process payments and do not collect card or bank details.', 'EffectDraft مجاني، فإحنا ما بنعالجش أي مدفوعات ولا بنجمع بيانات بطاقات أو حسابات بنكية.'),
   ('Your cloud files: the files you choose to upload to your EffectDraft storage (500 MB with every account), with their names, sizes and dates. They are stored with Cloudflare and only your account can reach them. Tools that run in your browser, like PDFDraft and QuickDraft, do not upload your file to run — a file goes to your storage only when you save it there.', 'ملفاتك السحابية: الملفات اللي تختار ترفعها لتخزين EffectDraft بتاعك (500 MB مع كل حساب)، بأسمائها وأحجامها وتواريخها. بتتخزن عند Cloudflare وحسابك بس هو اللي يوصلها. الأدوات اللي بتشتغل في متصفحك، زي PDFDraft وQuickDraft، ما بترفعش ملفك عشان تشتغل — الملف بيروح لتخزينك بس لما تحفظه هناك بنفسك.'),
-  ('Draft AI: the text you write in the Draft AI box is sent to OpenRouter and the free model that answers you, so it can write the answer. We do not keep your Draft AI text or the answers on our servers; we only count how many answers you used today, so the daily limit works. Do not put passwords, keys or other secrets in the Draft AI box.', 'Draft AI: النص اللي بتكتبه في صندوق Draft AI بيتبعت لـ OpenRouter وللنموذج المجاني اللي بيرد عليك، عشان يكتب الإجابة. إحنا ما بنحتفظش بنصك ولا بالإجابات على سيرفراتنا؛ بنعدّ بس كام إجابة استخدمتها النهاردة عشان الحد اليومي يشتغل. ما تحطش كلمات مرور أو مفاتيح أو أي أسرار في صندوق Draft AI.')]),
+  ('Draft AI: what you write in Draft AI, the pictures and the text of the files you add, and the conversation so far are sent to OpenRouter and the free model that answers you, so it can write the answer. Your conversations are kept only on your own browser, not on our servers; we only count how many answers you used today, so the daily limit works. Do not put passwords, keys or other secrets in the Draft AI box.', 'Draft AI: الكلام اللي بتكتبه في Draft AI، والصور ونصوص الملفات اللي بتضيفها، والمحادثة لحد دلوقتي، بيتبعتوا لـ OpenRouter وللنموذج المجاني اللي بيرد عليك، عشان يكتب الإجابة. محادثاتك بتتحفظ على متصفحك إنت بس، مش على سيرفراتنا؛ بنعدّ بس كام إجابة استخدمتها النهاردة عشان الحد اليومي يشتغل. ما تحطش كلمات مرور أو مفاتيح أو أي أسرار في صندوق Draft AI.')]),
  ('Why we use it', 'لماذا نستخدمها', [
   ('To create and run your account, send you sign-in codes and security alerts, give you downloads, answer you when you write to us, and keep the site safe from abuse.', 'لإنشاء حسابك وتشغيله، وإرسال رموز الدخول وتنبيهات الأمان، وإتاحة التنزيلات، والرد عليك عندما تراسلنا، وحماية الموقع من إساءة الاستخدام.'),
   ('To email you news about launches and new apps only if you asked for it. Every such email has a link to stop them.', 'لإرسال أخبار الإطلاق والتطبيقات الجديدة فقط إذا طلبت ذلك. كل رسالة منها فيها رابط لإيقافها.'),
@@ -762,10 +793,18 @@ def account_page(L, path=''):
 <div class="field"><label for="a-email">{t("Email", "البريد الإلكتروني")}</label><div class="inp"><input id="a-email" name="email" type="email" dir="ltr" autocomplete="email" data-me-val="email" readonly></div></div>
 <div class="ax-foot"><p class="msg" role="status"></p><button class="btn sm" type="submit">{roll(t("Save", "احفظ"))}</button></div></form>""")
     elif cur == 'security':
-        body = card(t('Ways to sign in', 'طرق تسجيل الدخول'), '', row(t('Password', 'كلمة المرور'), t('We email you a code to set a new one.', 'بنبعتلك كود على إيميلك عشان تعمل واحدة جديدة.'), go(t('Change', 'تغيير'), p.account('forgot/')))
+        msg = lambda k: f'<p class="msg" role="status" aria-live="polite" data-msg="{k}"></p>'
+        tpl = ''.join(f'<template id="sec-ic-{k}">{suite_icon(g, 20)}</template>' for k, g in (('key', 'key'), ('laptop', 'laptop'), ('phone', 'phone')))
+        body = tpl + card(t('Passkeys', 'مفاتيح المرور'), t('Sign in with your face, your fingerprint or your computer PIN. There is no password to steal, and it does not work on fake sites.', 'ادخل بوشك أو بصمتك أو رقم الـ PIN بتاع جهازك. مفيش كلمة مرور تتسرق، ومش بيشتغل على المواقع المزيفة.'),
+                    '<ul class="sec-list" data-sec="keys"></ul>' + f'<p class="sec-empty" data-sec-empty>{t("You have no passkeys yet.", "لسه معندكش مفاتيح مرور.")}</p>' + f'<div class="sec-foot">{btn(t("Add a passkey", "ضيف مفتاح مرور"), "data-add-key", "btn sm")}{msg("keys")}</div>')
+        body += card(t('Second step', 'الخطوة التانية'), '', f'<div class="ax-row"><div class="ax-t"><b>{t("Ask for a passkey after the password", "اطلب مفتاح المرور بعد كلمة المرور")}</b><span data-two-note>{t("After your password, we also ask for your passkey.", "بعد كلمة المرور بنطلب مفتاح المرور كمان.")}</span></div><label class="sw"><input type="checkbox" data-two disabled aria-label="{t("Second step", "الخطوة التانية")}"><span></span></label></div>'
+                    + f'<div class="ax-row" data-codes hidden><div class="ax-t"><b>{t("Recovery codes", "أكواد الاسترجاع")}</b><span data-codes-note></span></div>{btn(t("Make new codes", "اعمل أكواد جديدة"), "data-new-codes")}</div>' + msg('two'))
+        body += card(t('Other ways to sign in', 'طرق الدخول التانية'), '', row(t('Password', 'كلمة المرور'), t('We email you a link to set a new one.', 'بنبعتلك لينك على إيميلك عشان تعمل واحدة جديدة.'), go(t('Change', 'تغيير'), p.account('forgot/')))
                     + row('Google', f'<span data-me="google">{t("Not connected", "غير مربوط")}</span>', go(t('Connect', 'اربط'), '/api/auth/google?link=1', extra='data-google="link"')))
-        body += card(t('Where you are signed in', 'مسجّل دخولك فين'), '', row(t('Active sign-ins', 'الدخول النشط'), f'<span data-me="sessions">{t("This device", "هذا الجهاز")}</span>', btn(t('Sign out everywhere', 'اخرج من كل الأجهزة'), 'data-acct="signout-all"'))
-                     + row(t('This browser', 'المتصفح ده'), t('Leaves your other devices signed in.', 'أجهزتك التانية هتفضل مسجّلة.'), btn(t('Sign out', 'تسجيل الخروج'), 'data-acct="signout"')))
+        body += card(t('Where you are signed in', 'مسجّل دخولك فين'), t('If you do not know one of these, sign it out and change your password.', 'لو فيه جهاز مش بتاعك، اخرج منه وغيّر كلمة المرور.'), '<ul class="sec-list" data-sec="sessions"></ul>'
+                     + f'<div class="sec-foot">{btn(t("Sign out of the others", "اخرج من الباقي"), "data-others hidden")}{btn(t("Sign out here", "اخرج من هنا"), 'data-acct="signout"')}{msg("sessions")}</div>')
+        body += card(t('Recent activity', 'آخر نشاط'), t('Kept for 90 days.', 'بيتحفظ 90 يوم.'), '<ul class="sec-list acts" data-sec="activity"></ul>')
+        body = f'<div class="sec-wrap" data-security>{body}</div>'
     elif cur == 'privacy':
         clear = lambda k, label, note: row(label, note, btn(t('Clear', 'امسح'), f'data-clear="{k}"'))
         body = card(t('Your data', 'بياناتك'), '', row(t('A copy of everything we keep about you', 'نسخة من كل اللي بنحتفظ بيه عنك'), t('Downloads as a file.', 'بتنزل في ملف.'), btn(t('Download my data', 'نزّل بياناتي'), 'data-acct="export"')))
@@ -799,7 +838,7 @@ def account_page(L, path=''):
     html = (head(p, f'{title} — EffectDraft', t('Your EffectDraft account.', 'حسابك في EffectDraft.'), 'The EffectDraft account site, in English and Arabic.').replace('<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">', '<meta name="robots" content="noindex, nofollow">', 1)
             + nav(p, '') + account_header(p, cur) + f"""<main id="main" class="acct acx{" has-side" if cur in ("profile", "security", "privacy") else ""}" data-signin="{p.account('signin/')}">
 {head_html}<section class="sec ac-wrap"><div class="wrap ac-grid">{body}</div></section></main>
-""" + foot(p, ['account.js']))
+""" + foot(p, (['passkey.js'] if cur in ('security', 'privacy') else []) + ['account.js'] + (['security.js'] if cur == 'security' else [])))
     write(p, html)
 
 def downloads_card(p):
@@ -1026,12 +1065,12 @@ WHATSNEW = {  # per web app: version, then (side label, title, text, picture, bu
                      ('Resize can scale your design, or keep it exactly as it is.', 'تغيير المقاس ممكن يكبّر التصميم، أو يسيبه زي ما هو.'), 'resize', '', ''),
                     (('Quick actions', 'إجراءات سريعة'), ('Resize, crop and convert in one step', 'غيّر المقاس وقص وحوّل في خطوة'),
                      ('For a photo that just needs one change.', 'لصورة محتاجة تعديل واحد بس.'), 'crop', '', '')]),
-    'draftai': ('1', [(('Compare two models', 'قارن نموذجين'), ('Two answers, side by side', 'إجابتين جنب بعض'),
-                     ('Send one prompt to two free models and keep the better answer.', 'ابعت سؤال واحد لنموذجين مجانيين وخد الأحسن.'), 'ai', '', ''),
-                    (('History that keeps up', 'سجل مظبوط'), ('Find any answer in a second', 'لاقي أي إجابة في ثانية'),
-                     ('Search words, filter by model and date range, star, and export everything.', 'دوّر بالكلام، وفلتر بالنموذج والتاريخ، وحط نجمة، وصدّر كل حاجة.'), 'pdf-text', ('Open History', 'افتح السجل'), '#history'),
-                    (('From answer to design', 'من إجابة لتصميم'), ('Design it in QuickDraft', 'صمّمه في QuickDraft'),
-                     ('Any answer opens in QuickDraft as a ready post.', 'أي إجابة بتفتح في QuickDraft كبوست جاهز.'), 'post', '', '')]),
+    'draftai': ('2', [(('A real conversation', 'محادثة بجد'), ('Ask, then ask about the answer', 'اسأل، وبعدها اسأل عن الإجابة'),
+                     ('Draft AI follows the whole conversation. The answer is written while you watch, and you can stop it, continue it or change your message.', 'Draft AI متابع المحادثة كلها. الإجابة بتتكتب قدامك، وتقدر توقّفها أو تكمّلها أو تعدّل رسالتك.'), 'ai', '', ''),
+                    (('Pictures and files', 'صور وملفات'), ('Give it a picture, a PDF or a text file', 'اديله صورة أو PDF أو ملف نص'),
+                     ('Add them from your device or your EffectDraft files, paste them, or drop them on the page.', 'ضيفهم من جهازك أو من ملفات EffectDraft، أو الصقهم، أو اسحبهم على الصفحة.'), 'pdf-text', '', ''),
+                    (('Two models, side by side', 'نموذجين جنب بعض'), ('Compare, then continue from the better one', 'قارن، وكمّل من الأحسن'),
+                     ('Turn on comparing in the settings, and pick the answer the conversation goes on from.', 'شغّل المقارنة من الإعدادات، واختار الإجابة اللي المحادثة تكمّل منها.'), 'post', '', '')]),
 }
 
 def whatsnew_json(p, app):
@@ -1047,14 +1086,14 @@ def whatsnew_json(p, app):
 
 APP_FAVICON = {'pdfdraft': 'pdfdraft', 'quickdraft': 'quickdraft', 'draftai': 'draftai', 'fotodraft': 'fotodraft'}
 
-def page_frame(p, title, desc, shell, scripts, icon='', css=()):
+def page_frame(p, title, desc, shell, scripts, icon='', css=(), fx=False):
     """Every EffectDraft web app page. icon: the app whose icon is the tab's icon (PDFDraft shows PDFDraft's, …)."""
     h = head(p, title, desc, desc, css=('css/draftui.css', 'css/suite-web.css', 'css/appbar.css', 'css/hub.css') + tuple(css))
     if icon: h = h.replace(f'<link rel="icon" href="{p.asset("brand/favicon.svg")}" type="image/svg+xml">', f'<link rel="icon" href="{p.asset("brand/app-" + icon + ".svg")}" type="image/svg+xml">', 1)
     body = (re.sub(r'<html ', '<html data-theme-lock="dark" ', h, count=1)
             .replace('<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">', '<meta name="robots" content="noindex, nofollow">', 1)
             .replace('<body>', '<body class="edh-page">', 1)
-            + shell + f'<script type="application/json" id="edh-index">{search_index(p)}</script>\n' + whatsnew_json(p, icon)
+            + shell + f'<script type="application/json" id="edh-index">{search_index(p)}</script>\n' + whatsnew_json(p, icon) + (fx_tag(p) if fx else '')
             + ''.join(f'<script src="{p.asset("js/" + sc)}"></script>\n' for sc in ('appbar.js',) + tuple(scripts) + (('whatsnew.js',) if icon in WHATSNEW else ())) + '</body>\n</html>\n')
     write(p, body)
 
@@ -1201,7 +1240,7 @@ def ai_box(p):
             + opt('data-ai-lang', 'ar', 'العربية') + opt('data-ai-lang', 'en', 'English')
             + f'<span class="ai-ph">{t("Start from", "ابدأ من")}</span>'
             + ''.join(f'<button type="button" class="ai-opt" data-ai-starter="{E(s)}"><span class="ai-ck"></span><span class="ai-ot">{l}</span></button>' for s, l in starters))
-    return f'''<div class="ai-box" id="draft-ai" data-ai>
+    return f'''<div class="ai-box" id="draft-ai" data-ai data-app="{p.web_app('draftai')}">
 <span class="ai-upwrap"><button type="button" class="ai-up" data-ai-up aria-haspopup="true" aria-expanded="false" title="{t("Add a picture for Draft AI to read", "أضف صورة يقراها Draft AI")}">
 <span class="ai-upin" data-ai-upempty>{suite_icon("image", 26)}<span>{t("Upload image", "ارفع صورة")}</span></span>
 <span class="ai-upimg" data-ai-upfull hidden><img alt="" data-ai-thumb><span class="ai-upx" data-ai-clear role="button" tabindex="0" aria-label="{t("Remove the picture", "شيل الصورة")}">{suite_icon("close", 14)}</span></span></button><span class="ai-upmenu" data-ai-upmenu hidden role="menu"><input type="file" accept="image/png,image/jpeg,image/webp" data-ai-image hidden>
@@ -1209,13 +1248,13 @@ def ai_box(p):
 <button type="button" data-ai-from="cloud"><span class="ai-ui">{suite_app_icon("effectdraft-suite", 28)}</span><span>{t("EffectDraft Files", "ملفات EffectDraft")}<small>{t("Includes your 500 MB of cloud files", "فيها ملفاتك السحابية الـ 500MB")}</small></span></button>
 <span class="ai-pick" data-ai-pick hidden></span></span></span>
 <div class="ai-main"><label class="ai-lbl" for="ai-prompt">{t("Prompt", "الوصف")}</label>
-<textarea id="ai-prompt" data-ai-prompt maxlength="6000" rows="2" placeholder="{t("Describe what you want to make", "اوصف اللي عايز تعمله")}"></textarea>
+<textarea id="ai-prompt" data-ai-prompt maxlength="60000" rows="2" placeholder="{t("Describe what you want to make", "اوصف اللي عايز تعمله")}"></textarea>
 <div class="ai-bar">{dd("kind", f'<span data-ai-kindlabel>{t("Text", "نص")}</span>', kinds, ' class="ai-ch box"')}
 {dd("model", '<span class="ai-mdot" data-ai-mdot></span><span data-ai-mlabel>Auto</span>', '<span data-ai-models></span>')}
 {dd("len", f'{suite_icon("list", 16)}<span data-ai-lenlabel>{t("Length", "الطول")}</span>', length)}
 {dd("more", f'{suite_icon("sort", 16)}<span>{t("More", "المزيد")}</span>', more)}
 <button type="button" class="ai-gen" data-ai-send>{suite_icon("sparkle", 18)}<span>{t("Generate", "ولّد")}</span></button></div></div></div>
-<p class="ai-note" data-ai-meta>{t("Free models · 20 answers a day", "نماذج مجانية · 20 إجابة في اليوم")}</p>'''
+<p class="ai-note" data-ai-meta>{t("Free models, 20 answers a day", "نماذج مجانية، 20 إجابة في اليوم")}</p>'''
 
 def ai_result(p):
     return '<section class="ai-res" data-ai-result hidden aria-live="polite"></section>'
@@ -1249,7 +1288,7 @@ def suite_home(L):
 <p class="edh-muted" data-cloud-status role="status"></p>
 <div data-cloud-list="recent" data-view="grid" data-limit="12"></div></div></aside>'''
     hub_shell(p, 'home', main, aside, title=('Home — EffectDraft', 'الرئيسية — EffectDraft'), desc=t('Your EffectDraft home.', 'صفحتك الرئيسية في EffectDraft.'),
-              scripts=('suite-web.js', 'cloud-files.js', 'draft-ai.js'))
+              scripts=('suite-web.js', 'cloud-files.js', 'ai-core.js', 'draft-ai.js'))
 
 def suite_web(L):
     """Apps (account.effectdraft.com/apps/): chips with icons, then cards three across."""
@@ -1394,28 +1433,26 @@ def quickdraft_web(L, path='create/'):
               scripts=('suite-web.js', 'cloud-files.js', 'quickdraft.js'), wide=True, bar='quickdraft' if path == 'quickdraft/' else 'home')
 
 def ai_studio(L):
-    """Draft AI studio (account.effectdraft.com/ai/), arranged like the generative web apps: the EffectDraft app bar,
-    Draft AI's own header (Generate, History, Collections), settings on the side, results in the middle and the
-    prompt bar at the foot. Everything runs in ai-studio.js against /api/ai/*."""
+    """Draft AI (ai.effectdraft.com): the EffectDraft app bar, Draft AI's own header (Chat, History, Collections), the
+    model and the style of the answer on the side, the conversation in the middle and the message box at the foot.
+    Everything runs in ai-studio.js against /api/ai/*."""
     p = Page(L, 'account/ai/'); t = p.t
-    starts = [(t("Write a 30-second video script about ", "اكتب سكريبت فيديو 30 ثانية عن "), t("A video script", "سكريبت فيديو")),
-              (t("Give me 10 titles for a YouTube video about ", "اديني 10 عناوين لفيديو يوتيوب عن "), t("Video titles", "عناوين فيديو")),
-              (t("Write Arabic captions for a post about ", "اكتب كابشن عربي لبوست عن "), t("Post captions", "كابشن بوست")),
-              (t("Plan a 3-slide presentation about ", "خطط عرض تقديمي 3 شرايح عن "), t("Slide plan", "خطة شرايح"))]
+    starts = [(t("Write a 30-second video script about ", "اكتب سكريبت فيديو 30 ثانية عن "), t("A video script", "سكريبت فيديو"), "film", t("Thirty seconds, shot by shot", "30 ثانية، لقطة بلقطة")),
+              (t("Give me 10 titles for a YouTube video about ", "اديني 10 عناوين لفيديو يوتيوب عن "), t("Video titles", "عناوين فيديو"), "type", t("Ten to choose from", "عشرة تختار منهم")),
+              (t("Write Arabic captions for a post about ", "اكتب كابشن عربي لبوست عن "), t("Post captions", "كابشن بوست"), "note", t("In Arabic, ready to paste", "بالعربي وجاهز للنسخ")),
+              (t("Plan a 3-slide presentation about ", "خطط عرض تقديمي 3 شرايح عن "), t("Slide plan", "خطة شرايح"), "grid", t("Three slides, in order", "3 شرايح بالترتيب"))]
     shell = f'''<div class="edh eds studio" id="main" data-signin="{p.account('signin/')}" data-studio data-editor="{p.web_app('quickdraft', 'editor')}">
+<div class="st-sky" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 {SPLASH.format(suite_app_icon("draftai", 100))}
 {app_bar(p, 'draftai')}
 <header class="pd-top"><a class="pd-brand" href="{p.web_app('draftai')}">{suite_app_icon("draftai", 28)}<span>Draft AI</span></a>
-<nav class="pd-nav"><button type="button" class="pn-i on" data-nav="generate">{t("Generate", "ولّد")}</button><button type="button" class="pn-i" data-nav="history">{t("History", "السجل")}</button><button type="button" class="pn-i" data-nav="collections">{t("Collections", "المجموعات")}</button></nav>
-<div class="eds-acts" style="margin-inline-start:auto">{help_and_bell(p)}{account_menu(p)}</div></header>
-<div class="st-body-wrap">
+<nav class="pd-nav"><button type="button" class="pn-i on" data-nav="generate">{t("Chat", "المحادثة")}</button><button type="button" class="pn-i" data-nav="history">{t("History", "السجل")}</button><button type="button" class="pn-i" data-nav="collections">{t("Collections", "المجموعات")}</button></nav>
+<div class="eds-acts" style="margin-inline-start:auto"><button type="button" class="eds-pill line st-new" data-new aria-label="{t("New chat", "محادثة جديدة")}">{suite_icon("plus", 18)}<span>{t("New chat", "محادثة جديدة")}</span></button>{help_and_bell(p)}{account_menu(p)}</div></header>
+<div class="st-body-wrap"><div class="st-shade" data-shade hidden></div>
 <aside class="st-side" data-side><div class="st-sidehead"><b>{t("Settings", "الإعدادات")}</b><button type="button" class="hd-ib" data-sideclose aria-label="{t("Close", "اقفل")}">{suite_icon("close", 18)}</button></div>
 <h3>{t("Model", "النموذج")}</h3><div class="st-models" data-models></div>
-<label class="st-tog"><input type="checkbox" data-compare> <span>{t("Compare with a second model", "قارن بنموذج تاني")}</span></label>
+<label class="st-tog st-sw"><span>{t("Compare with a second model", "قارن بنموذج تاني")}</span><span class="sw"><input type="checkbox" data-compare><span></span></span></label>
 <label class="st-sel" data-model2wrap hidden><span>{t("Second model", "النموذج التاني")}</span><select data-model2></select></label>
-<h3>{t("Reference picture", "صورة مرجعية")}</h3>
-<div class="st-ref" data-refbox><img alt="" data-refimg><div class="st-refb"><button type="button" class="eds-pill line sm" data-ref="device">{t("Your device", "جهازك")}</button><button type="button" class="eds-pill line sm" data-ref="cloud">{t("EffectDraft Files", "ملفات EffectDraft")}</button><button type="button" class="eds-pill line sm st-refx" data-ref="clear">{t("Remove", "شيلها")}</button></div>
-<input type="file" accept="image/png,image/jpeg,image/webp" data-img hidden><div class="ai-pick" data-cloudpick hidden></div><p class="qp-note">{t("Models that read pictures describe them, read their text and answer about them.", "النماذج اللي بتقرا الصور بتوصفها وتقرا الكلام اللي فيها وترد عليها.")}</p></div>
 <h3>{t("Answer", "الرد")}</h3>
 <div class="qr-seg st-len"><button type="button" class="on" data-len="auto">{t("Auto", "تلقائي")}</button><button type="button" data-len="short">{t("Short", "قصير")}</button><button type="button" data-len="detailed">{t("Detailed", "مفصّل")}</button></div>
 <label class="st-sel"><span>{t("Tone", "الأسلوب")}</span><select data-tone><option value="plain">{t("Plain", "عادي")}</option><option value="friendly">{t("Friendly", "ودود")}</option><option value="formal">{t("Formal", "رسمي")}</option><option value="creative">{t("Creative", "مبدع")}</option></select></label>
@@ -1423,8 +1460,8 @@ def ai_studio(L):
 </aside>
 <main class="st-main edh-main">
 <div data-view="generate" class="st-gen"><div class="st-empty" data-empty><span class="st-emi">{suite_app_icon("draftai", 64)}</span><h1 class="eds-h1 big">{t("What should we draft today?", "نكتب إيه النهاردة؟")}</h1>
-<p>{t("Scripts, titles, captions, plans and answers about your pictures, from free models.", "سكريبتات وعناوين وكابشن وخطط وإجابات عن صورك، من نماذج مجانية.")}</p>
-<div class="st-starts">{"".join(f'<button type="button" data-start="{E(s)}">{l}</button>' for s, l in starts)}</div></div>
+<p>{t("Scripts, titles, captions, plans and answers about your pictures and PDFs, from free models.", "سكريبتات وعناوين وكابشن وخطط وإجابات عن صورك وملفاتك، من نماذج مجانية.")}</p>
+<div class="st-starts">{"".join(f'<button type="button" data-start="{E(s)}">{suite_icon(g, 20)}<b>{l}</b><small>{n}</small></button>' for s, l, g, n in starts)}</div></div>
 <div class="st-feed" data-feed></div></div>
 <div data-view="history" class="st-hist" hidden><div class="st-hh"><h1 class="eds-h1">{t("History", "السجل")}</h1><span class="edh-muted" data-hcount></span>
 <span class="st-hact"><button type="button" class="eds-pill line sm" data-export>{t("Export", "صدّر")}</button><button type="button" class="eds-pill line sm" data-tofiles>{t("Save to Files", "احفظ في الملفات")}</button></span></div>
@@ -1433,12 +1470,28 @@ def ai_studio(L):
 <label class="st-tog"><input type="checkbox" data-hstar> <span>{t("Starred", "بنجمة")}</span></label><select class="fl-sel" data-horder><option value="new">{t("Newest first", "الأحدث الأول")}</option><option value="old">{t("Oldest first", "الأقدم الأول")}</option></select></div>
 <div class="st-list" data-hlist></div></div>
 <div data-view="collections" class="st-colv" hidden><h1 class="eds-h1">{t("Collections", "المجموعات")}</h1><div data-cols></div></div>
-<div class="st-bar" data-promptbar><div class="st-pb"><button type="button" class="st-setbtn" data-sideopen aria-label="{t("Settings", "الإعدادات")}">{suite_icon("sort", 20)}<span data-mname>Auto</span></button><textarea data-prompt rows="1" maxlength="6000" placeholder="{t("Describe what you want to make", "اوصف اللي عايز تعمله")}" aria-label="{t("Prompt", "الوصف")}"></textarea>
-<button type="button" class="ai-gen" data-gen>{suite_icon("sparkle", 18)}<span>{t("Generate", "ولّد")}</span></button></div><p class="st-cost" data-cost></p></div>
+<div class="st-bar" data-promptbar><button type="button" class="st-jump" data-jump hidden aria-label="{t("Go to the end", "روح لآخر المحادثة")}">{suite_icon("arrowDown", 18)}</button>
+<div class="st-pb va-card">
+<header class="va-top"><span class="va-bot" data-vabot aria-hidden="true"></span><div class="va-top-text"><span class="va-name">Draft AI</span><span class="va-meta" data-mname>Auto</span></div>
+<button type="button" class="hd-ib st-setbtn" data-sideopen aria-label="{t("Model and answer settings", "إعدادات النموذج والرد")}">{suite_icon("sort", 20)}</button></header>
+<div class="va-divider" aria-hidden="true"></div>
+<div class="va-body"><div class="va-bubble-row"><p class="va-bubble"><span>{t("How can I help you today?", "أساعدك في إيه النهاردة؟")}</span></p></div><p class="va-transcript" data-heard aria-hidden="true" dir="auto" hidden></p></div>
+<div class="st-att" data-att hidden></div>
+<textarea data-prompt rows="1" maxlength="60000" placeholder="{t("Message Draft AI", "اكتب لـ Draft AI")}" aria-label="{t("Your message", "رسالتك")}"></textarea>
+<div class="va-bottom st-pr"><span class="st-addwrap"><button type="button" class="hd-ib st-add" data-add aria-haspopup="true" aria-expanded="false" aria-label="{t("Add a picture or a file", "أضف صورة أو ملف")}">{suite_icon("clip", 20)}</button>
+<span class="ai-upmenu" data-addmenu hidden><input type="file" multiple accept="image/*,.pdf,.txt,.md,.csv,.tsv,.srt,.vtt,.json,.xml,.html,.css,.js,.ts,.py,.log" data-file hidden>
+<button type="button" data-ref="device"><span class="ai-ui">{suite_icon("upload", 20)}</span><span>{t("Your device", "جهازك")}<small>{t("Pictures, PDFs and text files", "صور وPDF وملفات نصوص")}</small></span></button>
+<button type="button" data-ref="cloud"><span class="ai-ui">{suite_app_icon("effectdraft-suite", 28)}</span><span>{t("EffectDraft Files", "ملفات EffectDraft")}</span></button>
+<span class="ai-pick" data-cloudpick hidden></span></span></span>
+<div class="va-voice"><span class="va-caption"><span class="t-text-swap" data-caption aria-live="polite">{t("Tap to speak", "دوس واتكلم")}</span></span>
+<button type="button" class="va-mic st-mic" data-mic aria-pressed="false" aria-label="{t("Speak your message", "اتكلم بدل ما تكتب")}"><span class="va-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></button></div>
+<button type="button" class="ai-gen" data-gen disabled>{suite_icon("send", 18)}<span>{t("Send", "ابعت")}</span></button></div></div><p class="st-cost" data-cost></p><p class="st-say" data-say role="status"></p></div>
+<div class="st-dropnote" aria-hidden="true"><b>{t("Drop it here", "سيبه هنا")}</b><span>{t("Pictures, PDFs and text files", "صور وPDF وملفات نصوص")}</span></div>
 </main></div>
-<div class="st-colmenu" data-colmenu hidden></div><div class="st-detail" data-detail hidden></div><div class="st-toast" data-toast hidden role="status"></div></div>
+{"".join(f'<template data-icon="{k}">{suite_icon(k, 16)}</template>' for k in ("send", "stop", "copy", "pen", "refresh", "library", "note", "close", "trash", "arrowDown", "sparkle"))}
+<div class="st-colmenu" data-colmenu hidden></div><div class="st-toast" data-toast hidden role="status"></div></div>
 '''
-    page_frame(p, 'Draft AI', t('Draft AI on the web: free models for scripts, titles, captions and answers about your pictures.', 'Draft AI على الويب: نماذج مجانية للسكريبتات والعناوين والكابشن والإجابات عن صورك.'), shell, ('suite-web.js', 'cloud-files.js', 'ai-studio.js'), icon='draftai')
+    page_frame(p, 'Draft AI', t('Draft AI on the web: free models for scripts, titles, captions and answers about your pictures.', 'Draft AI على الويب: نماذج مجانية للسكريبتات والعناوين والكابشن والإجابات عن صورك.'), shell, ('suite-web.js', 'cloud-files.js', 'ai-core.js', 'ai-studio.js'), icon='draftai', css=('css/fx.css',), fx=True)
 
 def quickdraft_editor(L):
     """QuickDraft editor on the web (effectdraft.com/quickdraft/editor/), arranged like a quick-design web app: the
@@ -1927,6 +1980,7 @@ if __name__ == '__main__':
         home(L); apps_index(L); suite(L); draft_ai(L); plans(L); engine(L); overview(L); fonts(L)
         for k in APP: app_page(L, k)
         for k in ('signin', 'signup', 'forgot', 'verify', 'reset'): auth_page(L, k)
+        agreement_page(L)
         legal(L, 'privacy'); legal(L, 'terms'); legal(L, 'refund'); [account_page(L, x) for x in ACCOUNT_PAGES]; downloads_page(L); suite_web(L); suite_home(L); suite_files(L); pdfdraft_page(L); suite_discover(L); suite_benefits(L); quickdraft_web(L); quickdraft_web(L, 'quickdraft/'); quickdraft_editor(L); fotodraft_web(L); ai_studio(L); checkout_page(L)
         help_home(L); blog_home(L); developer(L); learn_home(L); status_page(L); community_page(L)
         community_thread(L)

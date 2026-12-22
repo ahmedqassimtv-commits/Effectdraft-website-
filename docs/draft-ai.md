@@ -1,71 +1,44 @@
 # Draft AI (OpenRouter free models)
 
-Owner decision 2026-12-21. The prompt box on Home
-(`account.effectdraft.com/home/`, `src3/assets/js/draft-ai.js`) talks only to
-our own Worker; the OpenRouter key never reaches the browser or the repo.
+The Draft AI app (`ai.effectdraft.com`) and the box on Home talk only to our own Worker; the OpenRouter key never
+reaches the browser or the repo.
+
+| File | What |
+| --- | --- |
+| `src/ai.js` | The server: models, conversation checks, streaming, the daily count. Knows nothing about sessions |
+| `src3/assets/js/ai-core.js` | Shared by the app and Home: send and read a stream, Markdown to safe HTML, read pictures, PDFs and text files, error texts |
+| `src3/assets/js/ai-studio.js` | The app: conversations, History, Collections. Kept in the browser (IndexedDB `ed-ai`) |
+| `src3/assets/js/draft-ai.js` | The box on Home |
+| `tools/ai_check.mjs`, `tools/ai_page_check.py` | The checks: the server in the Workers runtime, and the pages in a real browser. A pretend OpenRouter keeps the real one's rules |
 
 ## Secret
 
-- `OPENROUTER_API_KEY` is a **Worker secret** on `effectdraft-site`
-  (Production), set in the Cloudflare dashboard / `wrangler secret put`.
-  Never commit a value, never print one in a report or log.
-- Without the secret, `GET /api/ai/models` answers `configured: false` and
-  `POST /api/ai/chat` answers `503 ai_not_configured`; the page says so
-  plainly instead of pretending.
+`OPENROUTER_API_KEY` is a **Worker secret** on `effectdraft-site` (Production). Never commit or print a value. Without
+it the models route answers `configured: false` and the page says so.
 
-## Routes (verified, unbanned account; owner bypasses only the verified check)
+## Routes (verified, unbanned account)
 
-| Route | What |
-| --- | --- |
-| `GET /api/ai/models` | `{ configured, models: [{id,label,note,noteAr}], default, dailyLimit, usedToday, remainingToday, resetsAt }` |
-| `POST /api/ai/chat` | `{ prompt (≤ 6000 chars), model? }` → `{ ok, text, model, requestedModel, fellBack, dailyLimit, usedToday, remainingToday, resetsAt }` |
+`GET /api/ai/models` → `{ configured, models: [{id,label,color,note,noteAr,vision}], default, limits, dailyLimit, remainingToday, resetsAt, sharedOut }`. The owner also gets `account: { limit, remaining }`: what is left today on the OpenRouter account for all users.
 
-Errors: `401 signin`, `403 unverified`, `400 prompt_required|prompt_too_long`,
-`429 locked` (burst) / `429 daily_limit`, `502 ai_busy|ai_unavailable`,
-`503 ai_not_configured`. A failed generation refunds the day's slot.
+`POST /api/ai/chat` with `{ messages: [{role, content, image?}], model, avoid?, length?, tone?, language?, stream: true }` answers with server-sent events: `wait`, `thinking`, `switch`, `start {model,label,fellBack}`, `text {t}`, then `end {cut, remainingToday}` or `fail {error, retryAfter}`. Without `stream` it answers with one JSON (`{prompt}` alone still works, for pages opened before the update).
 
-## Models and automatic switching
+Errors: `401 signin`, `403 unverified`, `400 invalid|prompt_required|prompt_too_long|image_invalid`, `429 locked|daily_limit`, `503 ai_not_configured|ai_unavailable`; and as `fail`: `ai_busy`, `ai_unavailable`, `ai_shared_limit`, `ai_setup` (wrong key or no credit on the account).
 
-The six best-known free models plus OpenRouter's free router
-(`openrouter/free`, shown as **Auto**), each tied in the picker to the
-EffectDraft app it serves best, in that app's colour — the picker is chips
-inside the Draft AI box (with starters for FilmDraft, your files, FotoDraft
-and PDFDraft), not a detached list:
+## What broke the first version, and the rules that follow
 
-| Model | App in the picker | For |
-| --- | --- | --- |
-| Nemotron 3 Ultra 550B | FilmDraft Pro | Scripts and story |
-| Nemotron 3.5 Super VL | PDFDraft | Your documents and files |
-| Gemma 4 31B | FotoDraft | Arabic captions and text |
-| Nemotron 3.5 Lightning | QuickDraft | Fast ideas and titles |
-| Flint 1.1 | InterfaceDraft | Code and interfaces |
-| GLM 5.3 | DocumentDraft | Notes and summaries |
+1. **At most 3 models in a request.** OpenRouter answers 400 "'models' array must have 3 items or fewer" to more. The first version always sent 7, so every message failed once and then walked the models one by one.
+2. **Every request counts, even a failed one,** against the account's shared allowance (50 a day until $10 of credits was ever bought, then 1,000; 20 a minute). So at most two requests per message.
+3. **Auto is our own order.** OpenRouter's `openrouter/free` also picks models that only rank, score or call tools.
+4. **Room to think.** Models that think first used up 1,500 tokens and answered with nothing. It is 8,000 now.
+5. **Say the real reason.** Every failure used to read "every model is busy", even an ended session.
 
-The list is `AI_MODELS` in `src/worker.js`; free models rotate upstream, so
-expect to edit it.
-
-Every request sends the chosen model first and the rest of the chain after it
-in OpenRouter's `models` array: if the chosen model is rate-limited, busy or
-gone, OpenRouter switches to the next free model in the same request. The
-response names the model that actually answered (`fellBack: true` when it is
-not the pick), and the page shows that. If the chain request itself fails
-(one rotated id can do that), the Worker walks the models one by one until
-one answers. Model ids were checked against OpenRouter's live catalogue on
-2026-12-21 (Flint had already moved v1.0 → v1.1).
+Free models come and go: OpenRouter's public list is read once an hour, models that left are neither offered nor asked,
+and if fewer than three of ours are there the best of the rest fill in.
 
 ## Daily limit
 
-**20 answers per user per day**, reserved atomically in `rate_limits` under a
-UTC-dated key (`draftai:<user_id>:<YYYY-MM-DD>`), so it renews by itself at
-midnight UTC (`resetsAt` in every response). The owner is not day-limited.
-Burst guard: 6/minute per user (30 for the owner). Prompt text and answers
-are **not stored** by us — only the counter (deleted within a few days).
-
-Upstream reality: OpenRouter's free tier is also capped per OpenRouter
-account — 20 requests/minute and 50/day until $10 of credits was ever bought
-on the account, then 1,000/day. That cap is shared by all users; the
-per-user limit and the model fallback do not remove it. If Draft AI starts
-answering `ai_busy` for everyone, that account cap is the first suspect.
+**20 answers a user a day**, taken atomically in `rate_limits` (`draftai:<user>:<UTC date>`); an answer that never came,
+or was stopped before its first word, is given back. 12 messages a minute, 60 tries a day. The owner has no daily limit.
 
 ## Privacy
 

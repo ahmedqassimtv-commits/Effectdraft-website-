@@ -13,7 +13,7 @@ html[lang=ar] .ab{font-family:'Thmanyah Sans',system-ui,sans-serif}
 .ab-i span{max-width:90px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ab-i svg,.ab-i .edh-emark{border-radius:6px;overflow:hidden;display:block}
 .ab-i::after{content:"";position:absolute;bottom:1px;left:50%;width:22px;height:2px;margin-left:-11px;border-radius:2px;background:#fff;opacity:0;transform:scaleX(.4);transition-property:opacity,transform;transition-duration:.2s;transition-timing-function:cubic-bezier(.2,.7,.2,1)}
-.ab-i:hover::after{opacity:.55;transform:none}
+
 .ab-i.on::after{opacity:1;transform:none}
 .ab-i.more{width:52px;justify-content:center;padding-top:0}.ab-i.more::after{display:none}
 .ab-dots{font-size:20px;letter-spacing:1px;line-height:1}
@@ -68,18 +68,18 @@ html[lang=ar] .ab{font-family:'Thmanyah Sans',system-ui,sans-serif}
 .rail-wrap:not(:hover) .rail-arrow:not(:focus-visible){opacity:.0}.rail-wrap:hover .rail-arrow:not(.off){opacity:1}
 .rail.dragging{scroll-snap-type:none!important;scroll-behavior:auto;cursor:grabbing;user-select:none}.rail.dragging *{pointer-events:none}
 @media (pointer:coarse){.rail-arrow{display:none}}
-/* hover motion on the bar and the launcher: the icon lifts, the label brightens, a press settles it */
-.ab-i>svg,.ab-i>.edh-emark,.ab-app>svg,.ab-app>.edh-emark{transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s}
-.ab-i span{transition:color .18s}
-.ab-i:hover>svg,.ab-i:hover>.edh-emark{transform:translateY(-2px) scale(1.1);box-shadow:0 6px 14px #0000004d}
-.ab-i:hover span{color:#fff}
-.ab-i:active>svg,.ab-i:active>.edh-emark{transform:scale(.94);transition-duration:.08s}
+/* hover on the bar: nothing grows or jumps. The names rest a little dimmed, the one under the pointer comes up to full, and
+   one line glides to it from the open app and back (appbar.js). A press only dims. */
+.ab-i>svg,.ab-i>.edh-emark{transition:opacity .2s}
+.ab-i span{color:#c3cce0;transition:color .2s}
+.ab-i:hover span,.ab-i.on span{color:#fff}
+.ab-i:active>svg,.ab-i:active span{opacity:.7}
+.ab-items{position:relative}
+.ab-line{position:absolute;bottom:0;left:0;width:1px;height:2px;border-radius:2px 2px 0 0;background:#fff;transform-origin:0 50%;pointer-events:none;opacity:0;transition:transform .38s cubic-bezier(.32,.72,0,1),opacity .2s}
+.ab-items.lined .ab-i::after{display:none}
 .ab-app{transition:background-color .15s}
-.ab-app:hover>svg,.ab-app:hover>.edh-emark{transform:translateY(-2px) scale(1.06);box-shadow:0 8px 18px #00000059}
-.ab-app:active>svg{transform:scale(.95);transition-duration:.08s}
 .ab-grid svg,.ab-i.more .ab-dots{transition:transform .2s cubic-bezier(.2,.8,.2,1),background-color .15s}
-.ab-grid:hover svg{transform:scale(1.12)}
-@media (prefers-reduced-motion:reduce){.ab-i>svg,.ab-app>svg,.ab-grid svg{transition:none}.ab-i:hover>svg,.ab-app:hover>svg{transform:none}}
+@media (prefers-reduced-motion:reduce){.ab-line,.ab-i span,.ab-grid svg{transition:none}}
 
 /* the bar takes the colour of the app that is open */
 .ab-draftai{--ab0:#0a0f26;--ab1:#141f4d;--ab2:#24389a}.ab-quickdraft{--ab0:#10130a;--ab1:#232a10;--ab2:#424d15}

@@ -117,7 +117,9 @@ $$('form[data-auth]').forEach(f => f.addEventListener('submit', async e => {
       : Object.fromEntries([...new FormData(f)].filter(([k]) => k !== 'terms' && k !== 'confirm'));
     if (kind === 'signup') data.lang = AR ? 'ar' : 'en';
     if (kind === 'signup' || kind === 'forgot') data.turnstileToken = await window.ED.turnstileToken(f);
+    if (kind === 'signin') data.remember = !!f.elements.remember?.checked;
     const j = await post(AUTH[kind], data);
+    if (j.step === 'passkey') { secondStep(j.options); return; }
     if (kind === 'signup' || kind === 'forgot') sessionStorage.setItem('ed-email', v('email'));
     if (kind === 'forgot') { f.closest('.auth-card').classList.add('sent'); return; }
     if (kind === 'signup') { const n = new URLSearchParams(location.search).get('next');
@@ -125,10 +127,31 @@ $$('form[data-auth]').forEach(f => f.addEventListener('submit', async e => {
     if (kind === 'reset') { f.closest('.auth-card').classList.add('sent'); return; }
     location.href = nextDest() || j.next || f.dataset.next || '/';
   } catch (err) {
-    say(f, err.soon ? T('Accounts open soon. Join the waitlist and we will tell you first.', 'الحسابات تفتح قريبًا. انضم لقائمة الانتظار وسنخبرك أولًا.')
+    if (err.message === 'unverified') { sessionStorage.setItem('ed-email', v('email')); location.href = location.pathname.replace('signin', 'verify'); return; }
+    const known = { leaked: T('This password has appeared in a leak from another site. Choose a different one.', 'كلمة المرور دي ظهرت في تسريب من موقع تاني. اختار واحدة غيرها.'), locked: T('Too many tries. Wait 15 minutes and try again.', 'محاولات كتير. استنى 15 دقيقة وحاول تاني.'),
+      exists: T('There is already an account with this email. Sign in instead.', 'فيه حساب بالبريد ده بالفعل. سجّل الدخول.'), email_unavailable: T('We cannot send emails right now, so new accounts wait. Try again later.', 'مش قادرين نبعت إيميلات دلوقتي، فالحسابات الجديدة واقفة. حاول بعد شوية.') }[err.message];
+    say(f, known ? known : err.soon ? T('Accounts open soon. Join the waitlist and we will tell you first.', 'الحسابات تفتح قريبًا. انضم لقائمة الانتظار وسنخبرك أولًا.')
       : err.msg || (kind === 'signin' ? T('That email and password do not match.', 'البريد وكلمة المرور غير متطابقين.') : kind === 'verify' ? T('That code is not right, or it has expired.', 'الرمز غير صحيح أو انتهت صلاحيته.') : T('Something went wrong. Please try again.', 'حدث خطأ. حاول مرة أخرى.')), true);
   } finally { busy(btn, false); }
 }));
+// a passkey: alone, or as the second step after the password
+const EDKey = window.EDKey, first = $('.si-first'), second = $('.si-second');
+let stepOptions = null;
+const enter = () => { location.href = nextDest() || $('form[data-auth=signin]').dataset.next || '/'; };
+const secondSay = (t, bad = true) => { const m = second.querySelector('.msg'); m.textContent = t || ''; m.classList.toggle('bad', bad); };
+const secondStep = options => { stepOptions = options; first.hidden = true; second.hidden = false; $('.auth-card h1').textContent = T('One more step', 'خطوة أخيرة'); $('.auth-card > .sub').hidden = true; if (EDKey.supported) useStep(); else { second.querySelector('details').open = true; second.querySelector('[data-step]').hidden = true; } };
+const useStep = async () => { secondSay(''); try { const r = await EDKey.post('/api/auth/passkey', { response: await EDKey.get(stepOptions) }); if (r.ok) enter(); else if (['expired', 'passkey'].includes(r.error)) secondSay(T('Start again with your password.', 'ابدأ تاني بكلمة المرور.')); else secondSay(r.message || EDKey.why(r)); } catch (e) { secondSay(EDKey.why(e)); } };
+if (first && EDKey) {
+  const b = $('[data-passkey]'), f = $('form[data-auth=signin]'); b.hidden = !EDKey.supported;
+  let quiet = null; // the passkeys the browser offers in the email box by itself; it stops before anything else asks
+  const sign = async (opts = {}) => { const o = await EDKey.post('/api/auth/passkey/options'); if (!o.ok) throw o; const r = await EDKey.post('/api/auth/passkey', { response: await EDKey.get(o.options, opts) }); if (!r.ok) throw r; enter(); };
+  b.addEventListener('click', async () => { quiet?.abort(); quiet = null; say(f, ''); b.disabled = true; try { await sign(); } catch (e) { const w = e.message && e.error === 'banned' ? e.message : EDKey.why(e); if (w) say(f, w, true); } finally { b.disabled = false; } });
+  window.PublicKeyCredential?.isConditionalMediationAvailable?.().then(yes => { if (!yes) return; quiet = new AbortController(); f.elements.email.autocomplete = 'username webauthn'; return sign({ mediation: 'conditional', signal: quiet.signal }); }).catch(() => {});
+  f.addEventListener('submit', () => { quiet?.abort(); quiet = null; }, true);
+  second.querySelector('[data-step]').addEventListener('click', useStep);
+  second.querySelector('[data-restart]').addEventListener('click', () => location.reload());
+  second.querySelector('[data-recovery]').addEventListener('submit', async e => { e.preventDefault(); const i = e.target.elements.code; if (!i.value.trim()) { fieldErr(i, T('Write one of your ten codes.', 'اكتب كود من الأكواد العشرة.')); i.focus(); return; } const r = await EDKey.post('/api/auth/recovery', { code: i.value }); if (r.ok) enter(); else fieldErr(i, r.message || EDKey.why(r)); });
+}
 $$('.field input').forEach(i => i.addEventListener('input', () => i.closest('.field').classList.remove('err')));
 
 // the picture beside the form: the wall of app icons through the EffectDraft mark, sharp at any pixel density

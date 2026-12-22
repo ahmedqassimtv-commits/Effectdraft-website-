@@ -4,6 +4,10 @@
 //   OPENROUTER_API_KEY (Draft AI only; Worker secret, never in the repo or the browser)
 //   TURNSTILE_SECRET (optional; enforced only when set and a token is supplied/required by config)
 import { EMAILS } from './email-templates.js';
+import { handleAi } from './ai.js';
+import { serveFilm } from './film.js';
+import { handleSignin, secondStep, describeSession, touchSession, proved, knownPlace, leaked, holdSignup, resendSignup, finishSignup, unconfirmed, claimEmail, NO_PASSWORD } from './signin.js';
+import { mustSign, signTerms, signaturesOf, dropSignatures, signatureList, SIGNATURES_SECTION } from './terms.js';
 const COOKIE = 'ed_session';
 const OLD_COOKIE = '__Host-ed_session';
 const SESSION_DAYS = 30;
@@ -150,24 +154,38 @@ async function useToken(env, token, kind) {
   return row.user_id;
 }
 
+// maxAge null: the cookie goes when the browser closes ("Keep me signed in" is off)
+const cookieAge = maxAge => maxAge === null ? '' : `; Max-Age=${maxAge}`;
 function sessionCookie(token, maxAge = SESSION_DAYS * 86400) {
-  return `${COOKIE}=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Domain=.effectdraft.com; Max-Age=${maxAge}`;
+  return `${COOKIE}=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Domain=.effectdraft.com${cookieAge(maxAge)}`;
 }
-const flagCookie = (on = true) => `ed_in=${on ? 1 : ''}; Secure; SameSite=Lax; Path=/; Domain=.effectdraft.com; Max-Age=${on ? SESSION_DAYS * 86400 : 0}`;
-const loginCookies = async (env, id, req = null, kind = 'signin', method = 'email') => {
+const flagCookie = (on = true, maxAge = SESSION_DAYS * 86400) => `ed_in=${on ? 1 : ''}; Secure; SameSite=Lax; Path=/; Domain=.effectdraft.com${cookieAge(on ? maxAge : 0)}`;
+const loginCookies = async (env, id, req = null, kind = 'signin', method = 'email', remember = true) => {
   if (req) await recordAuthEvent(env, req, id, kind, method);
-  return [sessionCookie(await createSession(env, id)), flagCookie(true)];
+  const age = remember ? SESSION_DAYS * 86400 : null;
+  return [sessionCookie(await createSession(env, id, req, method, remember), age), flagCookie(true, age)];
 };
+// An email about a sign-in goes out only when it comes from a browser, system or country this account has not used.
+async function alertNewPlace(env, req, u) {
+  if (await welcomeOnce(env, u) || await knownPlace(env, SIGNIN, u.id, req)) return;
+  const c = parseClient(req);
+  await sendEmail(env, u.email, u.lang, 'signin-alert', { name: u.name, ip: req.headers.get('CF-Connecting-IP') || '',
+    time: new Date().toLocaleString(u.lang === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo' }),
+    device: c.device || c.deviceType, browser: c.browser, location: [req.cf?.city, req.cf?.country].filter(Boolean).join(', ') }).catch(() => {});
+}
 const logoutCookies = () => [sessionCookie('', 0), `${OLD_COOKIE}=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0`, flagCookie(false)];
 const sessionToken = req => { const jar = {};
   for (const part of (req.headers.get('Cookie') || '').split(';')) { const i = part.indexOf('='); if (i > 0) jar[part.slice(0, i).trim()] ??= part.slice(i + 1).trim(); }
   return jar[COOKIE] || jar[OLD_COOKIE] || null; };
-async function createSession(env, userId) {
-  const token = randToken();
+async function createSession(env, userId, req = null, method = 'email', remember = true) {
+  const token = randToken(), hash = await sha256(token);
+  await env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND expires_at < ?').bind(userId, nowISO()).run();
   await env.DB.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
-    .bind(await sha256(token), userId, nowISO(), new Date(Date.now() + SESSION_DAYS * 86400e3).toISOString()).run();
+    .bind(hash, userId, nowISO(), new Date(Date.now() + (remember ? SESSION_DAYS : 1) * 86400e3).toISOString()).run();
+  await describeSession(env, SIGNIN, hash, req, method);
   return token;
 }
+const sessionHash = async req => { const t = sessionToken(req); return t ? sha256(t) : ''; };
 // ---- Auth security log (admin-only): device / browser / IP per signup & login ----
 function parseClient(req) {
   const ua = req.headers.get('User-Agent') || '';
@@ -315,6 +333,8 @@ function subscription(u) {
     periodDays, daysRemaining, daysUsed: active ? Math.max(0, periodDays - daysRemaining) : 0,
     renewUrl: 'https://effectdraft.com' + (ar?'/ar':'') + '/plans/' };
 }
+// what src/signin.js uses from here
+const SIGNIN = { json, rateLimit, sendEmail, sha256, randToken, hashPassword, checkPassword, nowISO, parseClient, loginCookies, recordAuthEvent, currentUser, sessionToken, banMessage, alertNewPlace };
 const publicUser = u => u && ({ name: u.name, email: u.email, lang: u.lang, verified: !!u.verified_at, avatar: u.avatar || null, plan: 'waitlist', createdAt: u.created_at });
 
 // ---- Community forum + Exchange (owner decision 2026-12-20) ----
@@ -907,132 +927,11 @@ async function handleCloud(req, env, url, path, body) {
 }
 
 // ---- Draft AI (owner decision 2026-12-21): free models through OpenRouter ----
-// The key is a Worker secret (OPENROUTER_API_KEY); the browser only ever talks
-// to /api/ai/* on our own domain. The six best-known free models plus OpenRouter's
-// free router ("Auto"). Free models rotate and get rate-limited upstream, so
-// every request carries the whole chain in OpenRouter's `models` array: if the
-// chosen model is busy or gone, OpenRouter switches to the next one in the same
-// request, and the response names the model that actually answered. An empty
-// or failed answer is retried once with the chain rotated. Per-user limit:
-// 20 answers a day, counted in rate_limits under a UTC-dated key, so it renews
-// by itself at midnight UTC; a failed generation refunds the day's slot. The
-// owner is not day-limited. Note the upstream free tier is also capped per
-// OpenRouter account (50/day until $10 of credits was ever bought, then
-// 1,000/day) — that cap is shared by everyone and no fallback removes it.
-const AI_DAILY_LIMIT = 20;
-const AI_MODELS = [
-  // Auto first, then the six best-known free models — each tied to the
-  // EffectDraft app it serves best, in that app's colour, so the picker is
-  // part of the suite's design and not a detached list.
-  { id: 'openrouter/free', label: 'Auto', app: 'EffectDraft Suite', color: '#74AAFF',
-    note: 'All your apps and files', noteAr: 'كل برامجك وملفاتك' },
-  { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', label: 'Nemotron 3 Ultra 550B', app: 'FilmDraft Pro', color: '#F0A34A',
-    note: 'Scripts and story', noteAr: 'سكريبتات وقصة' },
-  { id: 'nvidia/nemotron-3.5-super-vl:free', label: 'Nemotron 3.5 Super VL', app: 'PDFDraft', color: '#FF5A4E', vision: true,
-    note: 'Your documents and files', noteAr: 'مستنداتك وملفاتك' },
-  { id: 'google/gemma-4-31b-it:free', label: 'Gemma 4 31B', app: 'FotoDraft', color: '#39C9D6', vision: true,
-    note: 'Arabic captions and text', noteAr: 'كابشن ونص عربي' },
-  { id: 'nvidia/nemotron-3.5-lightning:free', label: 'Nemotron 3.5 Lightning', app: 'QuickDraft', color: '#E4F25A',
-    note: 'Fast ideas and titles', noteAr: 'أفكار وعناوين بسرعة' },
-  { id: 'recursive/flint-v1.1:free', label: 'Flint 1.1', app: 'InterfaceDraft', color: '#9DB4FF',
-    note: 'Code and interfaces', noteAr: 'كود وواجهات' },
-  { id: 'z-ai/glm-5.3:free', label: 'GLM 5.3', app: 'DocumentDraft', color: '#F8D5CF',
-    note: 'Notes and summaries', noteAr: 'ملاحظات وتلخيص' },
-];
-const aiDayKey = (userId, d = new Date()) =>
-  'draftai:' + userId + ':' + d.toISOString().slice(0, 10);
-const aiResetsAt = () => { const d = new Date();
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1)).toISOString(); };
-async function aiUsage(env, u, owner) {
-  if (owner) return { dailyLimit: null, usedToday: 0, remainingToday: null, resetsAt: aiResetsAt() };
-  const row = await env.DB.prepare('SELECT count FROM rate_limits WHERE key=?')
-    .bind(aiDayKey(u.id)).first().catch(() => null);
-  const used = row ? Math.min(AI_DAILY_LIMIT, row.count) : 0;
-  return { dailyLimit: AI_DAILY_LIMIT, usedToday: used,
-    remainingToday: AI_DAILY_LIMIT - used, resetsAt: aiResetsAt() };
-}
-async function handleAi(req, env, url, path, body) {
-  if (!body || typeof body !== 'object') body = {};
+// Everything about the models, the streaming and the daily count is in src/ai.js;
+// here is only who may use it: a signed-in, verified, unbanned account.
+async function draftAi(req, env, ctx, url, path, body) {
   const a = await cloudActor(req, env, url, req.method === 'POST');
-  if (a.res) return a.res;
-  const { u, owner } = a;
-  const configured = !!env.OPENROUTER_API_KEY;
-  if (path === '/api/ai/models' && req.method === 'GET')
-    return json({ configured, models: AI_MODELS, default: 'openrouter/free',
-      ...(await aiUsage(env, u, owner)) });
-  if (path !== '/api/ai/chat' || req.method !== 'POST') return json({ error: 'not_found' }, 404);
-  if (!configured) return json({ error: 'ai_not_configured',
-    message: 'Draft AI is not switched on yet.' }, 503);
-  const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
-  if (!prompt) return json({ error: 'prompt_required' }, 400);
-  if (prompt.length > 6000) return json({ error: 'prompt_too_long', maxChars: 6000 }, 400);
-  // An optional picture (the "Upload image" box): a data URL the page has already
-  // scaled down. Only models that read images get it; the free models describe
-  // and read pictures, they do not draw new ones.
-  const image = typeof body.image === 'string' ? body.image : '';
-  if (image && (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image) || image.length > 1500000))
-    return json({ error: 'image_invalid', message: 'Use a PNG, JPG or WebP picture under about 1 MB.' }, 400);
-  const VISION = AI_MODELS.filter(m => m.vision).map(m => m.id);
-  let requested = AI_MODELS.some(m => m.id === body.model) ? body.model : 'openrouter/free';
-  if (image && !VISION.includes(requested)) requested = VISION[0];
-  if (!await rateLimit(env, 'draftai-min:' + u.id, owner ? 30 : 6, 60, 60))
-    return json({ error: 'locked', message: 'Slow down a little and try again in a minute.' }, 429);
-  // Reserve today's slot atomically; refund it if no model answers.
-  const key = aiDayKey(u.id);
-  let used = null;
-  if (!owner) {
-    const row = await env.DB.prepare(
-      'INSERT INTO rate_limits (key, count, window_start, locked_until) VALUES (?, 1, ?, 0) ' +
-      'ON CONFLICT(key) DO UPDATE SET count = count + 1 WHERE rate_limits.count < ? RETURNING count')
-      .bind(key, Math.floor(Date.now() / 1000), AI_DAILY_LIMIT).first().catch(() => null);
-    if (!row) return json({ error: 'daily_limit', ...(await aiUsage(env, u, owner)),
-      message: 'You have used today\u2019s Draft AI answers. They renew at midnight UTC.' }, 429);
-    used = row.count;
-    await env.DB.prepare("DELETE FROM rate_limits WHERE key LIKE 'draftai:%' AND window_start < ?")
-      .bind(Math.floor(Date.now() / 1000) - 2 * 86400).run().catch(() => {});
-  }
-  const chain = [requested, ...(image ? VISION : AI_MODELS.map(m => m.id)).filter(id => id !== requested)];
-  const messages = [
-    { role: 'system', content: 'You are Draft AI, the assistant inside EffectDraft (creative apps for video, motion, photo, design, documents and 3D). Help with creative work: ideas, scripts, captions, titles, plans, explanations and code. Answer in the language the user writes in (Arabic or English). Be clear and practical, and say plainly when you cannot do something. You cannot edit the user\u2019s files yourself; describe the steps in the EffectDraft app that fits.' },
-    { role: 'user', content: image
-      ? [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: image } }]
-      : prompt }];
-  const ask = models => fetch('https://openrouter.ai/api/v1/chat/completions', {
-    method: 'POST',
-    headers: { 'Authorization': 'Bearer ' + env.OPENROUTER_API_KEY,
-      'Content-Type': 'application/json',
-      'HTTP-Referer': 'https://effectdraft.com', 'X-Title': 'EffectDraft Draft AI' },
-    body: JSON.stringify({ model: models[0], models, messages, max_tokens: 1500, temperature: 0.7 }),
-    signal: AbortSignal.timeout(90000),
-  }).then(async r => ({ status: r.status, j: await r.json().catch(() => null) }))
-    .catch(e => ({ status: 0, j: null, err: e && e.message }));
-  let out = await ask(chain);
-  let text = out.j && out.j.choices && out.j.choices[0] &&
-    out.j.choices[0].message && String(out.j.choices[0].message.content || '').trim();
-  if (!text) { // one bad/rotated id can fail the whole chain request:
-    // walk the models one by one until one answers (the switch, by hand)
-    for (const id of chain) {
-      out = await ask([id]);
-      text = out.j && out.j.choices && out.j.choices[0] &&
-        out.j.choices[0].message && String(out.j.choices[0].message.content || '').trim();
-      if (text) break;
-    }
-  }
-  if (!text) {
-    if (!owner) await env.DB.prepare(
-      'UPDATE rate_limits SET count = MAX(0, count - 1) WHERE key=?').bind(key).run().catch(() => {});
-    console.error('draft ai', out.status, out.err || (out.j && out.j.error && out.j.error.message) || 'empty');
-    return json({ error: out.status === 429 ? 'ai_busy' : 'ai_unavailable',
-      message: 'Every free model is busy right now. Try again in a few minutes — today\u2019s limit was not used.',
-      ...(await aiUsage(env, u, owner)) }, 502);
-  }
-  const model = (out.j && out.j.model) || requested;
-  return json({ ok: true, text, model, requestedModel: requested,
-    fellBack: model !== requested,
-    dailyLimit: owner ? null : AI_DAILY_LIMIT,
-    usedToday: owner ? 0 : used,
-    remainingToday: owner ? null : AI_DAILY_LIMIT - used,
-    resetsAt: aiResetsAt() });
+  return a.res || handleAi(req, env, ctx, path, body || {}, a, { json, rateLimit, headers: SEC_HEADERS });
 }
 
 // ---- OAuth: Google / Apple / Microsoft (secrets via wrangler secret) ----
@@ -1205,7 +1104,7 @@ const broadcastBox='<div class="box" style="--d:430ms"><h2>إرسال تحديث
 app.innerHTML='<div class="cards">'+[['المستخدمين',d.users.filter(u=>!u.owner).length],['موثّقين',d.users.filter(u=>!u.owner&&u.verified_at).length],['قائمة الانتظار',d.counts.waitlist],['جلسات نشطة',d.counts.sessions],['تنزيلات',d.counts.downloads],['اشتراكات نشطة',d.counts.activeSubs||0],['تجارب نشطة',d.counts.trials||0],['أجهزة مفعلة',d.counts.devices||0],['محظورين',d.counts.banned||0]].map((x,i)=>'<div class="card" style="--d:'+(150+i*70)+'ms"><div class="num">'+x[1]+'</div><span>'+x[0]+'</span></div>').join('')+'</div>'+broadcastBox+'<p class="toolbar"><input id="q" placeholder="ابحث بالإيميل أو الاسم أو الجهاز أو IP"><button class="ghost" onclick="location.reload()">تحديث</button></p><div class="box" style="--d:500ms"><h2>المستخدمين</h2><div class="tablewrap"><table><tr><th>الاسم</th><th>الإيميل</th><th>الاشتراك</th><th>الجهاز</th><th>المتصفح</th><th>IP</th><th>موثّق</th><th>إجراء</th></tr><tbody id="users">'+(urows||'<tr><td colspan="8">لا يوجد مستخدمون عاديون بعد.</td></tr>')+'</tbody></table></div></div><div class="box" style="--d:540ms"><h2>سجل التسجيل والدخول</h2><p class="muted">آخر 200 عملية — الجهاز والمتصفح وIP لكل تسجيل أو دخول. السجل يُحفظ 90 يومًا.</p><div class="tablewrap"><table><tr><th>العملية</th><th>المستخدم</th><th>الجهاز</th><th>المتصفح</th><th>IP</th><th>الوقت</th></tr><tbody id="events">'+(erows||'<tr><td colspan="6">لا يوجد سجل بعد — هيظهر مع أول تسجيل أو دخول جديد.</td></tr>')+'</tbody></table></div></div><div class="box" style="--d:560ms"><h2>الأجهزة المفعلة</h2><div class="tablewrap"><table><tr><th>المستخدم</th><th>الجهاز</th><th>البرنامج</th><th>آخر ظهور</th><th>الحالة</th><th>إجراء</th></tr><tbody>'+((d.devices||[]).map(x=>'<tr><td>'+esc(x.user_name)+'<br><span class="muted">'+esc(x.email)+'</span></td><td>'+esc(x.name||x.platform||'—')+'<br><span class="muted">'+esc(x.platform||'')+'</span></td><td>'+esc(x.app_id||'—')+' '+esc(x.app_version||'')+'</td><td>'+esc(when(x.last_seen_at))+'</td><td>'+esc(x.revoked_at?'ملغي':'نشط')+'</td><td>'+(x.revoked_at?'—':'<button class="ghost" data-device="'+esc(x.id)+'" data-email="'+esc(x.email)+'">إلغاء الجهاز</button>')+'</td></tr>').join('')||'<tr><td colspan="6">لا توجد أجهزة بعد.</td></tr>')+'</tbody></table></div></div><div class="box" style="--d:570ms"><h2>التنزيلات</h2><div class="tablewrap"><table><tr><th>المستخدم</th><th>المنصة</th><th>الوقت</th></tr><tbody>'+((d.downloads||[]).map(x=>'<tr><td>'+esc(x.name)+'<br><span class="muted">'+esc(x.email)+'</span></td><td>'+esc(x.platform)+'</td><td>'+esc(when(x.at))+'</td></tr>').join('')||'<tr><td colspan="3">لا توجد تنزيلات بعد.</td></tr>')+'</tbody></table></div></div><div class="box" style="--d:580ms"><h2>قائمة الانتظار ('+d.counts.waitlist+')</h2><p class="muted">كل الإيميلات المسجلة في قائمة الانتظار، الأحدث أولًا.</p><div class="tablewrap"><table><tr><th>الإيميل</th><th>اللغة</th><th>التاريخ</th></tr><tbody id="wait">'+((d.waitlist||[]).map(x=>'<tr><td dir="ltr" style="text-align:left">'+esc(x.email)+'</td><td>'+esc(x.lang==='ar'?'عربي':'English')+'</td><td>'+esc(when(x.created_at))+'</td></tr>').join('')||'<tr><td colspan="3">قائمة الانتظار فاضية لسه.</td></tr>')+'</tbody></table></div></div>';
 document.querySelectorAll('table').forEach(t=>{const heads=[...t.querySelectorAll('th')].map(h=>h.textContent.trim());t.querySelectorAll('tbody tr').forEach(tr=>[...tr.children].forEach((td,i)=>td.dataset.label=heads[i]||''))});
 document.getElementById('q').oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('tbody tr').forEach(tr=>tr.style.display=tr.textContent.toLowerCase().includes(q)?'':'none')};
-
+${SIGNATURES_SECTION}
 document.querySelectorAll('[data-device]').forEach(b=>b.onclick=async()=>{b.disabled=true;const r=await fetch('/api/admin/subscription',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:b.dataset.email,action:'revoke-device',deviceId:b.dataset.device})});if(r.ok)location.reload();else{b.disabled=false;alert('حصل خطأ')}});
 document.querySelectorAll('[data-sub]').forEach(b=>b.onclick=async()=>{b.disabled=true;const r=await fetch('/api/admin/subscription',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:b.dataset.email,action:b.dataset.sub,days:parseInt(b.closest('tr')?.querySelector('[data-days]')?.value,10),plan:(b.closest('tr')?.querySelector('[data-plan]')?.value||'standard')})});if(r.ok)location.reload();else{b.disabled=false;alert('حصل خطأ')}});
 document.querySelectorAll('[data-ban]').forEach(b=>b.onclick=()=>{
@@ -1644,7 +1543,7 @@ export default {
         await env.DB.prepare('INSERT INTO billing_events(user_id,kind,detail,at) VALUES(?,?,?,?)').bind(u.id, kind, u.trial_ends_at, nowISO()).run().catch(() => {});
     }
   },
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
     if (url.host === 'www.effectdraft.com' && !path.startsWith('/api/') && ['GET', 'HEAD'].includes(req.method))
@@ -1666,7 +1565,7 @@ export default {
         return Response.redirect('https://effectdraft.com' + url.pathname + url.search, 302);
     }
     if (url.host === 'account.effectdraft.com') {
-      const map = { '/':'/account/', '/ar':'/ar/account/', '/apps':'/account/apps/', '/ar/apps':'/ar/account/apps/', '/home':'/account/home/', '/ar/home':'/ar/account/home/', '/files':'/account/files/', '/ar/files':'/ar/account/files/', '/pdfdraft':'/account/pdfdraft/', '/ar/pdfdraft':'/ar/account/pdfdraft/', '/discover':'/account/discover/', '/ar/discover':'/ar/account/discover/', '/benefits':'/account/benefits/', '/ar/benefits':'/ar/account/benefits/', '/ai':'/account/ai/', '/ar/ai':'/ar/account/ai/', '/signin':'/account/signin/', '/signup':'/account/signup/', '/verify':'/account/verify/', '/forgot':'/account/forgot/', '/reset':'/account/reset/',
+      const map = { '/':'/account/', '/ar':'/ar/account/', '/apps':'/account/apps/', '/ar/apps':'/ar/account/apps/', '/home':'/account/home/', '/ar/home':'/ar/account/home/', '/files':'/account/files/', '/ar/files':'/ar/account/files/', '/pdfdraft':'/account/pdfdraft/', '/ar/pdfdraft':'/ar/account/pdfdraft/', '/discover':'/account/discover/', '/ar/discover':'/ar/account/discover/', '/benefits':'/account/benefits/', '/ar/benefits':'/ar/account/benefits/', '/ai':'/account/ai/', '/ar/ai':'/ar/account/ai/', '/signin':'/account/signin/', '/signup':'/account/signup/', '/verify':'/account/verify/', '/forgot':'/account/forgot/', '/reset':'/account/reset/', '/agreement':'/account/agreement/', '/ar/agreement':'/ar/account/agreement/',
         '/ar/signin':'/ar/account/signin/', '/ar/signup':'/ar/account/signup/', '/ar/verify':'/ar/account/verify/', '/ar/forgot':'/ar/account/forgot/', '/ar/reset':'/ar/account/reset/' };
       // the account sections, each its own page (owner decision 21 Dec 2026)
       const section = path.match(/^(\/ar)?\/(profile|security|privacy|plan|preferences)$/);
@@ -1691,7 +1590,7 @@ export default {
     if (url.host === 'downloads.effectdraft.com') return Response.redirect('https://get.effectdraft.com' + url.pathname + url.search, 302);
     if (url.host === 'get.effectdraft.com') {
       const m = path.match(/^\/(mac|win)$/);
-      if (m) { const u = new URL(req.url); u.host = 'effectdraft.com'; u.pathname = '/api/download/' + m[1]; return this.fetch(new Request(u, req), env); }
+      if (m) { const u = new URL(req.url); u.host = 'effectdraft.com'; u.pathname = '/api/download/' + m[1]; return this.fetch(new Request(u, req), env, ctx); }
       if (path === '/' || path === '/ar') { const u = new URL(req.url); u.pathname = path === '/ar' ? '/ar/account/downloads/' : '/account/downloads/'; return env.ASSETS.fetch(new Request(u, req)); }
       if (path === '/downloads' || path === '/account/downloads') return Response.redirect('https://get.effectdraft.com/', 302);
       if (path === '/ar/downloads' || path === '/ar/account/downloads') return Response.redirect('https://get.effectdraft.com/ar/', 302);
@@ -1746,6 +1645,7 @@ document.getElementById('b').onclick=async()=>{const r=await fetch('/api/device/
 document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع للبرنامج.':(r.status===401?'سجل دخولك الأول: <a href="/api/auth/google?next=/activate?code=${code}">دخول بـ Google</a>':'الكود غلط أو انتهى، اطلب كود جديد من البرنامج.');};
 </script></body></html>`, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', ...SEC_HEADERS, 'Content-Security-Policy': PAGE_CSP } });
     }
+    if (path.startsWith('/assets/film/')) return serveFilm(req, env);
     if (!path.startsWith('/api/')) return env.ASSETS.fetch(req);
 
     const ip = req.headers.get('CF-Connecting-IP') || 'unknown';
@@ -1811,7 +1711,7 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
           path === '/api/pdf' || path.startsWith('/api/pdf/'))
         return await handleCloud(req, env, url, path, body);
       if (path === '/api/ai/models' || path === '/api/ai/chat')
-        return await handleAi(req, env, url, path, body);
+        return await draftAi(req, env, ctx, url, path, body);
       if (path === '/api/help/feedback' && req.method === 'POST') {
         if (!await verifyTurnstile(env, body.turnstileToken, ip)) return json({ error: 'captcha' }, 403);
         if (!await rateLimit(env, `help-feedback:${ip}`, 20, 3600)) return json({ error: 'locked' }, 429);
@@ -2010,6 +1910,10 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
           sent > 0 ? 200 : 502);
       }
 
+      if (path === '/api/admin/signatures' && req.method === 'GET') {
+        if (!await isAdmin(req, env)) return json({ error: 'not_found' }, 404);
+        return json({ people: await signatureList(env) });
+      }
       if (path === '/api/admin/subscription' && req.method === 'POST') {
         if (!await isAdmin(req, env)) return json({ error: 'not_found' }, 404);
         const target = email
@@ -2106,6 +2010,7 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
       if (path === '/api/me' && req.method === 'GET') {
         const u = await currentUser(req, env);
         if (!u) return json({ user: null }, 401);
+        await touchSession(env, SIGNIN, await sessionHash(req));
         const [dl, g, sc, wl, cf] = await Promise.all([
           env.DB.prepare('SELECT platform, at FROM downloads_log WHERE user_id = ? ORDER BY at DESC LIMIT 20').bind(u.id).all(),
           env.DB.prepare("SELECT 1 AS x FROM oauth_accounts WHERE user_id = ? AND provider = 'google'").bind(u.id).first().catch(() => null),
@@ -2115,7 +2020,7 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
           env.DB.prepare('SELECT created_at FROM waitlist WHERE email = ?').bind(u.email.toLowerCase()).first().catch(() => null),
           // cloud usage is null until migration 0018 is applied
           env.DB.prepare('SELECT COALESCE(SUM(size),0) AS used, COUNT(*) AS n FROM user_files WHERE user_id = ?').bind(u.id).first().catch(() => null)]);
-        const owner = !!g && u.email.toLowerCase() === ADMIN_EMAIL, sub = owner ? ownerSubscription(u) : (u.banned_at ? bannedSubscription(u) : FREE ? freeSubscription(u) : subscription(u)); return json({ user: { ...publicUser(u), google: !!g, owner, allFeatures: owner, sessions: sc.n, plan: sub.label, subscription: sub, downloadsOpen: sub.programsActive, news: !!wl, waitlist: !!wl, waitlistSince: wl ? wl.created_at : null }, downloads: dl.results, cloud: cf ? cloudUsageOut(cf) : null });
+        const owner = !!g && u.email.toLowerCase() === ADMIN_EMAIL, sub = owner ? ownerSubscription(u) : (u.banned_at ? bannedSubscription(u) : FREE ? freeSubscription(u) : subscription(u)); return json({ user: { ...publicUser(u), mustSign: !owner && await mustSign(env, u), google: !!g, owner, allFeatures: owner, sessions: sc.n, plan: sub.label, subscription: sub, downloadsOpen: sub.programsActive, news: !!wl, waitlist: !!wl, waitlistSince: wl ? wl.created_at : null }, downloads: dl.results, cloud: cf ? cloudUsageOut(cf) : null });
       }
 
       if (path === '/api/auth/signup' && req.method === 'POST') {
@@ -2127,58 +2032,69 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
         const existing = await env.DB.prepare('SELECT id, name, lang, verified_at, banned_at, ban_reason FROM users WHERE email = ?').bind(email).first();
         if (existing && existing.banned_at) return json({ error: 'banned', message: banMessage(existing.lang, existing.ban_reason), banReason: existing.ban_reason || null }, 403);
         if (existing && existing.verified_at) return json({ error: 'exists' }, 409);
-        if (existing) { // unverified: resend a fresh code instead of dead-ending
-          const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
-          await env.DB.prepare('INSERT INTO email_tokens (token_hash, user_id, kind, expires_at, created_at) VALUES (?, ?, ?, ?, ?)')
-            .bind(await sha256(email + ':' + code), existing.id, 'verify-code', new Date(Date.now() + 3600e3).toISOString(), nowISO()).run();
-          const sent = !!env.RESEND_API_KEY && await sendEmail(env, email, existing.lang, 'verify-code', { code, name: existing.name });
-          return json({ ok: true, emailSent: !!sent, emailConfigured: !!env.RESEND_API_KEY }, 201);
+        // An address nobody proved never becomes an account: no email service, no sign-up.
+        if (!env.RESEND_API_KEY) return json({ error: 'email_unavailable' }, 503);
+        if (!await rateLimit(env, `signup-to:${email}`, 5, 3600)) return json({ error: 'locked' }, 429);
+        if (await leaked(body.password)) return json({ error: 'leaked' }, 400);
+        const passwordHash = await hashPassword(body.password), id = existing ? existing.id : crypto.randomUUID();
+        if (!existing) {
+          await env.DB.prepare('INSERT INTO users (id, name, email, password_hash, lang, verified_at, created_at) VALUES (?, ?, ?, ?, ?, NULL, ?)')
+            .bind(id, name, email, NO_PASSWORD, lang, nowISO()).run();
+          await recordAuthEvent(env, req, id, 'signup');
         }
-        const id = crypto.randomUUID();
-        const emailConfigured = !!env.RESEND_API_KEY;
-        await env.DB.prepare('INSERT INTO users (id, name, email, password_hash, lang, verified_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-          .bind(id, name, email, await hashPassword(body.password), lang, emailConfigured ? null : nowISO(), nowISO()).run();
-        await recordAuthEvent(env, req, id, 'signup');
-        const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
-        await env.DB.prepare('INSERT INTO email_tokens (token_hash, user_id, kind, expires_at, created_at) VALUES (?, ?, ?, ?, ?)')
-          .bind(await sha256(email + ':' + code), id, 'verify-code', new Date(Date.now() + 3600e3).toISOString(), nowISO()).run();
-        const sent = emailConfigured && await sendEmail(env, email, lang, 'verify-code', { code, name });
-        const headers = {};
-        if (!sent) { await env.DB.prepare('UPDATE users SET verified_at = COALESCE(verified_at, ?) WHERE id = ?').bind(nowISO(), id).run();
-          headers['Set-Cookie'] = await loginCookies(env, id); }
-        return json({ ok: true, emailSent: !!sent, emailConfigured }, 201, headers);
+        // The name and password wait with this browser until the code proves the email (src/signin.js).
+        const held = await holdSignup(env, SIGNIN, { userId: id, email, name, passwordHash });
+        let code;
+        if (held) {
+          await env.DB.batch([env.DB.prepare('UPDATE users SET password_hash=? WHERE id=? AND verified_at IS NULL').bind(NO_PASSWORD, id), env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(id)]);
+          code = await held.code();
+        } else { // before migration 0020: the newest sign-up counts
+          await env.DB.batch([env.DB.prepare('UPDATE users SET name=?, password_hash=? WHERE id=? AND verified_at IS NULL').bind(name, passwordHash, id),
+            env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(id), env.DB.prepare("DELETE FROM email_tokens WHERE user_id=? AND kind='verify-code'").bind(id)]);
+          code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
+          await env.DB.prepare('INSERT INTO email_tokens (token_hash, user_id, kind, expires_at, created_at) VALUES (?, ?, ?, ?, ?)')
+            .bind(await sha256(email + ':' + code), id, 'verify-code', new Date(Date.now() + 3600e3).toISOString(), nowISO()).run();
+        }
+        const sent = await sendEmail(env, email, lang, 'verify-code', { code, name }).catch(() => false);
+        return json({ ok: true, emailSent: !!sent, emailConfigured: true }, 201, held ? { 'Set-Cookie': held.cookie } : {});
       }
 
       if (path === '/api/auth/signin' && req.method === 'POST') {
         if (!validEmail(email) || typeof body.password !== 'string') return json({ error: 'invalid' }, 400);
         if (!await rateLimit(env, `signin-ip:${ip}`, 20, 900) || !await rateLimit(env, `signin:${email}:${ip}`, 8, 900) || !await rateLimit(env, `signin-acct:${email}`, 40, 900))
           return json({ error: 'locked' }, 429);
-        const u = await env.DB.prepare('SELECT id, name, lang, password_hash, banned_at, ban_reason FROM users WHERE email = ?').bind(email).first();
+        const u = await env.DB.prepare('SELECT id, name, lang, password_hash, verified_at, banned_at, ban_reason FROM users WHERE email = ?').bind(email).first();
         // same answer whether the email exists or not; still hash to keep timing even
-        const ok = u ? await checkPassword(body.password, u.password_hash)
+        const ok = u && u.password_hash !== NO_PASSWORD ? await checkPassword(body.password, u.password_hash)
                      : (await hashPassword(body.password), false);
-        if (!ok) return json({ error: 'invalid' }, 401);
+        if (!ok) {
+          const held = u && await unconfirmed(env, SIGNIN, u, email, body.password);
+          if (!held) return json({ error: 'invalid' }, 401);
+          const code = await held.code();
+          await sendEmail(env, email, u.lang, 'verify-code', { code, name: held.name }).catch(() => {});
+          return json({ error: 'unverified' }, 403, { 'Set-Cookie': held.cookie });
+        }
         if (u.banned_at) return json({ error: 'banned', message: banMessage(u.lang, u.ban_reason), banReason: u.ban_reason || null }, 403);
         await maybeRehash(env, u.id, body.password, u.password_hash);
-        const ua = req.headers.get('User-Agent') || '';
-        if (!await welcomeOnce(env, { id: u.id, email, lang: u.lang, name: u.name }))
-        await sendEmail(env, email, u.lang, 'signin-alert', { name: u.name, ip,
-          time: new Date().toLocaleString(u.lang === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo' }),
-          device: /Mobile|Android|iPhone/.test(ua) ? 'Mobile' : 'Desktop',
-          browser: (ua.match(/(Edg|OPR|Chrome|Firefox|Safari)\/[\d.]+/) || [''])[0].replace('/', ' '),
-          location: [req.cf?.city, req.cf?.country].filter(Boolean).join(', ') });
-        return json({ ok: true }, 200, { 'Set-Cookie': await loginCookies(env, u.id, req, 'signin') });
+        const remember = !('remember' in body) || !!body.remember;
+        const second = await secondStep(env, SIGNIN, u, remember);
+        if (second) return second;
+        await alertNewPlace(env, req, { id: u.id, email, lang: u.lang, name: u.name });
+        return json({ ok: true }, 200, { 'Set-Cookie': await loginCookies(env, u.id, req, 'signin', 'email', remember) });
       }
+      { const r = await handleSignin(req, env, SIGNIN, path, body, ip); if (r) return r; }
 
       if (path === '/api/auth/verify' && req.method === 'POST') {
         let userId = null;
         if (body.code && validEmail(email)) {
           if (!await rateLimit(env, `verify:${email}:${ip}`, 8, 900) || !await rateLimit(env, `verify-acct:${email}`, 40, 900)) return json({ error: 'locked' }, 429);
+          userId = await finishSignup(env, SIGNIN, req, email, String(body.code).trim());
           const hash = await sha256(email + ':' + String(body.code).trim());
           const row = await env.DB.prepare("SELECT user_id, expires_at, used_at FROM email_tokens WHERE token_hash = ? AND kind = 'verify-code'").bind(hash).first();
-          if (row && !row.used_at && row.expires_at > nowISO()) {
+          if (!userId && row && !row.used_at && row.expires_at > nowISO()) {
             await env.DB.prepare('UPDATE email_tokens SET used_at = ? WHERE token_hash = ?').bind(nowISO(), hash).run();
             userId = row.user_id;
+            await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run(); // nobody stays in from before the email was proved
           }
         } else userId = await useToken(env, body.token, 'verify');
         if (!userId) return json({ error: 'token' }, 400);
@@ -2194,8 +2110,10 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
       if (path === '/api/auth/resend' && req.method === 'POST') {
         if (!await rateLimit(env, `resend:${ip}`, 5, 3600)) return json({ error: 'locked' }, 429);
         if (validEmail(email) && env.RESEND_API_KEY) {
-          const u = await env.DB.prepare('SELECT id, name, lang, verified_at FROM users WHERE email = ?').bind(email).first();
-          if (u && !u.verified_at) {
+          const mine = await resendSignup(env, SIGNIN, req, email);
+          if (mine) { await sendEmail(env, email, mine.lang, 'verify-code', { code: mine.code, name: mine.name }); return json({ ok: true }); }
+          const u = await env.DB.prepare('SELECT id, name, lang, verified_at, password_hash FROM users WHERE email = ?').bind(email).first();
+          if (u && !u.verified_at && u.password_hash !== NO_PASSWORD) {
             const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
             await env.DB.prepare('INSERT INTO email_tokens (token_hash, user_id, kind, expires_at, created_at) VALUES (?, ?, ?, ?, ?)')
               .bind(await sha256(email + ':' + code), u.id, 'verify-code', new Date(Date.now() + 3600e3).toISOString(), nowISO()).run();
@@ -2209,9 +2127,10 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
         if (!await verifyTurnstile(env, body.turnstileToken, ip)) return json({ error: 'captcha' }, 403);
         if (!await rateLimit(env, `forgot:${ip}`, 5, 3600)) return json({ error: 'locked' }, 429);
         const emailConfigured = !!env.RESEND_API_KEY;
-        if (validEmail(email) && emailConfigured) {
-          const u = await env.DB.prepare('SELECT id, name, lang FROM users WHERE email = ?').bind(email).first();
-          if (u) {
+        if (validEmail(email) && emailConfigured && await rateLimit(env, `forgot-to:${email}`, 4, 3600)) {
+          const u = await env.DB.prepare('SELECT id, name, lang, verified_at FROM users WHERE email = ?').bind(email).first();
+          if (u && u.verified_at) {
+            await env.DB.prepare("DELETE FROM email_tokens WHERE user_id = ? AND kind = 'reset'").bind(u.id).run(); // only the newest link works
             const token = await makeToken(env, u.id, 'reset', 1);
             await sendEmail(env, email, u.lang, 'reset-password', { name: u.name, link: `https://effectdraft.com${u.lang === 'ar' ? '/ar' : ''}/account/reset/?token=${token}` });
           }
@@ -2221,6 +2140,8 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
 
       if (path === '/api/auth/reset' && req.method === 'POST') {
         if (typeof body.password !== 'string' || body.password.length < 10) return json({ error: 'weak' }, 400);
+        if (!await rateLimit(env, `reset:${ip}`, 10, 3600)) return json({ error: 'locked' }, 429);
+        if (await leaked(body.password)) return json({ error: 'leaked' }, 400);
         const userId = await useToken(env, body.token, 'reset');
         if (!userId) return json({ error: 'token' }, 400);
         const bannedR = await env.DB.prepare('SELECT lang, banned_at, ban_reason FROM users WHERE id = ?').bind(userId).first();
@@ -2242,8 +2163,10 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
         const u = await currentUser(req, env);
         if (!u) return json({ error: 'invalid' }, 401);
         if (typeof body.password !== 'string' || body.password.length < 10) return json({ error: 'weak' }, 400);
+        if (!await rateLimit(env, `change-password:${u.id}`, 8, 900)) return json({ error: 'locked' }, 429);
         const row = await env.DB.prepare('SELECT password_hash FROM users WHERE id = ?').bind(u.id).first();
         if (!await checkPassword(body.current || '', row.password_hash)) return json({ error: 'invalid' }, 401);
+        if (await leaked(body.password)) return json({ error: 'leaked' }, 400);
         await env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?').bind(await hashPassword(body.password), u.id).run();
         await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(u.id).run();
         await sendEmail(env, u.email, u.lang, 'password-changed', { name: u.name });
@@ -2305,25 +2228,20 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
         const audOk = Array.isArray(claims.aud) ? claims.aud.includes(OAUTH[p].id(env)) : claims.aud === OAUTH[p].id(env);
         const issOk = p === 'microsoft' ? /^https:\/\/login\.microsoftonline\.com\/[\w-]+\/v2\.0$/.test(claims.iss || '') : ISS[p].includes(claims.iss);
         const expOk = typeof claims.exp === 'number' && claims.exp > Math.floor(Date.now() / 1000);
-        const emailVerifiedOk = p === 'microsoft' || claims.email_verified === true || claims.email_verified === 'true';
+        // Microsoft lets a tenant put any address in "email"; only its verified-domain claim makes it proof.
+        const yes = v => v === true || v === 'true' || v === 1 || v === '1';
+        const emailVerifiedOk = p === 'microsoft' ? yes(claims.xms_edov) : yes(claims.email_verified);
         if (!claims.sub || !claims.email || !audOk || !issOk || !expOk || !emailVerifiedOk) return back('error');
         const name = claims.name || (appleUser && appleUser.name ? [appleUser.name.firstName, appleUser.name.lastName].filter(Boolean).join(' ') : '');
         const bannedRow = claims.email ? await env.DB.prepare('SELECT banned_at, ban_reason FROM users WHERE email = ?').bind(String(claims.email).toLowerCase()).first().catch(() => null) : null;
         if (bannedRow && bannedRow.banned_at)
           return Response.redirect(`https://account.effectdraft.com${st.lang === 'ar' ? '/ar' : ''}/signin/?oauth=banned&reason=${encodeURIComponent(bannedRow.ban_reason || '')}`, 302);
+        await claimEmail(env, String(claims.email).toLowerCase());
         const ou = await oauthUser(env, p, { sub: claims.sub, email: claims.email, name }, st.lang);
         if (!ou) return back('error');
         const userId = ou.userId;
         const uu = await env.DB.prepare('SELECT name, email, lang FROM users WHERE id = ?').bind(userId).first();
-        if (uu) {
-          if (ou.isNew) await welcomeOnce(env, { id: userId, ...uu }); else if (await welcomeOnce(env, { id: userId, ...uu })) {}
-          else { const ua = req.headers.get('User-Agent') || '';
-            await sendEmail(env, uu.email, uu.lang, 'signin-alert', { name: uu.name, ip: req.headers.get('CF-Connecting-IP') || '',
-              time: new Date().toLocaleString(uu.lang === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo' }),
-              device: /Mobile|Android|iPhone/.test(ua) ? 'Mobile' : 'Desktop',
-              browser: (ua.match(/(Edg|OPR|Chrome|Firefox|Safari)\/[\d.]+/) || [''])[0].replace('/', ' '),
-              location: [req.cf?.city, req.cf?.country].filter(Boolean).join(', ') }); }
-        }
+        if (uu) { if (ou.isNew) await welcomeOnce(env, { id: userId, ...uu }); else await alertNewPlace(env, req, { id: userId, ...uu }); }
         const dest = st.next || (st.lang === 'ar' ? '/ar/' : '/');
         const destHost = /^\/(admin|activate)(\/|\?|$)/.test(dest) ? 'https://effectdraft.com' : 'https://account.effectdraft.com';
         // Exact sentinel only: Google sign-in that started on the exchange
@@ -2336,7 +2254,7 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
             : destHost + dest;
         const oh = new Headers({ Location: destUrl, 'Cache-Control': 'no-store' });
         await recordAuthEvent(env, req, userId, ou.isNew ? 'signup' : 'signin', p);
-        oh.append('Set-Cookie', sessionCookie(await createSession(env, userId)));
+        oh.append('Set-Cookie', sessionCookie(await createSession(env, userId, req, p)));
         oh.append('Set-Cookie', flagCookie(true));
         oh.append('Set-Cookie', 'ed_oauth_state=; HttpOnly; Secure; SameSite=Lax; Path=/api/auth; Domain=.effectdraft.com; Max-Age=0');
         return new Response(null, { status: 302, headers: oh });
@@ -2349,6 +2267,12 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
         if (name.length < 2) return json({ error: 'invalid' }, 400);
         await env.DB.prepare('UPDATE users SET name = ? WHERE id = ?').bind(name, u.id).run();
         return json({ ok: true });
+      }
+      if (path === '/api/account/agree' && req.method === 'POST') {
+        const u = await currentUser(req, env);
+        if (!u) return json({ error: 'signin' }, 401);
+        if (!await rateLimit(env, `agree:${u.id}`, 10, 3600)) return json({ error: 'locked' }, 429);
+        return signTerms(env, u, body, json);
       }
       if (path === '/api/account/avatar' && req.method === 'POST') {
         const u = await currentUser(req, env);
@@ -2383,7 +2307,7 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
         const wl = await env.DB.prepare('SELECT email, lang, created_at FROM waitlist WHERE email = ?').bind(u.email.toLowerCase()).first();
         const ae = await env.DB.prepare('SELECT kind, method, ip, device_type, device, os, browser, country, city, created_at FROM auth_events WHERE user_id = ? ORDER BY created_at').bind(u.id).all().catch(() => ({ results: [] }));
         const cf = await env.DB.prepare('SELECT id, name, size, mime, starred, created_at, updated_at FROM user_files WHERE user_id = ? ORDER BY created_at').bind(u.id).all().catch(() => ({ results: [] }));
-        return new Response(JSON.stringify({ user: publicUser(u), downloads: dl.results, signinHistory: ae.results, waitlist: wl || null,
+        return new Response(JSON.stringify({ user: publicUser(u), downloads: dl.results, signinHistory: ae.results, waitlist: wl || null, agreements: await signaturesOf(env, u.id),
           cloudFiles: (cf.results || []).map(r => cloudOut(r)) }, null, 2),
           { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Content-Disposition': 'attachment; filename="effectdraft-my-data.json"' } });
       }
@@ -2391,6 +2315,7 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
       if (path === '/api/account/delete' && req.method === 'POST') {
         const u = await currentUser(req, env);
         if (!u) return json({ error: 'invalid' }, 401);
+        if (!await proved(env, await sessionHash(req))) return json({ error: 'prove' }, 403);
         // Cloud files go with the account: objects first, then rows (the
         // user_files table may not exist yet, hence the guarded query).
         const cf = await env.DB.prepare('SELECT r2_key FROM user_files WHERE user_id = ?')
@@ -2400,6 +2325,7 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
           if (bucket) await Promise.all(cf.results
             .map(r => bucket.delete(r.r2_key).catch(() => {})));
         }
+        await dropSignatures(env, u.id);
         const stmts = [
           env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(u.id),
           env.DB.prepare('DELETE FROM email_tokens WHERE user_id = ?').bind(u.id),
@@ -2448,13 +2374,15 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
 
       // ---- Licensing API (desktop apps) ----
       if (path === '/api/activate' && req.method === 'POST') {
-        if (!await rateLimit(env, `activate:${ip}`, 20, 900)) return json({ error: 'locked' }, 429);
+        if (!await rateLimit(env, `activate:${ip}`, 20, 900) || !await rateLimit(env, `signin-acct:${email}`, 40, 900)) return json({ error: 'locked' }, 429);
         if (!validEmail(email) || typeof body.password !== 'string') return json({ error: 'invalid' }, 400);
         const row = await env.DB.prepare('SELECT id,password_hash,verified_at,lang,banned_at,ban_reason FROM users WHERE email=?').bind(email).first();
         const ok = row ? await checkPassword(body.password, row.password_hash) : (await hashPassword(body.password), false);
         if (!ok) return json({ error: 'invalid' }, 401);
         if (row.banned_at) return json({ error: 'banned', message: banMessage(row.lang, row.ban_reason), banReason: row.ban_reason || null }, 403);
         if (!row.verified_at) return json({ error: 'unverified' }, 403);
+        // With the second step on, a password alone does not sign an app in: the app opens the browser (device code).
+        if (await secondStep(env, SIGNIN, row, false)) return json({ error: 'browser_signin' }, 403);
         await maybeRehash(env, row.id, body.password, row.password_hash);
         const r = await activateDevice(env, await fullUser(env, row.id), body);
         return json(r, r.status || 200);
@@ -2514,6 +2442,7 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
       if (path === '/api/device/approve' && req.method === 'POST') {
         const u = await currentUser(req, env);
         if (!u) return json({ error: 'signin' }, 401);
+        if (!await rateLimit(env, `device-approve:${u.id}`, 12, 900)) return json({ error: 'locked' }, 429);
         const code = String(body.code || '').trim().toUpperCase();
         const r = await env.DB.prepare('UPDATE device_codes SET user_id=? WHERE code_hash=? AND user_id IS NULL AND used_at IS NULL AND expires_at>?')
           .bind(u.id, await sha256(code), nowISO()).run();

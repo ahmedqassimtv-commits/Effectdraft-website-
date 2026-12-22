@@ -27,11 +27,19 @@ if (cust && box) cust.addEventListener('click', () => { box.hidden = !box.hidden
 // the choice is a cookie on .effectdraft.com, so the bar is the same on every EffectDraft address
 let hide = []; try { const m = document.cookie.match(/(?:^|;\s*)ed_bar_hide=([^;]*)/); hide = m ? decodeURIComponent(m[1]).split(',').filter(Boolean) : JSON.parse(localStorage.getItem('ed-bar-hide') || '[]'); } catch (e) {}
 const keep = () => { try { localStorage.setItem('ed-bar-hide', JSON.stringify(hide)); document.cookie = 'ed_bar_hide=' + encodeURIComponent(hide.join(',')) + '; Path=/; Domain=.effectdraft.com; Max-Age=31536000; SameSite=Lax; Secure'; } catch (e) {} };
-const apply = () => $$('[data-ab-app]').forEach(a => { a.hidden = hide.includes(a.dataset.abApp) && !a.classList.contains('on'); });
+const apply = () => { $$('[data-ab-app]').forEach(a => { a.hidden = hide.includes(a.dataset.abApp) && !a.classList.contains('on'); }); $$('.ab-items').forEach(r => r.dispatchEvent(new Event('ed-items'))); };
 $$('[data-ab-show]').forEach(c => { c.checked = !hide.includes(c.dataset.abShow);
   c.addEventListener('change', () => { hide = $$('[data-ab-show]').filter(x => !x.checked).map(x => x.dataset.abShow);
     keep(); apply(); }); });
 apply();
+// the line under the open app glides to whichever app the pointer or the keyboard is on, and home again
+$$('.ab-items').forEach(row => {
+  const line = document.createElement('i'), items = $$('.ab-i:not(.more)', row), home = $('.ab-i.on', row); line.className = 'ab-line'; row.append(line); row.classList.add('lined');
+  const to = (a, instant) => { if (instant) line.style.transition = 'none'; if (!a || a.hidden) line.style.opacity = 0; else { const w = Math.round(a.querySelector('span').offsetWidth); line.style.transform = `translateX(${a.offsetLeft + Math.round((a.offsetWidth - w) / 2)}px) scaleX(${w})`; line.style.opacity = 1; } if (instant) { void line.offsetWidth; line.style.transition = ''; } };
+  let away = 0; const back = () => { clearTimeout(away); away = setTimeout(() => to(home), 90); };
+  items.forEach(a => { a.addEventListener('pointerenter', e => { if (e.pointerType !== 'mouse') return; clearTimeout(away); to(a, line.style.opacity !== '1'); }); a.addEventListener('focus', () => { if (a.matches(':focus-visible')) to(a); }); a.addEventListener('blur', back); });
+  row.addEventListener('pointerleave', back); const reset = () => to(home, true); reset(); addEventListener('resize', reset); addEventListener('load', reset); document.fonts?.ready.then(reset); row.addEventListener('ed-items', reset);
+});
 window.EDBar = { hidden: () => [...hide], set: (k, show) => { hide = hide.filter(x => x !== k); if (!show) hide.push(k); keep(); apply(); $$('[data-ab-show]').forEach(c => { c.checked = !hide.includes(c.dataset.abShow); }); } };
 })();
 

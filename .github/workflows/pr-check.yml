@@ -32,5 +32,19 @@ jobs:
           (cd out && python3 -m http.server 8765 >/dev/null 2>&1 &)
           sleep 1
           python3 tools/ui_geometry.py
+      - name: Draft AI answers, streams, stops and says what went wrong
+        run: |
+          node --no-warnings tools/ai_check.mjs
+          python3 tools/ai_page_check.py
+      - name: Sign-in, passkeys, the second step and the list of places
+        run: |
+          node --no-warnings tools/signin_check.mjs
+          python3 tools/signin_page_check.py
+      - name: The whole server, bundled as it is deployed
+        run: |
+          node --no-warnings tools/worker_check.mjs
+          npx wrangler deploy --dry-run --outdir /tmp/worker
+      - name: The opening film plays, skips and gets out of the way
+        run: node --no-warnings tools/film_check.mjs
       - name: FotoDraft works with a real mouse and keyboard
         run: python3 tools/foto_check.py

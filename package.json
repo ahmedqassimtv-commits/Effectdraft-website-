@@ -1,8 +1,15 @@
 {
-  "description": "EffectDraft website \u2014 effectdraft.com on Cloudflare Workers",
+  "description": "EffectDraft website — effectdraft.com on Cloudflare Workers",
   "devDependencies": {
+    "border-beam": "^1.4.1",
+    "distortion-waves": "^0.1.0",
     "esbuild": "^0.28.2",
     "html-minifier-terser": "^7.2.0",
+    "liquid-gooey": "^0.2.2",
+    "lucide-react": "^1.95.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "voice-glow": "^0.2.1",
     "wrangler": "^4.176.0"
   },
   "name": "effectdraft-website",
@@ -12,5 +19,8 @@
     "deploy": "npm run build && wrangler deploy",
     "dev": "wrangler dev"
   },
-  "version": "1.0.0"
+  "version": "1.0.0",
+  "dependencies": {
+    "@simplewebauthn/server": "^14.2.1"
+  }
 }
