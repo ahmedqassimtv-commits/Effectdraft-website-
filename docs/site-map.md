@@ -17,12 +17,14 @@ under `account.` are redirected. The desktop app that installs the others is nam
 | EffectDraft Suite, Open Suite | `effectdraft.com/home/` |
 | Draft AI, QuickDraft, FotoDraft, PDFDraft, Draft Fonts | the app itself. The page about it is reached as "About ..." or from All 19 apps, and has an Open button |
 | FilmDraft Pro and the other desktop apps | their page |
-| Download / التنزيل | `effectdraft.com/suite/`, the desktop installer |
+| Download / التنزيل | `effectdraft.com/suite/`. A desktop app's own page downloads it straight away once it is out (`docs/download-with-suite.md`) |
+| Our story and name / قصتنا واسمنا | `effectdraft.com/story/` |
 | Your account, and the picture at the top | `account.effectdraft.com` |
 
 - Website header: Apps (menu), Draft AI, Fonts, Plans, Download, Help (menu), search. The menus open on a press, or when a mouse rests on them.
 - Search (`find.js`, Ctrl K) covers every page; its list `assets/find-en.json` and `find-ar.json` is written by the build.
-- In the Suite and the web apps, the website is one press away: the logo and the last item of the rail (Suite), the nine dots, the three dots and the picture menu (all apps). Account left the rail: it is in the picture menu.
+- In the Suite and the web apps the website has two ways only (owner, 23 Dec 2026): the logo at the top and the picture menu. The nine dots hide the app strip; the three dots hold Customize and all apps.
+- Who may open what: `src/gate.js`. The website, help, blog, community and the sign-in steps are open; the apps, Draft Fonts, Home, Create, Downloads and the account need a signed-in account, decided on the server.
 - `tools/links_check.py` fails when a link has no page, or when one of these names leads somewhere else.
 
 ## Motion inside the Suite (`/home/`, `/create/`)

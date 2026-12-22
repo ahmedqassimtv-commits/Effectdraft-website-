@@ -18,14 +18,10 @@ def _home(p):
 
 
 def _draftai(p):
-    """Questions arrive, answers write themselves."""
-    t = p.t
-    words = lambda text: '<p dir="auto">' + ' '.join(f'<span style="--n:{i}">{w}</span>' for i, w in enumerate(text.split())) + '</p>'
-    pic = f'<img src="{p.asset("img/photos/coffee.jpg")}" alt="">'
-    said = [('q', 1, '', t('A title for my coffee video?', 'عنوان لفيديو القهوة بتاعي؟')), ('a', 1, '', t('Try “The first sip”. It is short, and it says when the story starts.', 'جرّب «أول رشفة». قصير، وبيقول القصة بتبدأ إمتى.')),
-            ('q', 2, pic, t('What is in this picture?', 'إيه اللي في الصورة دي؟')), ('a', 2, '', t('A cup of coffee on a red saucer, with a spoon beside it.', 'فنجان قهوة على طبق أحمر، وجنبه معلقة.')),
-            ('q', 3, '', t('Now a caption', 'ودلوقتي كابشن')), ('a', 3, '', t('Monday can wait. This cup cannot.', 'الدنيا تستنى. الفنجان ده لأ.'))]
-    return ''.join(f'<div class="op-say {k} n{i}">{im}{words(w)}</div>' for k, i, im, w in said)
+    """The Draft AI showreel (src3/film/ai.html). The first time on a browser it plays whole, with Skip; after that, once a
+    visit, only its last seconds, where the name comes together. suite-web.js decides which."""
+    return (f'<video muted playsinline preload="none" data-reel="{p.asset("film/draft-ai-1.mp4")}" data-tall="{p.asset("film/draft-ai-1-tall.mp4")}"></video>'
+            f'<button type="button" class="op-skip" data-reelskip hidden>{p.t("Skip", "تخطّي")}</button>')
 
 
 def _quickdraft(p):
@@ -50,7 +46,15 @@ def _pdfdraft(p):
     return sheet(1) + sheet(2) + sheet(3) + sheet(4, sign)
 
 
-FILMS = {'home': _home, 'draftai': _draftai, 'quickdraft': _quickdraft, 'fotodraft': _fotodraft, 'pdfdraft': _pdfdraft}
+def _draftfonts(p):
+    """Letters of both scripts go by on their guides, then one word is set and measured in the middle."""
+    rows = ('ع A ك R ه g', 'Q ش S ي & م', 'a غ R ق ؟ B', 'ج e لا G ص k', 'M ح y ئ T و')
+    ink = ('#1b1038', '#fff', '#E4F25A', '#FFB3D9', '#1b1038', '#fff')
+    row = lambda r, i: f'<div class="op-gl r{i}">' + ''.join(f'<b style="color:{ink[(k + i * 2) % 6]};font-weight:{(400, 700, 900)[(k + i) % 3]}">{c}</b>' for k, c in enumerate((r + ' ' + r).split())) + '</div>'
+    return ''.join(row(r, i) for i, r in enumerate(rows)) + '<s class="g1"></s><s class="g2"></s><s class="g3"></s>'
+
+
+FILMS = {'draftfonts': _draftfonts, 'home': _home, 'draftai': _draftai, 'quickdraft': _quickdraft, 'fotodraft': _fotodraft, 'pdfdraft': _pdfdraft}
 
 
 def opening(p, app, icon, cls=''):

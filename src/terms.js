@@ -1,7 +1,6 @@
-// The agreement signed at a person's first sign-in. New accounts sign the current terms once; accounts made before
-// this existed are not stopped. If the table is not there yet, nobody is asked and nothing breaks.
+// The agreement signed at a person's first sign-in. Every account signs the current terms once, at its next
+// sign-in (the owner, 23 Dec 2026: not only new accounts). If the table is not there yet, nobody is asked and nothing breaks.
 export const TERMS_VERSION = '2026-12-18';
-const FROM = '2026-12-23T00:00:00.000Z';
 const POINTS = 6000, SIDE = [3000, 1800, 200]; // the pad is 300 × 180, in tenths; the last is the pen's width
 
 /** Strokes of whole numbers inside the pad, or null. */
@@ -16,8 +15,8 @@ export function readSignature(v) {
 }
 export async function mustSign(env, u) {
   try {
-    return !!(await env.DB.prepare('SELECT 1 AS x FROM users WHERE id=? AND created_at>=? AND NOT EXISTS (SELECT 1 FROM terms_signatures WHERE user_id=? AND version=?)')
-      .bind(u.id, FROM, u.id, TERMS_VERSION).first());
+    return !!(await env.DB.prepare('SELECT 1 AS x FROM users WHERE id=? AND NOT EXISTS (SELECT 1 FROM terms_signatures WHERE user_id=? AND version=?)')
+      .bind(u.id, u.id, TERMS_VERSION).first());
   } catch { return false; }
 }
 export async function signTerms(env, u, body, json) {

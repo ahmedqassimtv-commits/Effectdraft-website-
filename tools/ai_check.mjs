@@ -132,7 +132,7 @@ await test('the owner sees every signature and every violation, with names', asy
   for (const f of (await readdir(dir)).filter(x => x.endsWith('.sql')).sort()) for (const q of (await readFile(new URL(f, dir), 'utf8')).replace(/--.*$/gm, '').split(';')) if (q.trim()) await db.prepare(q).run();
   const add = (id, name, at) => db.prepare("INSERT INTO users (id,name,email,password_hash,lang,created_at) VALUES (?,?,?,'x','ar',?)").bind(id, name, id + '@example.com', at).run();
   await add('new', 'Mona', '2026-12-24T00:00:00.000Z'); await add('old', 'Omar', '2026-12-01T00:00:00.000Z');
-  assert.equal(await mustSign(env, { id: 'new' }), true); assert.equal(await mustSign(env, { id: 'old' }), false);
+  assert.equal(await mustSign(env, { id: 'new' }), true); assert.equal(await mustSign(env, { id: 'old' }), true); // everybody signs once, old accounts too
   assert.equal((await signTerms(env, { id: 'new' }, {}, json)).s, 400);
   assert.equal((await signTerms(env, { id: 'new' }, { name: 'Mona <b>A' }, json)).s, 200); assert.equal(await mustSign(env, { id: 'new' }), false);
   await db.prepare("UPDATE users SET banned_at='2026-12-25T00:00:00.000Z', ban_reason='Spam' WHERE id='old'").run();

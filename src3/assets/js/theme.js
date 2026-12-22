@@ -26,6 +26,7 @@
   // Preferences > Motion, kept in the same kind of cookie so it holds on every EffectDraft address
   var motion = function () { document.documentElement.toggleAttribute('data-less-motion', /(?:^|;\s*)ed_motion=less(?:;|$)/.test(document.cookie)); };
   motion();
+  if (/(?:^|;\s*)ed_bar=off(?:;|$)/.test(document.cookie)) document.documentElement.classList.add('ab-off'); // the app strip was folded away
   window.EDPrefs = { sound: function () { return !/(?:^|;\s*)ed_sound=off(?:;|$)/.test(document.cookie); },
     setSound: function (on) { document.cookie = 'ed_sound=' + (on ? 'on' : 'off') + '; Path=/; Domain=.effectdraft.com; Max-Age=31536000; SameSite=Lax; Secure'; },
     theme: read, setTheme: function (v) { save(v); apply(v); }, less: function () { return document.documentElement.hasAttribute('data-less-motion'); },

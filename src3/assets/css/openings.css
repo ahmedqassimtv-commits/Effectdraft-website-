@@ -28,16 +28,10 @@
 @keyframes op-right{from{transform:translateX(-38vw)}to{transform:translateX(4vw)}}
 .op-home .op-film::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,#1b2a7ae6 0,#1b2a7a80 calc(var(--s)*16),#1b2a7a33 calc(var(--s)*46))}
 
-/* Draft AI: questions arrive, answers write themselves */
-.op-draftai{--g:linear-gradient(140deg,#4F7BFF,#5b56e8 48%,#8a4fe0);--r:#cfdcff}
-.op-say{max-width:calc(var(--s)*27);padding:calc(var(--s)*1.15) calc(var(--s)*1.6);border-radius:calc(var(--s)*1.9);display:flex!important;align-items:center;gap:calc(var(--s)*1.2);font:500 calc(var(--s)*1.65)/1.5 var(--head);color:#fff;animation:op-say .6s var(--d) var(--e) both}
-.op-say p,.op-say span,.op-say img{position:static;margin:0}.op-say span{display:inline-block;animation:op-word .3s calc(var(--d) + .1s + var(--n)*.045s) ease-out both}
-.op-say img{flex:none;width:calc(var(--s)*6);height:calc(var(--s)*6);border-radius:calc(var(--s)*.9);object-fit:cover}
-.op-say.q{background:#ffffff30;border-bottom-right-radius:calc(var(--s)*.5)}.op-say.a{background:#0d1230e8;border-bottom-left-radius:calc(var(--s)*.5)}
-.op-say.q.n1{--d:0s;right:8%;top:10%}.op-say.a.n1{--d:.14s;left:8%;top:18%}.op-say.q.n2{--d:.42s;right:5%;top:38%}
-.op-say.a.n2{--d:.58s;left:5%;top:52%}.op-say.q.n3{--d:.8s;right:13%;top:70%}.op-say.a.n3{--d:.94s;left:20%;top:81%}
-@keyframes op-say{from{transform:translateY(7vh) scale(.92);opacity:0}to{transform:none;opacity:1}}
-@keyframes op-word{from{transform:translateY(.5em);opacity:0}to{transform:none;opacity:1}}
+/* Draft AI: its showreel fills the screen; the name is in the film, so the icon stays out of it */
+.op-draftai{--g:#0B0B0D}.op-draftai .op-icon{display:none}.op-draftai video{inset:0;width:100%;height:100%;object-fit:cover}
+.op-skip{inset:auto auto max(24px,env(safe-area-inset-bottom)) 24px!important;min-width:84px;height:44px;padding:0 20px;border:0;border-radius:22px;background:#0b0b0dcc;color:#fff;font:600 15px/1 var(--head);cursor:pointer;box-shadow:inset 0 0 0 1px #ffffff3d;animation:op-skip .4s .5s ease-out both}
+.op-skip[hidden]{display:none!important}.op-skip:hover{background:#fff;color:#0b0b0d}.op-skip:focus-visible{outline:2px solid #fff;outline-offset:3px}@keyframes op-skip{from{opacity:0;transform:translateY(10px)}}
 
 /* QuickDraft: a poster puts itself together, then the same design changes shape */
 .op-quickdraft{--g:#E4F25A;--r:#17190a}
@@ -74,6 +68,15 @@
 .op-sheet svg{left:44%;bottom:6%;width:46%;fill:none;overflow:visible}.op-sheet svg path{stroke:#1f4bd8;stroke-width:3.500;stroke-linecap:round;stroke-dasharray:1;animation:op-draw .75s 1.05s ease-out both}
 @keyframes op-sheet{from{transform:translate(var(--x),var(--y)) rotate(var(--a))}to{transform:rotate(var(--z))}}
 
-@media (max-width:700px){.edh-splash.op{--s:max(1.85vw,1vh);--z:.8;--wide:52;--tall:29}.op-say{max-width:62vw}.op-say.q{right:4%!important}.op-say.a{left:4%!important}.op-say.q.n2{top:32%}.op-say.a.n2{top:60%}.op-say.q.n3{top:74%}.op-say.a.n3{top:83%}.op-film .op-curve{right:7%;bottom:9%}}
+@media (max-width:700px){.edh-splash.op{--s:max(1.85vw,1vh);--z:.8;--wide:52;--tall:29}.op-film .op-curve{right:7%;bottom:9%}}
 /* no motion: the finished picture, still */
 @media (prefers-reduced-motion:reduce){.op *,.op *::before,.op *::after{animation-duration:.001s!important;animation-delay:0s!important;transition:none!important}.op-icon::before{display:none}}
+
+/* Draft Fonts: letters of both scripts go by on their guides */
+.op.gone{opacity:0;visibility:hidden}.op.gone .op-film{transform:scale(1.05)}.op.gone .op-icon{transform:scale(1.22)}
+.op-draftfonts{--g:linear-gradient(130deg,#7A5CFF,#9b5cff 55%,#D65BFF);--r:#fff}
+.op-gl{left:-12vw;right:-12vw;height:21vh;display:flex!important;align-items:center;justify-content:space-between;font:700 19vh/1 var(--head);animation:op-left 2.4s cubic-bezier(.12,.7,.3,1) both}
+.op-gl b{position:static!important;flex:none;opacity:.95}.op-gl.r0{top:-3vh}.op-gl.r1{top:18.500vh;animation-name:op-right}.op-gl.r2{top:40vh}.op-gl.r3{top:61.500vh;animation-name:op-right}.op-gl.r4{top:83vh}
+.op-draftfonts s{left:0;right:0;height:1.5px;background:#ffffffa6;transform-origin:0 50%;animation:op-line 1s .2s var(--e) both}.op-draftfonts .g1{top:39.500vh}.op-draftfonts .g2{top:50vh;animation-delay:.3s}.op-draftfonts .g3{top:60.500vh;animation-delay:.4s}
+.op-draftfonts .op-film::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,#6a35e0f2 0,#6a35e0a6 calc(var(--s)*13),#6a35e000 calc(var(--s)*32))}
+@media (max-width:700px){.op-gl{left:-60vw;right:-60vw;font-size:15vh}}

@@ -326,3 +326,11 @@ html[data-theme="light"][dir=rtl] .range input::-webkit-slider-runnable-track{ba
 @media (min-width:901px) and (max-width:980px){.nav .wrap:has(.fx-brand){gap:8px}.nav .wrap:has(.fx-brand) ul a{padding-inline:7px}.nav .wrap:has(.fx-brand) .lang{min-width:44px;padding-inline:0}#manageBtn{flex:none}}
 /* the header's moving highlight is also a .pill: it must not take the button's padding, or it slides under the next word */
 .nav .pill{box-sizing:border-box;padding:0;min-height:0}
+
+/* Draft Fonts uses the whole window (owner, 23 Dec 2026): a narrow even margin on every screen, and more families in a row on a wide one */
+body:has(.fx-main){--wrap:2400px}.nav[data-fixed] .wrap,.fx-main .wrap,.fx-main.wrap,body:has(.fx-main) .foot .wrap{width:min(var(--wrap),100% - clamp(32px,4vw,96px))}
+.rail{padding-inline:clamp(16px,2vw,48px);scroll-padding-inline:clamp(16px,2vw,48px)}
+@media(min-width:1101px){.rail{grid-auto-columns:minmax(300px,calc((100vw - clamp(32px,4vw,96px) - 3*14px)/4))}.cards:not(.list){grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}}
+@media(min-width:1700px){.rail{grid-auto-columns:minmax(320px,calc((100vw - 96px - 5*14px)/6))}}
+@media(min-width:901px){.nav[data-fixed] ul{justify-content:center;gap:clamp(2px,1vw,18px)}}
+.ab-off .tools{top:64px}.ab-off .side{top:156px}
