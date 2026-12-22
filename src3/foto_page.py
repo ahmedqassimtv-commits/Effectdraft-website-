@@ -34,7 +34,7 @@ def shell(p, icon, splash, app_bar, account_menu, help_and_bell):
 {app_bar}
 {start}
 <header class="ft-top"><button type="button" class="ft-ib ft-burger" data-burger aria-expanded="false" aria-label="{t("Menu", "القايمة")}">{svg("M4 7h16M4 12h16M4 17h16")}</button>
-<a class="ft-logo" href="{p.href("fotodraft/")}" data-home title="{t("FotoDraft home", "الرئيسية")}" aria-label="{t("FotoDraft home", "الرئيسية")}">{icon(28)}</a>
+<a class="ft-logo" href="{p.web_app("fotodraft")}" data-home title="{t("FotoDraft home", "الرئيسية")}" aria-label="{t("FotoDraft home", "الرئيسية")}">{icon(28)}</a>
 <nav class="ft-menubar" data-menubar aria-label="{t("Menus", "القوايم")}"></nav>
 <input class="ft-name" data-name maxlength="80" aria-label="{t("Picture name", "اسم الصورة")}">
 <span class="ft-end">{ib("data-undo", t("Undo", "تراجع"), "M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3")}{ib("data-redo", t("Redo", "إعادة"), "M15 5l5 5-5 5M20 10H10a5 5 0 0 0 0 10h3")}

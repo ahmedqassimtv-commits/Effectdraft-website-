@@ -1,6 +1,6 @@
 # Cloudflare ops — current state and owner steps
 
-Updated 2026-12-21 to match reality. Nothing here changes design or
+Updated 2026-12-22 to match reality (web app addresses). Nothing here changes design or
 removes anything. Secrets go only through `wrangler secret put` or
 GitHub Secrets — never in the repo.
 
@@ -113,6 +113,18 @@ Merged to `main` on 2026-12-21 with the owner's approval and live:
   Discover under `account.effectdraft.com`, `effectdraft.com/create`).
 - PR #27 — free with an account (`FREE = true`), payment and checkout
   removed from the user path, `checkout.effectdraft.com` → `/plans/`.
+
+Web app addresses (22 Dec 2026, PRs #40–#43, owner-approved merges):
+each web program has one fixed address served by the same Worker via
+`custom_domain` routes in `wrangler.jsonc` and `APP_HOSTS` in
+`src/worker.js` — `pdf.effectdraft.com` (PDFDraft),
+`ai.effectdraft.com` (Draft AI), `quick.effectdraft.com`
+(QuickDraft, editor at `/editor`), `foto.effectdraft.com`
+(FotoDraft); Arabic under `/ar`. Signed-out visitors sign in and
+return to the same program (fixed allowlist names only, never a free
+URL). Site links point at these addresses; the old paths keep
+working with no redirect. `www.effectdraft.com` 301-redirects to
+the apex with path and query kept.
 
 ## Appendix: workflow files (as live on main)
 

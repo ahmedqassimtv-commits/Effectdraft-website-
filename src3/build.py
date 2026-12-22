@@ -40,9 +40,13 @@ class Page:
         return f'{s.up}{s.root}{path}index.html' + (f'#{hash}' if hash else '')
     def sub(s, name, path=''): return f'https://{SUBS[name]}/{s.root}{path}'
     def account(s, path=''): return 'https://account.effectdraft.com/' + s.root + path
+    WEB_APPS = {'pdfdraft': 'pdf', 'draftai': 'ai', 'quickdraft': 'quick', 'fotodraft': 'foto'}
+    def web_app(s, k, path=''): return f'https://{s.WEB_APPS[k]}.effectdraft.com/{s.root}{path}'
     def fonts(s, hash=''): return 'https://fonts.effectdraft.com/' + s.root + (f'#{hash}' if hash else '')
     def asset(s, p): return f'{s.up}assets/{p}'
     def other(s):
+        app = {'account/pdfdraft/': ('pdf', ''), 'account/ai/': ('ai', ''), 'quickdraft/': ('quick', ''), 'quickdraft/editor/': ('quick', 'editor'), 'fotodraft/': ('foto', '')}.get(s.path)
+        if app: return f'https://{app[0]}.effectdraft.com/{"ar/" if s.L == "en" else ""}{app[1]}'
         seg = s.path.split('/')[0]
         if seg in SUBS:  # subdomain pages: language twin lives on the same subdomain
             rest = s.path[len(seg) + 1:]
@@ -160,13 +164,12 @@ def nav(p, cur):
     # on phones the menu is three groups: the web apps with their icons, then the site, then the account
     head_ = lambda s_: f'<li class="m-only m-h" aria-hidden="true">{s_}</li>'
     tiles = ''.join(f'<a class="m-app" href="{h}">{suite_app_icon(k, 44)}<span>{n}</span></a>' for k, n, h in (
-        ('draftai', 'Draft AI', p.account('ai/')), ('quickdraft', 'QuickDraft', p.href('quickdraft/')), ('fotodraft', 'FotoDraft', p.href('fotodraft/')),
-        ('pdfdraft', 'PDFDraft', p.account('pdfdraft/')), ('draftfonts', p.t('Draft Fonts', 'الخطوط'), p.fonts()), ('effectdraft-suite', p.t('All your apps', 'كل تطبيقاتك'), p.account('apps/'))))
+        ('draftai', 'Draft AI', p.web_app('draftai')), ('quickdraft', 'QuickDraft', p.web_app('quickdraft')), ('fotodraft', 'FotoDraft', p.web_app('fotodraft')),
+        ('pdfdraft', 'PDFDraft', p.web_app('pdfdraft')), ('draftfonts', p.t('Draft Fonts', 'الخطوط'), p.fonts()), ('effectdraft-suite', p.t('All your apps', 'كل تطبيقاتك'), p.account('apps/'))))
     mtop = head_(p.t('On the web', 'على الويب')) + f'<li class="m-only m-apps">{tiles}</li>' + head_('EffectDraft')
     space = f'<li class="m-only"><a href="{p.href("suite/")}">{roll("EffectDraft Space")}</a></li>'
     mend = space + ''.join(f'<li class="m-only"><a href="{h}">{roll(n)}</a></li>' for n, h in ((p.t('Learn', 'تعلّم'), p.href('learn/')), (p.t('Help', 'المساعدة'), p.sub('help')))) + head_(p.t('Your account', 'حسابك'))
-    label = lambda k: p.t('Web apps', 'تطبيقات الويب') if k == 'web' else p.w(k)
-    li = ''.join(f'<li{" class=d-only" if k in ("web", "ai", "fonts", "suite") else ""}><a href="{p.fonts() if k == 'fonts' else p.href(h)}"{" aria-current=page" if cur == k else ""}>{roll(label(k))}</a></li>' for h, k in links)
+    li = ''.join(f'<li{" class=d-only" if k in ("web", "ai", "fonts", "suite") else ""}><a href="{p.fonts() if k == 'fonts' else p.web_app('quickdraft') if k == 'web' else p.href(h)}"{" aria-current=page" if cur == k else ""}>{roll(label(k))}</a></li>' for h, k in links)
     return f'''<header class="nav" id="nav">
 <div class="wrap">
 <a class="logo split" href="https://effectdraft.com/{p.root}" aria-label="{p.t("EffectDraft home", "الصفحة الرئيسية لـ EffectDraft")}"><span class="lg-a"><img src="{p.asset("brand/effectdraft-logo-white.svg")}" alt="EffectDraft" width="150" height="20"></span><span class="lg-b" aria-hidden="true"><img src="{p.asset("brand/effectdraft-logo-white.svg")}" alt="" width="150" height="20"></span></a>
@@ -907,18 +910,18 @@ def pdf_tool_card(p, tool):
              f'<span class="edh-ct">{t(en, ar)}</span><span class="edh-cd">{t(den, dar)}</span>')
     if not ok:
         return f'<span class="edh-card big" aria-disabled="true" data-pdf-card="{k}">{inner}</span>'
-    return f'<a class="edh-card big" href="{p.account("pdfdraft/")}#{k}" data-pdf-tool="{k}">{inner}</a>'
+    return f'<a class="edh-card big" href="{p.web_app('pdfdraft')}#{k}" data-pdf-tool="{k}">{inner}</a>'
 
 def search_index(p):
     """Everything the header search can find: apps, PDF tools, quick actions and pages."""
     t = p.t; rows = []
     for a in APPS:
-        href = p.account('pdfdraft/') if a['k'] == 'pdfdraft' else p.href('create/') if a['k'] == 'quickdraft' else p.href('apps/' + a['k'] + '/')
+        href = p.web_app('pdfdraft') if a['k'] == 'pdfdraft' else p.href('create/') if a['k'] == 'quickdraft' else p.href('apps/' + a['k'] + '/')
         rows.append({'t': a['n'], 's': t('App', 'تطبيق') + ' · ' + cat(p, a['cat']), 'h': href, 'k': 'app', 'c': a['c']})
     for tool in PDF_TOOLS:
         if tool[7]:
             rows.append({'t': t(tool[3], tool[4]), 's': 'PDFDraft · ' + t(tool[5], tool[6]),
-                         'h': p.account('pdfdraft/') + '#' + tool[0], 'k': 'pdf', 'c': '#FF5A4E'})
+                         'h': p.web_app('pdfdraft') + '#' + tool[0], 'k': 'pdf', 'c': '#FF5A4E'})
     for a in QD_ACTIONS:
         if a[4] and not a[0].startswith('pdf'):
             rows.append({'t': t(a[2], a[3]), 's': 'QuickDraft · ' + t(a[6], a[7]),
@@ -940,8 +943,8 @@ def draft_icon(k, size):
 
 def web_apps(p):
     """The apps in the top bar, in order: the web apps first, then the desktop apps people open most."""
-    return [('home', 'EffectDraft', p.account('home/')), ('draftai', 'Draft AI', p.account('ai/')), ('quickdraft', 'QuickDraft', p.href('quickdraft/')),
-            ('fotodraft', 'FotoDraft', p.href('fotodraft/')), ('pdfdraft', 'PDFDraft', p.account('pdfdraft/')), ('draftfonts', p.t('Draft Fonts', 'الخطوط'), p.fonts()),
+    return [('home', 'EffectDraft', p.account('home/')), ('draftai', 'Draft AI', p.web_app('draftai')), ('quickdraft', 'QuickDraft', p.web_app('quickdraft')),
+            ('fotodraft', 'FotoDraft', p.web_app('fotodraft')), ('pdfdraft', 'PDFDraft', p.web_app('pdfdraft')), ('draftfonts', p.t('Draft Fonts', 'الخطوط'), p.fonts()),
             ('filmdraft-pro', 'FilmDraft Pro', p.href('apps/filmdraft-pro/')),
             ('motiondraft-pro', 'MotionDraft Pro', p.href('apps/motiondraft-pro/')), ('vectordraft', 'VectorDraft', p.href('apps/vectordraft/'))]
 
@@ -1036,7 +1039,7 @@ def whatsnew_json(p, app):
     v, items = WHATSNEW[app]; t = p.t
     def href(h):
         if not h: return ''
-        if h == 'editor': return p.href('quickdraft/editor/')
+        if h == 'editor': return p.web_app('quickdraft', 'editor')
         return h
     data = {'app': app, 'v': v, 'items': [{'t': t(*a), 'h': t(*b), 'p': t(*c), 'img': p.asset('img/actions/' + img + '.jpg'), 'cta': t(*cta) if cta else '', 'href': href(h)}
                                           for a, b, c, img, cta, h in items]}
@@ -1077,7 +1080,7 @@ def hub_shell(p, active, main, aside='', title=('', ''), desc='', scripts=('suit
     shell = f'''<div class="edh eds" id="main" data-signin="{p.account('signin/')}">
 <div class="edh-splash first" aria-hidden="true">{e_mark(100, 'edh-emark splash')}</div>
 {app_bar(p, bar)}
-<header class="eds-top">{f'<a class="pd-brand" href="{p.href("quickdraft/")}">{suite_app_icon("quickdraft", 28)}<span>QuickDraft</span></a>' if bar == 'quickdraft' else f'<a class="eds-logo" href="{p.account("home/")}" aria-label="EffectDraft"><img src="{p.asset("brand/effectdraft-logo-white.svg")}" alt="EffectDraft" width="132" height="18"></a>'}
+<header class="eds-top">{f'<a class="pd-brand" href="{p.web_app('quickdraft')}">{suite_app_icon("quickdraft", 28)}<span>QuickDraft</span></a>' if bar == 'quickdraft' else f'<a class="eds-logo" href="{p.account("home/")}" aria-label="EffectDraft"><img src="{p.asset("brand/effectdraft-logo-white.svg")}" alt="EffectDraft" width="132" height="18"></a>'}
 <div class="edh-searchwrap eds-searchwrap"><label class="edh-search eds-search"><span class="edh-sic">{suite_icon("search", 18)}</span><input type="search" data-search autocomplete="off" placeholder="{t("Search EffectDraft", "دوّر في EffectDraft")}" aria-label="{t("Search EffectDraft", "دوّر في EffectDraft")}"></label>
 <div class="edh-searchpop" data-search-pop hidden></div></div>
 <div class="eds-acts"><a class="eds-pill line" href="{p.account('benefits/')}">{t("What you get", "إيه اللي بتاخده")}</a>
@@ -1140,9 +1143,9 @@ def action_art(p, k):
     return f'<img class="act-art" src="{p.asset("img/actions/" + k + ".jpg")}" alt="" loading="lazy" width="960" height="600">'
 
 def qd_href(p, k):
-    if k in ('post', 'flyer'): return f'{p.href("quickdraft/editor/")}?template={k}'
-    if k == 'removebg': return f'{p.href("fotodraft/")}?do=removebg'
-    return f'{p.account("pdfdraft/")}#{PDF_ACT[k]}' if k in PDF_ACT else f'{p.href("create/")}#{k}'
+    if k in ('post', 'flyer'): return f'{p.web_app('quickdraft', 'editor')}?template={k}'
+    if k == 'removebg': return f'{p.web_app('fotodraft')}?do=removebg'
+    return f'{p.web_app('pdfdraft')}#{PDF_ACT[k]}' if k in PDF_ACT else f'{p.href("create/")}#{k}'
 
 def qd_card(p, k, glyph, en, ar, ok, tab='quick', den='', dar='', color='#74AAFF'):
     """A Create card: a big picture with the action's name under it."""
@@ -1263,7 +1266,7 @@ def suite_web(L):
         where = t('Web and desktop', 'ويب وكمبيوتر') if k in on_web else t('Desktop', 'كمبيوتر')
         if k in on_web:
             btns = (f'<a class="eds-pill line sm" href="{p.href("apps/" + k + "/")}">{t("Details", "التفاصيل")}</a>'
-                    f'<a class="eds-pill blue sm" href="{p.account("pdfdraft/") if k == "pdfdraft" else p.href(k + "/")}">{t("Open", "افتح")}</a>')
+                    f'<a class="eds-pill blue sm" href="{p.web_app(k)}">{t("Open", "افتح")}</a>')
         else:
             why = t('Coming very soon, with EffectDraft Space', 'قادم قريبًا جدًا، مع EffectDraft Space') if first else later
             btns = (f'<span class="eds-soon">{why}</span>'
@@ -1328,12 +1331,12 @@ def suite_benefits(L, path='account/benefits/'):
 {hub_pills(pills, 'data-bpill')}
 <section class="edh-sec"><div class="edh-sh"><h2>{t("Featured benefits", "مزايا مميزة")}</h2></div><div class="eds-feats">
 {feat("foryou learn", "EffectDraft Learn", t("Build your skills, step by step", "طوّر مهاراتك خطوة بخطوة"), t("Short lessons for every app, in Arabic and English.", "دروس قصيرة لكل تطبيق، بالعربي والإنجليزي."), p.href("learn/"), t("Get started", "ابدأ"), tilebox(("filmdraft-pro", "fotodraft", "motiondraft-pro", "vectordraft")))}
-{feat("foryou essentials", "PDFDraft", t("Every PDF tool in your browser", "كل أدوات PDF في متصفحك"), t("Merge, split, organize, sign and convert, with nothing uploaded to run a tool.", "ادمج وقسّم ورتّب ووقّع وحوّل، من غير ما ترفع حاجة عشان الأداة تشتغل."), p.account("pdfdraft/"), t("Open PDFDraft", "افتح PDFDraft"), tilebox(("pdfdraft", "documentdraft", "layoutdraft", "draftfonts")))}</div></section>
+{feat("foryou essentials", "PDFDraft", t("Every PDF tool in your browser", "كل أدوات PDF في متصفحك"), t("Merge, split, organize, sign and convert, with nothing uploaded to run a tool.", "ادمج وقسّم ورتّب ووقّع وحوّل، من غير ما ترفع حاجة عشان الأداة تشتغل."), p.web_app('pdfdraft'), t("Open PDFDraft", "افتح PDFDraft"), tilebox(("pdfdraft", "documentdraft", "layoutdraft", "draftfonts")))}</div></section>
 <section class="edh-sec"><div class="edh-sh"><h2>{t("Creative essentials", "الأساسيات الإبداعية")}</h2><a class="eds-va" href="{p.account("apps/")}">{t("View all", "شوف الكل")}</a></div><div class="eds-esss">
 {ess("foryou essentials", suite_app_icon("effectdraft-suite", 48), "Draft AI", t("20 free answers a day from free models", "20 إجابة مجانية في اليوم من نماذج مجانية"), p.account("home/") + "#draft-ai", True)}
 {ess("foryou essentials", suite_app_icon("assetdraft", 48), t("Cloud files", "ملفات السحابة"), t("500 MB for PDFs, images and projects", "500MB لملفات PDF والصور والمشاريع"), p.account("files/"))}
 {ess("foryou essentials", suite_app_icon("draftfonts", 48), t("Draft Fonts", "الخطوط"), t("Font families and packs, Arabic included", "عائلات وباقات خطوط، والعربي منها"), p.fonts(), True)}
-{ess("essentials", suite_app_icon("quickdraft", 48), "QuickDraft", t("Resize, crop and convert in one step", "غيّر المقاس وقص وحوّل في خطوة واحدة"), p.href("quickdraft/"))}</div></section>
+{ess("essentials", suite_app_icon("quickdraft", 48), "QuickDraft", t("Resize, crop and convert in one step", "غيّر المقاس وقص وحوّل في خطوة واحدة"), p.web_app('quickdraft'))}</div></section>
 <section class="edh-sec"><div class="edh-sh"><h2>{t("Learn and community", "تعلّم ومجتمع")}</h2></div><div class="eds-esss">
 {ess("learn", suite_app_icon("documentdraft", 48), t("Help", "المساعدة"), t("Answers for every app", "إجابات لكل تطبيق"), "https://help.effectdraft.com/" + p.root)}
 {ess("learn community", suite_app_icon("interfacedraft", 48), t("Community", "المجتمع"), t("Ask and share with others", "اسأل وشارك مع غيرك"), "https://community.effectdraft.com/" + p.root)}
@@ -1361,11 +1364,11 @@ def quickdraft_web(L, path='create/'):
                f'</span><span class="cr-cap"><span class="cr-t">{t("Ask Draft AI", "اسأل Draft AI")}</span><span class="cr-note ok">{t("Free models", "نماذج مجانية")}</span></span></a>')
     main = f'''
 <div class="qd-head"><h1 class="eds-h1 big">{t("Explore new ways to create", "اكتشف طرق جديدة للإنشاء")}</h1>
-<a class="eds-pill blue" href="{p.href("quickdraft/editor/")}">{suite_icon("plus", 18)}{t("Start a design", "ابدأ تصميم")}</a></div>
+<a class="eds-pill blue" href="{p.web_app('quickdraft', 'editor')}">{suite_icon("plus", 18)}{t("Start a design", "ابدأ تصميم")}</a></div>
 {hub_pills(pills, 'data-ctab')}
 {row("quick", t("Edit your images in one step", "عدّل صورك في خطوة واحدة"), ("resize", "crop", "convert", "removebg"))}
 <div data-ctabk="ai">{eds_row(ai_card, t("Try Draft AI", "جرّب Draft AI"), p.account("home/") + "#draft-ai", va)}</div>
-{row("pdf", t("PDF in your browser", "PDF في متصفحك"), ("pdf-merge", "pdf-images", "pdf-organize", "pdf-text"), p.account("pdfdraft/"))}
+{row("pdf", t("PDF in your browser", "PDF في متصفحك"), ("pdf-merge", "pdf-images", "pdf-organize", "pdf-text"), p.web_app('pdfdraft'))}
 {row("quick", t("Video and motion", "فيديو وموشن"), ("gif", "trim"))}
 {row("templates", t("Start from a template", "ابدأ من قالب"), ("post", "flyer"))}
 <section class="qd-tool" data-tool hidden>
@@ -1399,10 +1402,10 @@ def ai_studio(L):
               (t("Give me 10 titles for a YouTube video about ", "اديني 10 عناوين لفيديو يوتيوب عن "), t("Video titles", "عناوين فيديو")),
               (t("Write Arabic captions for a post about ", "اكتب كابشن عربي لبوست عن "), t("Post captions", "كابشن بوست")),
               (t("Plan a 3-slide presentation about ", "خطط عرض تقديمي 3 شرايح عن "), t("Slide plan", "خطة شرايح"))]
-    shell = f'''<div class="edh eds studio" id="main" data-signin="{p.account('signin/')}" data-studio data-editor="{p.href('quickdraft/editor/')}">
+    shell = f'''<div class="edh eds studio" id="main" data-signin="{p.account('signin/')}" data-studio data-editor="{p.web_app('quickdraft', 'editor')}">
 {SPLASH.format(suite_app_icon("draftai", 100))}
 {app_bar(p, 'draftai')}
-<header class="pd-top"><a class="pd-brand" href="{p.account('ai/')}">{suite_app_icon("draftai", 28)}<span>Draft AI</span></a>
+<header class="pd-top"><a class="pd-brand" href="{p.web_app('draftai')}">{suite_app_icon("draftai", 28)}<span>Draft AI</span></a>
 <nav class="pd-nav"><button type="button" class="pn-i on" data-nav="generate">{t("Generate", "ولّد")}</button><button type="button" class="pn-i" data-nav="history">{t("History", "السجل")}</button><button type="button" class="pn-i" data-nav="collections">{t("Collections", "المجموعات")}</button></nav>
 <div class="eds-acts" style="margin-inline-start:auto">{help_and_bell(p)}{account_menu(p)}</div></header>
 <div class="st-body-wrap">
@@ -1448,7 +1451,7 @@ def quickdraft_editor(L):
     shell = f'''<div class="edh eds qde" id="main" data-signin="{p.account('signin/')}" data-qde data-photos="{p.asset('img/photos/')}">
 {SPLASH.format(suite_app_icon("quickdraft", 100))}
 {app_bar(p, 'quickdraft')}
-<header class="pd-top qe-top"><a class="pd-brand" href="{p.href('quickdraft/')}">{suite_app_icon("quickdraft", 28)}<span>QuickDraft</span></a>
+<header class="pd-top qe-top"><a class="pd-brand" href="{p.web_app('quickdraft')}">{suite_app_icon("quickdraft", 28)}<span>QuickDraft</span></a>
 <input class="qe-name" data-name aria-label="{t("Design name", "اسم التصميم")}" maxlength="80">
 <span class="qe-tools"><button type="button" class="hd-ib" data-undo aria-label="{t("Undo", "تراجع")}" title="{t("Undo", "تراجع")} (Ctrl Z)">↶</button><button type="button" class="hd-ib" data-redo aria-label="{t("Redo", "إعادة")}" title="{t("Redo", "إعادة")} (Ctrl Y)">↷</button>
 <span class="hd-wrap"><button type="button" class="qe-tb" data-dd="qe-rs" aria-expanded="false">{t("Resize", "غيّر المقاس")} <small data-sizev></small>{suite_icon("chevronDown", 14)}</button><span class="qe-pop" data-dd-pop="qe-rs" data-rspop hidden></span></span>
@@ -1482,7 +1485,7 @@ def pdf_tool_tile(p, tool):
     inner = f'<span class="pt-h">{suite_icon(glyph, 20)}<b>{t(en, ar)}</b></span><span class="pt-d">{t(den, dar)}</span>'
     if not ok:
         return f'<span class="pt" aria-disabled="true" data-pdf-card="{k}">{inner}<em>{t("Coming soon", "قادم قريبًا")}</em></span>'
-    return f'<a class="pt" href="{p.account("pdfdraft/")}#{k}" data-pdf-tool="{k}">{inner}</a>'
+    return f'<a class="pt" href="{p.web_app('pdfdraft')}#{k}" data-pdf-tool="{k}">{inner}</a>'
 
 def pdfdraft_page(L):
     """PDFDraft on the web (account.effectdraft.com/pdfdraft/), arranged like a PDF web app: the EffectDraft app bar stays
@@ -1560,7 +1563,7 @@ def pdfdraft_page(L):
     shell = f'''<div class="edh eds pdfapp" id="main" data-signin="{p.account('signin/')}">
 {SPLASH.format(suite_app_icon("pdfdraft", 100))}
 {app_bar(p, 'pdfdraft')}
-<header class="pd-top"><a class="pd-brand" href="{p.account('pdfdraft/')}">{suite_app_icon("pdfdraft", 28)}<span>PDFDraft</span></a>
+<header class="pd-top"><a class="pd-brand" href="{p.web_app('pdfdraft')}">{suite_app_icon("pdfdraft", 28)}<span>PDFDraft</span></a>
 <button type="button" class="pd-burger" data-pdfmenu aria-expanded="false" aria-label="{t("Menu", "القائمة")}">{suite_icon("list", 22)}</button>
 <nav class="pd-nav" data-pdfmenu-pop aria-label="PDFDraft">{nav}</nav>
 <div class="edh-searchwrap pd-search"><label class="edh-search eds-search sm"><span class="edh-sic">{suite_icon("search", 18)}</span><input type="search" data-search autocomplete="off" placeholder="{t("Search tools", "دوّر في الأدوات")}" aria-label="{t("Search tools", "دوّر في الأدوات")}"></label><div class="edh-searchpop" data-search-pop hidden></div></div>
