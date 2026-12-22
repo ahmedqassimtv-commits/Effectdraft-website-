@@ -5,6 +5,7 @@
 //   TURNSTILE_SECRET (optional; enforced only when set and a token is supplied/required by config)
 import { EMAILS } from './email-templates.js';
 import { handleAi } from './ai.js';
+import { serveFilm } from './film.js';
 import { mustSign, signTerms, signaturesOf, dropSignatures, signatureList, SIGNATURES_SECTION } from './terms.js';
 const COOKIE = 'ed_session';
 const OLD_COOKIE = '__Host-ed_session';
@@ -1627,6 +1628,7 @@ document.getElementById('b').onclick=async()=>{const r=await fetch('/api/device/
 document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع للبرنامج.':(r.status===401?'سجل دخولك الأول: <a href="/api/auth/google?next=/activate?code=${code}">دخول بـ Google</a>':'الكود غلط أو انتهى، اطلب كود جديد من البرنامج.');};
 </script></body></html>`, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', ...SEC_HEADERS, 'Content-Security-Policy': PAGE_CSP } });
     }
+    if (path.startsWith('/assets/film/')) return serveFilm(req, env);
     if (!path.startsWith('/api/')) return env.ASSETS.fetch(req);
 
     const ip = req.headers.get('CF-Connecting-IP') || 'unknown';

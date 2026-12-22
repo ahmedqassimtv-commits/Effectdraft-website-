@@ -282,8 +282,13 @@ def home(L):
 <h1 class="text-shine">{p.w("tagline")}</h1>
 <p>{t("EffectDraft makes FilmDraft Pro, MotionDraft Pro, FotoDraft and sixteen more creative apps, all on one engine of our own.", "EffectDraft تصنع FilmDraft Pro وMotionDraft Pro وFotoDraft وستة عشر تطبيقًا إبداعيًا آخر، كلها على محرك واحد صنعناه بأنفسنا.")}</p>
 <div class="row"><a class="btn" href="{p.href("apps/")}">{t("Explore the apps", "اكتشف التطبيقات")}</a><a class="btn ghost" href="{p.fonts()}">{t("Browse Draft Fonts", "تصفح Draft Fonts")}</a></div>
+<button class="film-again" id="watchFilm" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>{t("Watch the film", "شاهد الفيلم")}</button>
 </div>
 <div class="hero-end"><div class="wrap"><h2>{t("Nineteen apps. One engine.", "تسعة عشر تطبيقًا. محرك واحد.")}</h2><p>{t("Video, motion, photo, design, documents and 3D, all made by EffectDraft.", "فيديو وموشن وصور وتصميم ومستندات وثلاثي الأبعاد، كلها من صنع EffectDraft.")}</p></div></div>
+<div class="film" id="film" hidden data-wide="{p.asset("film/showreel-1.mp4")}" data-tall="{p.asset("film/showreel-1-phone.mp4")}">
+<video playsinline muted preload="auto" disablepictureinpicture aria-label="{t("EffectDraft film, 15 seconds: the logo is drawn, animated, edited, modelled in 3D and built from the nineteen app icons", "فيلم EffectDraft، 15 ثانية: الشعار يُرسم ويتحرّك ويُمنتج ويتجسّم ثم يتكوّن من أيقونات التطبيقات التسعة عشر")}"></video>
+<div class="film-bar"><button type="button" class="film-btn round" data-sound aria-pressed="false" data-on="{t("Turn sound on", "شغّل الصوت")}" data-off="{t("Turn sound off", "أوقف الصوت")}" aria-label="{t("Turn sound on", "شغّل الصوت")}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.500z"/><path class="on" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button><button type="button" class="film-btn" data-skip>{t("Skip", "تخطي")}</button></div>
+</div>
 </div>
 </section>
 
@@ -380,7 +385,7 @@ def home(L):
 </div>
 </section>
 </main>
-''' + foot(p, ['home.js', 'fluid.js'])
+''' + foot(p, ['home.js', 'film.js', 'fluid.js'])
     write(p, body)
 
 # ---------------- inner pages ----------------
