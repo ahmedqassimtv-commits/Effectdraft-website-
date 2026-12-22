@@ -2,7 +2,6 @@
   "description": "EffectDraft website — effectdraft.com on Cloudflare Workers",
   "devDependencies": {
     "border-beam": "^1.4.1",
-    "bot-avatars": "^0.2.2",
     "distortion-waves": "^0.1.0",
     "esbuild": "^0.28.2",
     "html-minifier-terser": "^7.2.0",
@@ -10,7 +9,6 @@
     "lucide-react": "^1.95.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "thinking-orbs": "^0.3.2",
     "voice-glow": "^0.2.1",
     "wrangler": "^4.176.0"
   },

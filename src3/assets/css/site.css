@@ -239,11 +239,11 @@ a:focus-visible .roll.ch .c,a.tap .roll.ch .c{transform:translateY(-125%)}
 section.strip{padding-bottom:44px;margin-bottom:-20px}
 section.strip.marq-js .marq{animation:none}
 .strip p{text-align:center;color:var(--sub);font-size:15px;margin-bottom:28px}
-.marq{display:flex;gap:14px;width:max-content;animation:marq 60s linear infinite;will-change:transform}
+.marq{display:flex;gap:12px;width:max-content;animation:marq 60s linear infinite}
 .marq.rev{animation-direction:reverse;margin-top:14px}
 .strip:hover .marq{animation-play-state:paused}
 @keyframes marq{to{transform:translateX(-50%)}}
-.chip-app{display:flex;align-items:center;gap:12px;padding:10px 18px 10px 10px;border-radius:16px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);font-weight:500;font-size:15px;white-space:nowrap}
+.chip-app{display:flex;align-items:center;gap:12px;padding:12px 22px 12px 12px;border-radius:20px;background:var(--card);border:1px solid var(--line);font-weight:600;font-size:16px;line-height:24px;white-space:nowrap}.chip-app .tile{border-radius:0;flex:none;shape-rendering:geometricPrecision}
 .tile{display:block;border-radius:22.3%;flex:none}
 
 .flag{position:relative;transition:background-color .8s}
@@ -479,8 +479,7 @@ a.app{color:inherit}
 .tile{transform:perspective(420px) rotateX(var(--trx,0deg)) rotateY(var(--try,0deg)) translateY(var(--tl,0px));transition:transform .7s cubic-bezier(.34,1.4,.5,1)}
 .tile .gl{transform:translate(var(--gx,0px),var(--gy,0px));transition:transform .7s cubic-bezier(.34,1.4,.5,1)}
 .lean-on .tile,.lean-on .tile .gl{transition-duration:.18s;transition-timing-function:ease-out}
-.chip-app{transition:background .3s,transform .3s var(--ease)}
-.chip-app:hover{background:var(--card2);transform:translateY(-2px);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 60%,transparent),0 12px 30px -16px var(--c)}
+.chip-app:hover{background:var(--card2);border-color:color-mix(in srgb,var(--c) 70%,transparent)}
 .plan{transition:transform .4s var(--ease),box-shadow .35s}
 .plan:hover{transform:translateY(-6px)}
 .box:hover{transform:translateY(-3px)}
@@ -839,7 +838,7 @@ button:disabled,[aria-disabled="true"]{cursor:not-allowed}
 .btn{transition:transform .2s,scale .12s var(--ease)}
 .nav .btn{transition:transform .35s var(--ease),box-shadow .35s,scale .12s var(--ease)}
 .app{transition:transform .35s cubic-bezier(.2,.7,.2,1),box-shadow .35s,background .3s,scale .12s var(--ease)}
-.chip-app{transition:background .3s,transform .3s var(--ease),box-shadow .3s,scale .12s var(--ease)}
+.chip-app{transition:background-color .35s var(--ease),border-color .35s var(--ease)}
 .box{transition:box-shadow .3s,transform .35s var(--ease),opacity .3s,background .3s,scale .12s var(--ease)}
 .nav ul a{transition:color .3s,scale .12s var(--ease)}
 .foot a{transition:color .2s,transform .3s var(--ease),scale .12s var(--ease)}
@@ -962,7 +961,7 @@ html:not(.js) .reveal,html:not(.js) .app{opacity:1;transform:none}
 .promises .pr{display:flex;flex-direction:column;gap:8px;padding:22px;border-radius:18px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
 .promises .pr svg{color:#74AAFF;margin-bottom:6px}.promises .pr b{font-size:17px;font-weight:700}.promises .pr span{color:var(--sub);font-size:14.5px;line-height:1.6}
 @media (max-width:900px){.promises .pr-grid{grid-template-columns:1fr}}
-.code{grid-template-columns:repeat(6,minmax(0,1fr))}.code input{min-width:0;box-sizing:border-box}@media (max-width:420px){.code{gap:6px}}
+.code{grid-template-columns:repeat(6,minmax(0,1fr))}.code input{min-width:0;box-sizing:border-box}@media (max-width:420px){.code{gap:8px}}
 
 /* Spacing rules (measured by tools/ui_geometry.py): one height for the header's
    buttons, 8px at least between controls, and nothing wider than its column */

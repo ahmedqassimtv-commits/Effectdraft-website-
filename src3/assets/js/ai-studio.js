@@ -68,9 +68,9 @@ function drawModels() {
     ${face(m.id, 28)}<span class="st-mt"><b>${esc(m.label)}</b><small>${esc(AR ? m.noteAr : m.note)}</small></span></button>`; };
   $('[data-models]').innerHTML = models.map(row).join('');
   const two = models.filter(m => m.id !== prefs.model && m.id !== 'auto' && (!eyes || m.vision));
-  dress();
   if (!two.some(m => m.id === prefs.model2)) prefs.model2 = two[0]?.id || '';
   $('[data-model2]').innerHTML = two.map(m => `<option value="${esc(m.id)}"${m.id === prefs.model2 ? ' selected' : ''}>${esc(m.label)}</option>`).join('');
+  $('[data-vabot]').innerHTML = face(prefs.model, 36);
   $('[data-mname]').textContent = byId(prefs.model).label + (prefs.compare ? ' + ' + byId(prefs.model2).label : '');
   bar();
 }
@@ -94,29 +94,45 @@ async function loadModels() {
   drawModels();
 }
 
-// ---------- faces and movement (src3/fx): the page works the same when they do not load ----------
-// every model has its own bot: hopping while it writes, asleep when no answer came
-const BOT = [['gemma', 'clover'], ['ultra', 'mech'], ['glm', 'cloud'], ['super', 'droid'], ['lightning', 'star'], ['flint', 'hexagon'], ['auto', 'circle'], ['openrouter/free', 'circle']];
-const face = (id, size, state = 'default', still = false) => `<span class="st-face" style="--s:${size}px;--c:${esc(byId(id).color)}" data-bot="${(BOT.find(b => id.includes(b[0])) || [0, 'pebble'])[1]}" data-size="${size}" data-state="${state}"${still ? ' data-still' : ''} aria-hidden="true"></span>`;
-const ORB = { sent: 'connecting', thinking: 'solving', switch: 'searching' };
-let fx = null; const worn = new Map();
-function dress() {
-  if (!fx) return;
-  for (const [el, part] of worn) if (!el.isConnected) { part.end(); worn.delete(el); }
-  $$('[data-bot]:not([data-on])').forEach(el => { const d = el.dataset; d.on = ''; worn.set(el, fx.mount(el, 'bot', { type: d.bot, size: +d.size, state: d.state, color: el.style.getPropertyValue('--c'), theme: 'dark', paused: 'still' in d, interactive: !('still' in d), seed: Math.random() })); });
-  $$('[data-orb]:not([data-on])').forEach(el => { el.dataset.on = ''; worn.set(el, fx.mount(el, 'orb', { state: el.dataset.orb, size: 64, theme: 'dark' })); });
+// ---------- the characters ----------
+// Each model is a small character made of the EffectDraft mark: its square, its slanted cut (one up for every four along)
+// and the colours of our apps. They look at the pointer, blink, hop while they write, and sleep when no answer came.
+const BODY = {
+  auto: { d: 'M17 15H83V25L56 42H83V53L56 70H83V81H17Z', eyes: [27, 43, 47] },                // the mark itself, with fingers
+  gemma: { d: 'M17 15H83V43L50 63H83V81H17Z', eyes: [36, 60, 31] },                             // one cut: a mouth wide open
+  ultra: { d: 'M17 9L40 28H60L83 9V81H17Z', eyes: [37, 63, 50] },                             // two cuts at the top: ears
+  glm: { d: 'M17 46A15 15 0 0 1 35 28A18 18 0 0 1 67 28A15 15 0 0 1 83 46V81H17Z', eyes: [38, 62, 53] }, // round shoulders
+  super: { d: 'M19 31H81V81H19Z', eyes: [38, 62, 53], extra: '<path class="bd-line" d="M50 28V15"/><circle class="bd-tip" cx="50" cy="12" r="6"/>' },
+  lightning: { d: 'M36 15H91L66 81H11Z', eyes: [43, 63, 45] },                                  // leaning into a run
+  flint: { d: 'M50 11L83 30V63L50 81L17 63V30Z', eyes: [38, 62, 45] },
+  other: { d: 'M50 17A31 31 0 1 1 49.900 17Z', eyes: [39, 61, 45] },
+};
+const KIND = [['gemma', 'gemma'], ['ultra', 'ultra'], ['glm', 'glm'], ['super', 'super'], ['lightning', 'lightning'], ['flint', 'flint'], ['auto', 'auto'], ['openrouter/free', 'auto']];
+document.body.insertAdjacentHTML('beforeend', '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="bdLight" x1=".15" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".42" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#0a1030" stop-opacity=".42"/></linearGradient></defs></svg>');
+const face = (id, size, state = 'default') => {
+  const b = BODY[(KIND.find(k => String(id).includes(k[0])) || [0, 'other'])[1]], [l, r, y] = b.eyes, eye = x => `<g class="bd-eye"><rect x="${x - 5}" y="${y - 7}" width="10" height="14" rx="5"/><circle cx="${x + 1.600}" cy="${y - 2.800}" r="1.900"/></g><path class="bd-shut" d="M${x - 5} ${y}q5 4 10 0"/>`;
+  return `<span class="st-face" style="--s:${size}px;--c:${esc(byId(id).color)};--d:${(-Math.random() * 4).toFixed(2)}s" data-state="${state}" aria-hidden="true"><svg viewBox="0 0 100 100"><ellipse class="bd-shade" cx="50" cy="95" rx="25" ry="3.500"/><g class="bd-all"><path class="bd-feet" d="M36 82V91M62 82V91"/>${b.extra || ''}<path class="bd-body" d="${b.d}"/><path class="bd-light" d="${b.d}"/><g class="bd-eyes">${eye(l)}${eye(r)}</g></g></svg></span>`;
+};
+// while an answer has not begun: three lines with the cut at their end, being drafted
+const WAIT = { sent: 'drawing', thinking: 'solving', switch: 'searching' };
+if (matchMedia('(hover: hover) and (pointer: fine)').matches && !window.EDPrefs?.less() && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  let at = null; // the eyes follow the pointer
+  addEventListener('pointermove', e => { const go = !at; at = e; if (go) requestAnimationFrame(() => { const { clientX: x, clientY: y } = at; at = null;
+    $$('.st-face').forEach(f => { const q = f.getBoundingClientRect(); if (!q.width || q.bottom < 0 || q.top > innerHeight) return; const dx = x - q.left - q.width / 2, dy = y - q.top - q.height / 2, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 140); f.style.setProperty('--ex', (dx / d * 5 * k).toFixed(2) + 'px'); f.style.setProperty('--ey', (dy / d * 4 * k).toFixed(2) + 'px'); }); }); }, { passive: true });
 }
+let fx = null;
 
 // ---------- the message box ----------
 const promptEl = $('[data-prompt]'), goEl = $('[data-gen]'), scroller = $('[data-view=generate]'), feed = $('[data-feed]');
 let attached = { picture: null, files: [] }, reading = 0;
 const runs = new Map(); // conversation id → AbortController while its answer is being written
-const DRAFT = 'ed-ai-draft';
+const DRAFT = 'ed-ai-draft', Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+let glow = null, ear = null;
 function bar() {
   const busy = !!chat && runs.has(chat.id), n = prefs.compare && prefs.model2 ? 2 : 1, size = compose(promptEl.value, attached.files).length;
-  goEl.innerHTML = icon(busy ? 'stop' : 'send') + `<span>${busy ? T('Stop', 'وقّف') : T('Send', 'ابعت')}</span>`;
+  if (goEl.dataset.is !== String(busy)) { goEl.dataset.is = busy; goEl.innerHTML = icon(busy ? 'stop' : 'send') + `<span>${busy ? T('Stop', 'وقّف') : T('Send', 'ابعت')}</span>`; }
   goEl.classList.toggle('stop', busy);
-  glow?.set({ writing: busy }); glow?.el.classList.toggle('busy', busy);
+  phase();
   const empty = !promptEl.value.trim() && !attached.picture && !attached.files.length, over = size > limits.message, out = left != null && left < n;
   goEl.disabled = !busy && (empty || over || out || reading > 0 || configured === false);
   const note = $('[data-cost]');
@@ -125,6 +141,18 @@ function bar() {
     : out ? (left ? T('Comparing needs 2 answers and you have 1 left today.', 'المقارنة محتاجة إجابتين، وفاضلالك واحدة النهاردة.') : errorText('daily_limit'))
     : [left == null ? '' : (n => T(`${n} left today. A failed answer is not counted.`, `فاضلالك ${n} النهاردة. الإجابة اللي بتفشل ما بتتحسبش.`))(count(left, 'free answer', ['إجابة', 'إجابتين', 'إجابات'])), notice].filter(Boolean).join(' ')
       || T('Draft AI can be wrong. Check what matters.', 'Draft AI ممكن يغلط. راجع المهم.');
+}
+// the card says what is happening: tap to speak, listening, one moment, writing
+const caption = $('[data-caption]'); let captionNext = '', captionWait = 0;
+function swapCaption(v) {
+  if (v === (captionNext || caption.textContent)) return;
+  captionNext = v; clearTimeout(captionWait); caption.classList.remove('is-enter-start'); caption.classList.add('is-exit');
+  captionWait = setTimeout(() => { caption.textContent = v; captionNext = ''; caption.classList.remove('is-exit'); caption.classList.add('is-enter-start'); void caption.offsetHeight; caption.classList.remove('is-enter-start'); }, 150);
+}
+function phase() {
+  const busy = !!chat && runs.has(chat.id), first = busy && !answersOf(chat).some(a => a.state === 'write' && (a.text || a.step === 'writing')), box = $('.st-pb');
+  glow?.set({ writing: busy && !first, thinking: first }); glow?.el.classList.toggle('busy', busy); root.dataset.phase = box.dataset.phase = ear ? 'listening' : first ? 'thinking' : busy ? 'writing' : 'idle';
+  swapCaption(ear ? T('Listening…', 'بسمعك…') : first ? T('One moment', 'لحظة واحدة') : busy ? T('Writing…', 'بكتب…') : Speech ? T('Tap to speak', 'دوس واتكلم') : T('Type your message', 'اكتب رسالتك'));
 }
 function drawAttached() {
   const p = attached.picture, box = $('[data-att]');
@@ -179,17 +207,21 @@ main.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); })
 main.addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); over = 0; main.classList.remove('drop'); showView('generate'); attach([...e.dataTransfer.files]); });
 
 // speaking instead of typing: the browser writes what is said, and the glow follows the voice
-const micEl = $('[data-mic]'), Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+const micEl = $('[data-mic]');
 const quiet = matchMedia('(pointer: coarse)').matches; // phones give the microphone to one of them only
-let glow = null, ear = null, voice = 0;
-const hear = on => { micEl.classList.toggle('on', on); micEl.setAttribute('aria-pressed', String(on)); micEl.setAttribute('aria-label', on ? T('Stop listening', 'وقّف الاستماع') : T('Speak your message', 'اتكلم بدل ما تكتب')); glow?.set({ listening: on }); };
+let voice = 0;
+const hear = on => { micEl.classList.toggle('on', on); micEl.setAttribute('aria-pressed', String(on)); micEl.setAttribute('aria-label', on ? T('Stop listening', 'وقّف الاستماع') : T('Speak your message', 'اتكلم بدل ما تكتب')); glow?.set({ listening: on }); heard.hidden = !on; heard.textContent = ''; promptEl.classList.toggle('off', on); phase(); };
+// what is said, word by word as it is heard; the words are in the message box too
+const heard = $('[data-heard]');
+const hearWords = said => { const w = said.split(/\s+/).filter(Boolean), now = [...heard.children]; now.slice(w.length).forEach(x => x.remove());
+  w.forEach((x, i) => { if (now[i]) { if (now[i].textContent !== x + ' ') now[i].textContent = x + ' '; return; } const s = document.createElement('span'); s.className = 't-stream-w'; s.textContent = x + ' '; heard.append(s); void s.offsetHeight; s.classList.add('is-in'); }); heard.scrollTop = heard.scrollHeight; };
 if (!Speech) { micEl.setAttribute('aria-disabled', 'true'); micEl.title = T('This browser cannot turn speech into text. Chrome, Edge and Safari can.', 'المتصفح ده ما بيحوّلش الكلام لنص. Chrome وEdge وSafari بيقدروا.'); }
 micEl.addEventListener('click', () => {
   if (!Speech) { toast(micEl.title); return; }
   if (ear) { ear.stop(); return; }
   const before = promptEl.value.replace(/\s+$/, ''); let final = '';
   ear = new Speech(); ear.lang = prefs.language === 'en' ? 'en-US' : prefs.language === 'ar' || AR ? 'ar-EG' : 'en-US'; ear.interimResults = true; ear.continuous = !quiet;
-  ear.onresult = e => { let now = ''; for (let i = e.resultIndex; i < e.results.length; i++) { if (e.results[i].isFinal) final += e.results[i][0].transcript; else now += e.results[i][0].transcript; } voice = 1; setPrompt([before, (final + now).trim()].filter(Boolean).join(' ')); };
+  ear.onresult = e => { let now = ''; for (let i = e.resultIndex; i < e.results.length; i++) { if (e.results[i].isFinal) final += e.results[i][0].transcript; else now += e.results[i][0].transcript; } voice = 1; const all = [before, (final + now).trim()].filter(Boolean).join(' '); setPrompt(all); hearWords(all); };
   ear.onspeechstart = () => { voice = 1; };
   ear.onerror = e => { if (e.error === 'aborted') return; toast(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? T('The microphone is not allowed. Allow it for this site in your browser, then try again.', 'الميكروفون مش مسموح. اسمح بيه للموقع ده من المتصفح وجرّب تاني.') : e.error === 'no-speech' ? T('Nothing was heard. Try again.', 'ما سمعتش حاجة. جرّب تاني.') : T('Listening stopped. Try again.', 'الاستماع وقف. جرّب تاني.')); };
   ear.onend = () => { ear = null; hear(false); promptEl.focus(); };
@@ -213,15 +245,15 @@ function answerHtml(a, slot, turn) {
   const foot = writing ? '' : bad ? `<footer>${help}${act('refresh', T('Send again', 'ابعت تاني'), 'data-again')}</footer>`
     : `<footer>${a.cut ? act('arrowDown', T('Continue', 'كمّل'), 'data-more') : ''}${two ? act('sparkle', turn.slots[turn.pick] === slot ? T('Continuing from this one', 'هنكمّل من دي') : T('Continue from this one', 'كمّل من دي'), 'data-pick', `aria-pressed="${turn.slots[turn.pick] === slot}"`) : ''}
       ${act('copy', T('Copy', 'انسخ'), 'data-copy')}${act('refresh', T('Try again', 'جرّب تاني'), 'data-again')}${act('library', T('Collect', 'أضف لمجموعة'), 'data-tocol')}${act('pen', T('Design in QuickDraft', 'صمّمه في QuickDraft'), 'data-toqd')}</footer>`;
-  return `<article class="st-ans${bad ? ' bad' : ''}${writing ? ' writing' : ''}" data-aid="${a.id}"><header>${face(a.model, 32, writing ? 'working' : bad ? 'sleeping' : 'default', !writing)}<span class="st-who"><b>${esc(a.label || m.label)}</b><small data-sub>${esc(sub)}</small></span>${pager}
+  return `<article class="st-ans${bad ? ' bad' : ''}${writing ? ' writing' : ''}" data-aid="${a.id}"><header>${face(a.model, 32, writing ? 'working' : bad ? 'sleeping' : 'default')}<span class="st-who"><b>${esc(a.label || m.label)}</b><small data-sub>${esc(sub)}</small></span>${pager}
     ${writing || bad ? '' : `<button type="button" class="hd-ib sm st-star${a.star ? ' on' : ''}" data-star aria-pressed="${!!a.star}" aria-label="${T('Star', 'نجمة')}">★</button>`}</header>
-    <div class="st-body">${a.text ? format(a.text) : bad ? `<p>${esc(errorText(a.error, a.info))}</p>` : `<span class="st-orb" data-orb="${ORB[a.step] || ORB.sent}" aria-hidden="true"><span class="st-dots"><i></i><i></i><i></i></span></span>`}${!writing && !bad && a.stopped ? `<p class="st-cut">${T('You stopped it here.', 'إنت وقّفتها هنا.')}</p>` : !writing && !bad && a.cut ? `<p class="st-cut">${T('The answer stopped before its end.', 'الإجابة وقفت قبل ما تخلص.')}</p>` : ''}</div>${foot}</article>`;
+    <div class="st-body">${a.text ? format(a.text) : bad ? `<p>${esc(errorText(a.error, a.info))}</p>` : `<span class="st-wait" data-wait="${WAIT[a.step] || WAIT.sent}" style="--c:${esc(m.color)}" aria-hidden="true"><i></i><i></i><i></i></span>`}${!writing && !bad && a.stopped ? `<p class="st-cut">${T('You stopped it here.', 'إنت وقّفتها هنا.')}</p>` : !writing && !bad && a.cut ? `<p class="st-cut">${T('The answer stopped before its end.', 'الإجابة وقفت قبل ما تخلص.')}</p>` : ''}</div>${foot}</article>`;
 }
 const turnInner = t => `<div class="st-q"><div class="st-qb">${t.thumb ? `<img src="${esc(t.thumb)}" alt="${T('The picture you sent', 'الصورة اللي بعتها')}">` : ''}${t.files.map(f => `<span class="st-qf">${icon('note')}<span dir="auto">${esc(f.name)}</span></span>`).join('')}${t.prompt ? `<p dir="auto">${esc(t.prompt)}</p>` : ''}</div>
   <div class="st-qa">${act('pen', T('Edit', 'عدّل'), 'data-edit')}${act('copy', T('Copy', 'انسخ'), 'data-qcopy')}</div></div>
   <div class="st-as${t.slots.length > 1 ? ' two' : ''}">${t.slots.map(s => answerHtml(shown(s), s, t)).join('')}</div>`;
 const nodeOf = t => feed.querySelector(`[data-tid="${t.id}"]`);
-function drawTurn(t) { let n = nodeOf(t); if (!n) { n = document.createElement('section'); n.className = 'st-turn'; n.dataset.tid = t.id; feed.append(n); } n.innerHTML = turnInner(t); dress(); }
+function drawTurn(t) { let n = nodeOf(t); if (!n) { n = document.createElement('section'); n.className = 'st-turn'; n.dataset.tid = t.id; feed.append(n); } n.innerHTML = turnInner(t); }
 function drawChat() { feed.innerHTML = ''; chat.turns.forEach(drawTurn); $('[data-empty]').hidden = chat.turns.length > 0; root.classList.toggle('talking', chat.turns.length > 0); drawModels(); }
 
 // the page follows the answer only while its end is on screen
@@ -252,8 +284,8 @@ async function write(c, t, slot, a, ask, signal, before = '') {
   const sub = s => { if (c === chat) { const n = feed.querySelector(`[data-aid="${a.id}"] [data-sub]`); if (n) n.textContent = s; } };
   try {
     const r = await send(ask, {
-      state: s => { a.step = s; sub(STATE[s] || ''); const o = c === chat && feed.querySelector(`[data-aid="${a.id}"] [data-orb]`); if (o) worn.get(o)?.set({ state: ORB[s] || ORB.sent }); },
-      start: h => { a.model = h.model; a.label = h.label; a.fellBack = h.fellBack; a.step = 'writing'; if (c === chat && !before) drawTurn(t); if (follow) toEnd(); },
+      state: s => { a.step = s; sub(STATE[s] || ''); const o = c === chat && feed.querySelector(`[data-aid="${a.id}"] [data-wait]`); if (o) o.dataset.wait = WAIT[s] || WAIT.sent; },
+      start: h => { a.model = h.model; a.label = h.label; a.fellBack = h.fellBack; a.step = 'writing'; if (c === chat) phase(); if (c === chat && !before) drawTurn(t); if (follow) toEnd(); },
       text: all => { a.text = before + all; later(); },
     }, signal);
     Object.assign(a, { text: before + r.text, state: 'done', cut: r.cut && !r.stopped, stopped: r.stopped, at: Date.now(), error: '' });
@@ -371,7 +403,7 @@ $$('[data-new]').forEach(b => b.addEventListener('click', () => { openChat(newCh
 const hq = $('[data-hq]'), hm = $('[data-hm]'), hf = $('[data-hfrom]'), ht = $('[data-hto]'), hs = $('[data-hstar]'), ho = $('[data-horder]');
 const day = v => new Date(v + 'T00:00').getTime();
 const lastText = c => answersOf(c).filter(a => a.text).at(-1);
-const markOf = a => face(a?.model || 'auto', 44, 'default', true);
+const markOf = a => face(a?.model || 'auto', 44);
 const line = s => esc(s.replace(/[#*`|>]|-{3,}/g, '').replace(/\s+/g, ' ').slice(0, 160));
 function drawHistory() {
   if (root.dataset.mode !== 'history') return;
@@ -387,7 +419,6 @@ function drawHistory() {
       <span class="st-rm"><small>${count(c.turns.length, 'message', ['رسالة', 'رسالتين', 'رسايل'])}</small><small>${esc(when(c.updated))}</small></span>${answersOf(c).some(x => x.star) ? '<span class="st-s" aria-hidden="true">★</span>' : ''}</button>
       <button type="button" class="hd-ib" data-delchat="${c.id}" aria-label="${T('Delete', 'احذف')} ${esc(c.title)}">${icon('trash')}</button></div>`; }).join('')
     : `<div class="edh-empty"><b>${chats.length ? T('Nothing matches', 'مفيش حاجة مطابقة') : T('No conversations yet', 'لسه مفيش محادثات')}</b><span>${chats.length ? T('Try other words or other dates.', 'جرّب كلام تاني أو تواريخ تانية.') : T('Every conversation is kept here, on this browser.', 'كل محادثة بتتحفظ هنا، على المتصفح ده.')}</span></div>`;
-  dress();
 }
 hq.addEventListener('input', drawHistory); [hm, hf, ht, hs, ho].forEach(el => el.addEventListener('change', drawHistory));
 $('[data-hlist]').addEventListener('click', async e => { const b = e.target.closest('[data-chat],[data-delchat]'); if (!b) return;
@@ -413,7 +444,6 @@ function drawCols() {
         : `<div class="edh-empty"><b>${T('This collection is empty', 'المجموعة دي فاضية')}</b><span>${T('Press Collect under any answer.', 'دوس «أضف لمجموعة» تحت أي إجابة.')}</span></div>`}</div>`;
   } else box.innerHTML = `<div class="st-colgrid"><button type="button" class="st-col new" data-colnew><span>+</span><b>${T('New collection', 'مجموعة جديدة')}</b></button>` + cols.map(k => { const items = inCol(k.id);
     return `<button type="button" class="st-col" data-colopen="${k.id}"><span class="st-cover">${items.slice(0, 3).map(x => `<i dir="auto">${esc(x.t.prompt.slice(0, 50))}</i>`).join('')}</span><b dir="auto">${esc(k.name)}</b><small>${count(items.length, 'answer', ['إجابة', 'إجابتين', 'إجابات'])}</small></button>`; }).join('') + '</div>';
-  dress();
 }
 const named = (ask, was = '') => (prompt(ask, was) || '').trim().slice(0, 60);
 $('[data-cols]').addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) return; const d = t.dataset;
@@ -450,7 +480,7 @@ $('[data-sideclose]').addEventListener('click', () => sheet(false)); $('[data-sh
   loadModels();
   window.EDFX?.().then(m => { if (!m) return; fx = m; const box = $('.st-pb'), at = document.createElement('div'), focus = document.activeElement === promptEl;
     at.className = 'st-pbw'; box.before(at); glow = fx.mount(at, 'composer', { node: box, writing: false, listening: false, quiet, level });
-    if (focus) requestAnimationFrame(() => promptEl.focus()); dress(); bar(); });
+    if (focus) requestAnimationFrame(() => promptEl.focus()); bar(); });
   let mine = []; try { mine = await db.all() || []; } catch { /* storage is off: this visit still works */ }
   // an answer that was being written when the page closed keeps what had arrived
   for (const c of mine) for (const a of answersOf(c)) if (a.state === 'write') Object.assign(a, a.text ? { state: 'done', cut: true } : { state: 'error', error: 'network' });

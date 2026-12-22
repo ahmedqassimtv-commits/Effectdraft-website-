@@ -8,7 +8,7 @@ const r = await build({
   entryPoints: { fx: resolve(here, 'index.jsx') }, outdir: process.argv[2], bundle: true, splitting: true, format: 'esm', minify: true, target: 'es2022',
   entryNames: '[name]-[hash]', chunkNames: '[name]-[hash]', outExtension: { '.js': '.mjs' }, jsx: 'automatic', legalComments: 'none', charset: 'utf8', metafile: true,
   define: { 'process.env.NODE_ENV': '"production"' },
-  banner: { js: '/* Includes react, react-dom, border-beam, thinking-orbs, liquid-gooey, voice-glow, distortion-waves, bot-avatars, the Bencho signature pad (MIT) and lucide-react (ISC): /assets/js/fx/LICENSES.txt */' },
+  banner: { js: '/* Includes react, react-dom, border-beam, liquid-gooey, voice-glow, distortion-waves, the Bencho signature pad (MIT) and lucide-react (ISC): /assets/js/fx/LICENSES.txt */' },
   plugins: [{ name: 'styles-by-sheet', setup(b) {
     b.onResolve({ filter: /^react\/jsx-runtime$/ }, () => ({ path: runtime }));
     b.onResolve({ filter: /^react\/jsx-runtime-real$/ }, () => ({ path: require.resolve('react/jsx-runtime') }));

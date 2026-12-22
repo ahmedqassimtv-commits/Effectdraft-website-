@@ -261,7 +261,7 @@ def home(L):
 <img class="mshot" src="{p.asset("shots/" + sh + ".jpg")}" alt="{E(c)}" loading="lazy" style="display:none" width="1440" height="900"></article>''' for i, (k, h, sh, c, pts) in enumerate(FLAG))
     shots = ''.join(f'<img src="{p.asset("shots/" + sh + ".jpg")}" alt="{E(c)}" data-cap="{E(c)}" loading="lazy" width="1440" height="900"{" class=on" if i == 0 else ""}>' for i, (k, h, sh, c, pts) in enumerate(FLAG))
     half = (len(APPS) + 1) // 2
-    chips = lambda xs: ''.join(f'<a class="chip-app" style="--c:{a["c"]}" href="{p.href("apps/" + a["k"] + "/")}">{tile(a, 40)}{E(a["n"])}</a>' for a in xs) * 3
+    chips = lambda xs: ''.join(f'<a class="chip-app" style="--c:{a["c"]}" href="{p.href("apps/" + a["k"] + "/")}">{tile(a, 40)}{E(a["n"])}</a>' for a in xs) * 4
     prompts = [[t('Replace the sky with a warmer sunset, keep the boat', 'استبدل السماء بغروب أدفأ، وأبقِ القارب'), 'fotodraft-genfill', t('FotoDraft · Generative fill', 'FotoDraft · التعبئة التوليدية')],
                [t('Find every interview shot and add captions in Arabic', 'اعثر على كل لقطات المقابلة وأضف ترجمة عربية'), 'filmdraft', t('FilmDraft Pro · Scene search and captions', 'FilmDraft Pro · البحث في المشاهد والترجمة')],
                [t('Ease the title in and settle it with a soft overshoot', 'أدخل العنوان بنعومة واجعله يستقر بارتداد خفيف'), 'motiondraft-graph', t('MotionDraft Pro · Graph editor', 'MotionDraft Pro · محرر المنحنيات')],
@@ -1437,11 +1437,12 @@ def ai_studio(L):
     model and the style of the answer on the side, the conversation in the middle and the message box at the foot.
     Everything runs in ai-studio.js against /api/ai/*."""
     p = Page(L, 'account/ai/'); t = p.t
-    starts = [(t("Write a 30-second video script about ", "اكتب سكريبت فيديو 30 ثانية عن "), t("A video script", "سكريبت فيديو")),
-              (t("Give me 10 titles for a YouTube video about ", "اديني 10 عناوين لفيديو يوتيوب عن "), t("Video titles", "عناوين فيديو")),
-              (t("Write Arabic captions for a post about ", "اكتب كابشن عربي لبوست عن "), t("Post captions", "كابشن بوست")),
-              (t("Plan a 3-slide presentation about ", "خطط عرض تقديمي 3 شرايح عن "), t("Slide plan", "خطة شرايح"))]
+    starts = [(t("Write a 30-second video script about ", "اكتب سكريبت فيديو 30 ثانية عن "), t("A video script", "سكريبت فيديو"), "film", t("Thirty seconds, shot by shot", "30 ثانية، لقطة بلقطة")),
+              (t("Give me 10 titles for a YouTube video about ", "اديني 10 عناوين لفيديو يوتيوب عن "), t("Video titles", "عناوين فيديو"), "type", t("Ten to choose from", "عشرة تختار منهم")),
+              (t("Write Arabic captions for a post about ", "اكتب كابشن عربي لبوست عن "), t("Post captions", "كابشن بوست"), "note", t("In Arabic, ready to paste", "بالعربي وجاهز للنسخ")),
+              (t("Plan a 3-slide presentation about ", "خطط عرض تقديمي 3 شرايح عن "), t("Slide plan", "خطة شرايح"), "grid", t("Three slides, in order", "3 شرايح بالترتيب"))]
     shell = f'''<div class="edh eds studio" id="main" data-signin="{p.account('signin/')}" data-studio data-editor="{p.web_app('quickdraft', 'editor')}">
+<div class="st-sky" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 {SPLASH.format(suite_app_icon("draftai", 100))}
 {app_bar(p, 'draftai')}
 <header class="pd-top"><a class="pd-brand" href="{p.web_app('draftai')}">{suite_app_icon("draftai", 28)}<span>Draft AI</span></a>
@@ -1450,7 +1451,7 @@ def ai_studio(L):
 <div class="st-body-wrap"><div class="st-shade" data-shade hidden></div>
 <aside class="st-side" data-side><div class="st-sidehead"><b>{t("Settings", "الإعدادات")}</b><button type="button" class="hd-ib" data-sideclose aria-label="{t("Close", "اقفل")}">{suite_icon("close", 18)}</button></div>
 <h3>{t("Model", "النموذج")}</h3><div class="st-models" data-models></div>
-<label class="st-tog"><input type="checkbox" data-compare> <span>{t("Compare with a second model", "قارن بنموذج تاني")}</span></label>
+<label class="st-tog st-sw"><span>{t("Compare with a second model", "قارن بنموذج تاني")}</span><span class="sw"><input type="checkbox" data-compare><span></span></span></label>
 <label class="st-sel" data-model2wrap hidden><span>{t("Second model", "النموذج التاني")}</span><select data-model2></select></label>
 <h3>{t("Answer", "الرد")}</h3>
 <div class="qr-seg st-len"><button type="button" class="on" data-len="auto">{t("Auto", "تلقائي")}</button><button type="button" data-len="short">{t("Short", "قصير")}</button><button type="button" data-len="detailed">{t("Detailed", "مفصّل")}</button></div>
@@ -1460,7 +1461,7 @@ def ai_studio(L):
 <main class="st-main edh-main">
 <div data-view="generate" class="st-gen"><div class="st-empty" data-empty><span class="st-emi">{suite_app_icon("draftai", 64)}</span><h1 class="eds-h1 big">{t("What should we draft today?", "نكتب إيه النهاردة؟")}</h1>
 <p>{t("Scripts, titles, captions, plans and answers about your pictures and PDFs, from free models.", "سكريبتات وعناوين وكابشن وخطط وإجابات عن صورك وملفاتك، من نماذج مجانية.")}</p>
-<div class="st-starts">{"".join(f'<button type="button" data-start="{E(s)}">{l}</button>' for s, l in starts)}</div></div>
+<div class="st-starts">{"".join(f'<button type="button" data-start="{E(s)}">{suite_icon(g, 20)}<b>{l}</b><small>{n}</small></button>' for s, l, g, n in starts)}</div></div>
 <div class="st-feed" data-feed></div></div>
 <div data-view="history" class="st-hist" hidden><div class="st-hh"><h1 class="eds-h1">{t("History", "السجل")}</h1><span class="edh-muted" data-hcount></span>
 <span class="st-hact"><button type="button" class="eds-pill line sm" data-export>{t("Export", "صدّر")}</button><button type="button" class="eds-pill line sm" data-tofiles>{t("Save to Files", "احفظ في الملفات")}</button></span></div>
@@ -1470,15 +1471,20 @@ def ai_studio(L):
 <div class="st-list" data-hlist></div></div>
 <div data-view="collections" class="st-colv" hidden><h1 class="eds-h1">{t("Collections", "المجموعات")}</h1><div data-cols></div></div>
 <div class="st-bar" data-promptbar><button type="button" class="st-jump" data-jump hidden aria-label="{t("Go to the end", "روح لآخر المحادثة")}">{suite_icon("arrowDown", 18)}</button>
-<div class="st-pb"><div class="st-att" data-att hidden></div>
+<div class="st-pb va-card">
+<header class="va-top"><span class="va-bot" data-vabot aria-hidden="true"></span><div class="va-top-text"><span class="va-name">Draft AI</span><span class="va-meta" data-mname>Auto</span></div>
+<button type="button" class="hd-ib st-setbtn" data-sideopen aria-label="{t("Model and answer settings", "إعدادات النموذج والرد")}">{suite_icon("sort", 20)}</button></header>
+<div class="va-divider" aria-hidden="true"></div>
+<div class="va-body"><div class="va-bubble-row"><p class="va-bubble"><span>{t("How can I help you today?", "أساعدك في إيه النهاردة؟")}</span></p></div><p class="va-transcript" data-heard aria-hidden="true" dir="auto" hidden></p></div>
+<div class="st-att" data-att hidden></div>
 <textarea data-prompt rows="1" maxlength="60000" placeholder="{t("Message Draft AI", "اكتب لـ Draft AI")}" aria-label="{t("Your message", "رسالتك")}"></textarea>
-<div class="st-pr"><span class="st-addwrap"><button type="button" class="hd-ib st-add" data-add aria-haspopup="true" aria-expanded="false" aria-label="{t("Add a picture or a file", "أضف صورة أو ملف")}">{suite_icon("clip", 20)}</button>
+<div class="va-bottom st-pr"><span class="st-addwrap"><button type="button" class="hd-ib st-add" data-add aria-haspopup="true" aria-expanded="false" aria-label="{t("Add a picture or a file", "أضف صورة أو ملف")}">{suite_icon("clip", 20)}</button>
 <span class="ai-upmenu" data-addmenu hidden><input type="file" multiple accept="image/*,.pdf,.txt,.md,.csv,.tsv,.srt,.vtt,.json,.xml,.html,.css,.js,.ts,.py,.log" data-file hidden>
 <button type="button" data-ref="device"><span class="ai-ui">{suite_icon("upload", 20)}</span><span>{t("Your device", "جهازك")}<small>{t("Pictures, PDFs and text files", "صور وPDF وملفات نصوص")}</small></span></button>
 <button type="button" data-ref="cloud"><span class="ai-ui">{suite_app_icon("effectdraft-suite", 28)}</span><span>{t("EffectDraft Files", "ملفات EffectDraft")}</span></button>
 <span class="ai-pick" data-cloudpick hidden></span></span></span>
-<button type="button" class="hd-ib st-add st-mic" data-mic aria-pressed="false" aria-label="{t("Speak your message", "اتكلم بدل ما تكتب")}">{suite_icon("mic", 20)}</button>
-<button type="button" class="st-setbtn" data-sideopen aria-label="{t("Model and answer settings", "إعدادات النموذج والرد")}">{suite_icon("sort", 18)}<span data-mname>Auto</span></button>
+<div class="va-voice"><span class="va-caption"><span class="t-text-swap" data-caption aria-live="polite">{t("Tap to speak", "دوس واتكلم")}</span></span>
+<button type="button" class="va-mic st-mic" data-mic aria-pressed="false" aria-label="{t("Speak your message", "اتكلم بدل ما تكتب")}"><span class="va-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></button></div>
 <button type="button" class="ai-gen" data-gen disabled>{suite_icon("send", 18)}<span>{t("Send", "ابعت")}</span></button></div></div><p class="st-cost" data-cost></p><p class="st-say" data-say role="status"></p></div>
 <div class="st-dropnote" aria-hidden="true"><b>{t("Drop it here", "سيبه هنا")}</b><span>{t("Pictures, PDFs and text files", "صور وPDF وملفات نصوص")}</span></div>
 </main></div>
