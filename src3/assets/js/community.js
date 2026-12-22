@@ -61,46 +61,49 @@
   };
   var bodyHtml = function (s) { return esc(s).replace(/\n/g, '<br>'); };
 
+  var tellBad = function (title) { window.EDUI.ask({ title: title, note: true }); };
+
   function bindActions(root, reload) {
     root.querySelectorAll('[data-vote]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var p = btn.dataset.vote.split(':');
         post('/api/forum/vote', { targetType: p[0], id: p[1], value: +p[2] })
-          .then(reload).catch(function (e) { alert(errText(e)); });
+          .then(reload).catch(function (e) { tellBad(errText(e)); });
       });
     });
     root.querySelectorAll('[data-report]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var reason = prompt(T('Why are you reporting this?', 'لماذا تبلّغ عن هذا؟'));
+      btn.addEventListener('click', async function () {
+        var reason = await window.EDUI.ask({ title: T('Why are you reporting this?', 'لماذا تبلّغ عن هذا؟'), input: 'text', max: 400, yes: T('Report', 'بلاغ') });
         if (!reason) return;
         var p = btn.dataset.report.split(':');
         post('/api/forum/report', { targetType: p[0], id: p[1], reason: reason })
-          .then(function () { alert(T('Thanks. A moderator will look at it.', 'شكرًا. سينظر مشرف في البلاغ.')); })
-          .catch(function (e) { alert(errText(e)); });
+          .then(function () { tellBad(T('Thanks. A moderator will look at it.', 'شكرًا. سينظر مشرف في البلاغ.')); })
+          .catch(function (e) { tellBad(errText(e)); });
       });
     });
     root.querySelectorAll('[data-mod]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var p = btn.dataset.mod.split(':');
         post('/api/forum/moderate', { action: p[0], targetType: p[1], id: p[2] })
-          .then(reload).catch(function (e) { alert(errText(e)); });
+          .then(reload).catch(function (e) { tellBad(errText(e)); });
       });
     });
     root.querySelectorAll('[data-ban]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var reason = prompt(T('Ban reason (required):', 'سبب الحظر (مطلوب):'));
+      btn.addEventListener('click', async function () {
+        var reason = await window.EDUI.ask({ title: T('Why ban this person?', 'سبب الحظر'), input: 'text', max: 400, yes: T('Next', 'التالي') });
         if (!reason) return;
-        var days = prompt(T('Days (empty = permanent):', 'الأيام (فارغ = دائم):'), '7');
+        var days = await window.EDUI.ask({ title: T('For how many days?', 'لكم يوم؟'), text: T('Leave it empty to ban for good.', 'اتركه فارغًا ليكون الحظر دائمًا.'), input: 'number', value: '7', optional: true, yes: T('Ban', 'احظر'), danger: true });
+        if (days === null) return;
         post('/api/forum/moderate', { action: 'ban', userId: btn.dataset.ban, reason: reason,
           days: days ? parseInt(days, 10) : 0 })
-          .then(function () { alert(T('Author banned from the community.', 'تم حظر الكاتب من المجتمع.')); reload(); })
-          .catch(function (e) { alert(errText(e)); });
+          .then(function () { tellBad(T('Author banned from the community.', 'تم حظر الكاتب من المجتمع.')); reload(); })
+          .catch(function (e) { tellBad(errText(e)); });
       });
     });
     root.querySelectorAll('[data-accept]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         post('/api/forum/accept', { postId: btn.dataset.accept })
-          .then(reload).catch(function (e) { alert(errText(e)); });
+          .then(reload).catch(function (e) { tellBad(errText(e)); });
       });
     });
   }
@@ -153,7 +156,7 @@
         box.querySelectorAll('[data-resolve]').forEach(function (btn) {
           btn.addEventListener('click', function () {
             post('/api/forum/moderate', { action: 'resolve-report', id: btn.dataset.resolve })
-              .then(loadReports).catch(function (e) { alert(errText(e)); });
+              .then(loadReports).catch(function (e) { tellBad(errText(e)); });
           });
         });
       }).catch(function () {});

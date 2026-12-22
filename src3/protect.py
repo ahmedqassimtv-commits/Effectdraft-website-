@@ -65,7 +65,7 @@ LONG = 'public, max-age=31536000, immutable'
 
 open(os.path.join(DIST, '_headers'), 'w').write('/*\n' + ''.join(f'  {k}: {v}\n' for k, v in H.items()) +
     f'\n/assets/js/*\n  Cache-Control: {LONG}\n/assets/css/*\n  Cache-Control: {LONG}\n/assets/fonts/*\n  Cache-Control: {LONG}\n'
-    f'/account/*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex\n/ar/account/*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex\n'
+    f'/home/*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex\n/ar/home/*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex\n/account/*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex\n/ar/account/*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex\n'
     f'/checkout/*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex\n/ar/checkout/*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex\n')
 json.dump({'cleanUrls': False, 'trailingSlash': True, 'headers': [{'source': '/(.*)', 'headers': [{'key': k, 'value': v} for k, v in H.items()]},
            {'source': '/assets/(js|css|fonts)/(.*)', 'headers': [{'key': 'Cache-Control', 'value': LONG}]}]},

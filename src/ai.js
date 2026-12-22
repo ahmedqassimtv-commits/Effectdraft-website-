@@ -7,6 +7,10 @@
 //  - "Auto" is our own order. OpenRouter's free router also picks models that rank or call tools and cannot talk.
 //  - A model that thinks first can use up a small token allowance before it writes a word, so the allowance is wide.
 //  - The answer is streamed, so nobody waits in front of an empty box.
+//  - A free model can be asleep for a minute. Auto takes whichever of a group answers soonest, and when none has begun
+//    after a few seconds the second group is asked as well; the first to write is kept and the other is stopped.
+
+import { asMessage, needsWeb, searchWeb } from './web.js';
 
 const UPSTREAM = 'https://openrouter.ai/api/v1';
 export const AI_DAILY_LIMIT = 20;
@@ -14,7 +18,7 @@ export const LIMITS = Object.freeze({ lastMessage: 60000, conversation: 120000, 
 // tries, answered or not: a stopped or failed answer is given back, so without this one person could use up the allowance everyone shares
 const TRIES_A_DAY = 60;
 const MAX_MODELS_PER_REQUEST = 3, MAX_GROUPS = 2, MAX_TOKENS = 8000;
-const WAIT = { headers: 30000, firstWord: 60000, betweenWords: 45000 };
+const WAIT = { headers: 25000, firstWord: 45000, betweenWords: 30000 }, SECOND_ASK = { auto: 6000, picked: 18000 };
 
 // In the order Auto tries them. `vision`: reads pictures.
 export const AI_MODELS = [
@@ -40,7 +44,8 @@ const SYSTEM = 'You are Draft AI, the assistant inside EffectDraft, a family of 
   'Help with creative work: ideas, scripts, captions, titles, plans, explanations and code. ' +
   'Answer in the language and dialect of the latest message, unless told otherwise below. ' +
   'Start with the answer itself, with no preamble about what you are going to do. Be clear and practical. Use Markdown: short headings, lists and tables only where they help. ' +
-  'Say plainly when you do not know or cannot do something. You cannot open links, search the web, make pictures or change the user\u2019s files; describe the steps instead.';
+  'Say plainly when you do not know or cannot do something. You cannot open links, make pictures or change the user\u2019s files; describe the steps instead. ' +
+  'What you learnt in training stops well before today. For anything that may have changed since (news, releases, versions, prices, who holds a post), use the web results when they are given to you; when there are none, say in one line that your information may be old instead of presenting it as current.';
 const STYLE = {
   length: { short: 'Keep the answer short.', detailed: 'Answer in detail, with steps.' },
   tone: { friendly: 'Use a warm, friendly tone.', formal: 'Use a formal, professional tone.', creative: 'Be bold and creative.' },
@@ -216,59 +221,92 @@ export function explain(status, message = '', headers = new Headers()) {
   return { error: status === 429 ? 'ai_busy' : 'ai_unavailable', stop: false, retryAfter: 30 };
 }
 
-/**
- * Asks the groups in turn and yields: { type: 'thinking' }, { type: 'switch' }, { type: 'start', model },
- * { type: 'text', text }, then { type: 'end', cut } or { type: 'fail', error, … }.
- */
-async function* generate(env, groups, messages, signal) {
-  let why = { error: 'ai_unavailable' };
-  for (const [n, group] of groups.entries()) {
-    if (n) yield { type: 'switch' };
-    const stop = new AbortController(), onStop = () => stop.abort();
+/** Asks one group. Yields 'thinking' once, then 'start' and 'text'…, and last 'end' or 'fail' (with stop when another group cannot help). */
+async function* ask(env, group, messages, signal, auto) {
+  const stop = new AbortController(), onStop = () => stop.abort();
+  if (signal.aborted) return;
+  signal.addEventListener('abort', onStop, { once: true });
+  let wrote = false, told = false;
+  try {
+    const r = await within(fetch(UPSTREAM + '/chat/completions', {
+      method: 'POST', signal: stop.signal,
+      headers: { Authorization: 'Bearer ' + env.OPENROUTER_API_KEY, 'Content-Type': 'application/json',
+        'HTTP-Referer': 'https://effectdraft.com', 'X-Title': 'EffectDraft Draft AI' },
+      // Auto: the group's quickest endpoint first, whichever model it serves. A pick: that model first, on its quickest endpoint.
+      body: JSON.stringify({ model: group[0], models: group, messages, stream: true, max_tokens: MAX_TOKENS, temperature: 0.7,
+        reasoning: { effort: 'low' }, provider: { sort: auto ? { by: 'latency', partition: 'none' } : 'latency' } }),
+    }), WAIT.headers);
+    if (!r.ok || !r.body) {
+      const message = (await r.json().catch(() => null))?.error?.message || '';
+      console.error('draft ai', r.status, message.slice(0, 200));
+      yield { type: 'fail', ...explain(r.status, message, r.headers) };
+      return;
+    }
+    const clean = withoutThinking(), since = Date.now();
+    let finish = '', why = { error: 'ai_unavailable' };
+    for await (const c of events(r.body, () => wrote ? WAIT.betweenWords : Math.max(1, since + WAIT.firstWord - Date.now()))) {
+      if (c.error) {
+        console.error('draft ai stream', c.error.code, String(c.error.message || '').slice(0, 200));
+        why = explain(Number(c.error.code) || 502, String(c.error.message || ''));
+        finish = 'error'; break;
+      }
+      const choice = c.choices?.[0];
+      if (!choice) continue;
+      const text = clean(choice.delta?.content || '');
+      if (text && (wrote || text.trim())) {
+        if (!wrote) { wrote = true; yield { type: 'start', model: c.model }; }
+        yield { type: 'text', text };
+      } else if (!wrote && !told && (choice.delta?.reasoning || choice.delta?.content)) { told = true; yield { type: 'thinking' }; }
+      finish = choice.finish_reason || finish;
+    }
+    yield wrote ? { type: 'end', cut: finish !== 'stop' } : { type: 'fail', ...why };
+  } catch (e) {
     if (signal.aborted) return;
-    signal.addEventListener('abort', onStop, { once: true });
-    let wrote = false, told = false;
-    try {
-      const r = await within(fetch(UPSTREAM + '/chat/completions', {
-        method: 'POST', signal: stop.signal,
-        headers: { Authorization: 'Bearer ' + env.OPENROUTER_API_KEY, 'Content-Type': 'application/json',
-          'HTTP-Referer': 'https://effectdraft.com', 'X-Title': 'EffectDraft Draft AI' },
-        body: JSON.stringify({ model: group[0], models: group, messages, stream: true, max_tokens: MAX_TOKENS, temperature: 0.7, reasoning: { effort: 'low' } }),
-      }), WAIT.headers);
-      if (!r.ok || !r.body) {
-        const message = (await r.json().catch(() => null))?.error?.message || '';
-        console.error('draft ai', r.status, message.slice(0, 200));
-        why = explain(r.status, message, r.headers);
+    console.error('draft ai', e && e.message);
+    yield wrote ? { type: 'end', cut: true } : { type: 'fail', error: 'ai_busy', retryAfter: 30 }; // what arrived is kept; the page offers Continue
+  } finally { signal.removeEventListener('abort', onStop); stop.abort(); }
+}
+
+/**
+ * Asks the groups and keeps the first that writes. Yields: { type: 'thinking' }, { type: 'switch' },
+ * { type: 'start', model }, { type: 'text', text }, then { type: 'end', cut } or { type: 'fail', error, … }.
+ */
+async function* generate(env, groups, messages, signal, auto) {
+  const live = new Set(), waiting = [...groups];
+  let why = { error: 'ai_unavailable' }, told = false, late = 0;
+  const step = run => { run.next = run.it.next().then(v => ({ run, v })); };
+  const begin = () => { const stop = new AbortController(), run = { stop, it: ask(env, waiting.shift(), messages, AbortSignal.any([signal, stop.signal]), auto) }; live.add(run); step(run); };
+  const drop = run => { live.delete(run); run.stop.abort(); run.next?.catch(() => {}); };
+  try {
+    begin();
+    let alarm = waiting.length ? new Promise(r => { late = setTimeout(() => r(null), auto ? SECOND_ASK.auto : SECOND_ASK.picked); }) : null;
+    while (live.size) {
+      const got = await Promise.race([...[...live].map(r => r.next), ...(alarm ? [alarm] : [])]);
+      if (!got) { alarm = null; if (waiting.length) begin(); continue; }
+      const { run, v } = got, e = v.value;
+      if (v.done || e.type === 'fail') {
+        if (signal.aborted) return;
+        drop(run); if (e) why = e;
         if (why.stop) break;
+        if (!live.size && waiting.length) { alarm = null; yield { type: 'switch' }; begin(); }
         continue;
       }
-      const clean = withoutThinking(), since = Date.now();
-      let finish = '';
-      for await (const c of events(r.body, () => wrote ? WAIT.betweenWords : Math.max(1, since + WAIT.firstWord - Date.now()))) {
-        if (c.error) {
-          console.error('draft ai stream', c.error.code, String(c.error.message || '').slice(0, 200));
-          why = explain(Number(c.error.code) || 502, String(c.error.message || ''));
-          finish = 'error'; break;
-        }
-        const choice = c.choices?.[0];
-        if (!choice) continue;
-        const text = clean(choice.delta?.content || '');
-        if (text && (wrote || text.trim())) {
-          if (!wrote) { wrote = true; yield { type: 'start', model: c.model }; }
-          yield { type: 'text', text };
-        } else if (!wrote && !told && (choice.delta?.reasoning || choice.delta?.content)) { told = true; yield { type: 'thinking' }; }
-        finish = choice.finish_reason || finish;
-      }
-      if (wrote) { yield { type: 'end', cut: finish !== 'stop' }; return; }
-      if (why.stop) break;
-    } catch (e) {
-      if (signal.aborted) return;
-      console.error('draft ai', e && e.message);
-      if (wrote) { yield { type: 'end', cut: true }; return; } // what arrived is kept; the page offers Continue
-      why = { error: 'ai_busy', retryAfter: 30 };
-    } finally { signal.removeEventListener('abort', onStop); stop.abort(); }
-  }
-  yield { type: 'fail', error: why.error, retryAfter: why.retryAfter };
+      if (e.type === 'thinking') { step(run); if (!told) { told = true; yield e; } continue; }
+      // the first to write wins
+      for (const other of [...live]) if (other !== run) drop(other);
+      yield e;
+      for await (const rest of run.it) yield rest;
+      return;
+    }
+    yield { type: 'fail', error: why.error, retryAfter: why.retryAfter };
+  } finally { clearTimeout(late); [...live].forEach(drop); }
+}
+
+/** What to look up: the question as it was typed (the page leaves files out of it), with the one before it when it is only a few words. */
+export function question(body, talk) {
+  const users = talk.messages.filter(m => m.role === 'user').map(m => typeof m.content === 'string' ? m.content : m.content[0].text);
+  const last = typeof body.question === 'string' ? body.question : users.at(-1), before = users.at(-2) || '';
+  return last.trim().length < 24 && before && needsWeb(before) ? `${before.slice(0, 200)} ${last}` : last;
 }
 
 // ---------- routes ----------
@@ -299,8 +337,15 @@ export async function handleAi(req, env, ctx, path, body, who, site) {
     if (!row) return json({ error: 'daily_limit', ...(await usage(env, u, owner)) }, 429);
     used = row.count;
   }
-  const messages = [{ role: 'system', content: systemPrompt(body) }, ...talk.messages];
-  const stop = new AbortController();
+  const stop = new AbortController(), auto = requested === 'auto', asks = question(body, talk);
+  const web = ['on', 'off'].includes(body.web) ? body.web : 'auto';
+  /** The whole answer: the web first when the question needs it, then the models. */
+  async function* reply() {
+    let found = [];
+    if (needsWeb(asks, web)) { yield { type: 'search' }; found = await searchWeb(env, asks, stop.signal); }
+    if (found.length) yield { type: 'sources', list: found.map(({ title, url, site: from, date }) => ({ title, url, site: from, date })) };
+    yield* generate(env, groups, [{ role: 'system', content: systemPrompt(body) }, ...(found.length ? [{ role: 'system', content: asMessage(found) }] : []), ...talk.messages], stop.signal, auto);
+  }
   let wrote = false, answered = '';
   const started = e => { wrote = true; const m = known(list, e.model); answered = m ? m.id : String(e.model || '');
     return { model: answered, label: m ? m.label : answered, requestedModel: requested, fellBack: requested !== 'auto' && answered !== requested }; };
@@ -308,12 +353,12 @@ export async function handleAi(req, env, ctx, path, body, who, site) {
   const settle = async () => { if (owner || wrote) return usageOut(owner, used); await refund(env, key); return usageOut(owner, used - 1); };
 
   if (body.stream !== true) {
-    let text = '', head = {}, end = {};
-    for await (const e of generate(env, groups, messages, stop.signal)) {
-      if (e.type === 'start') head = started(e); else if (e.type === 'text') text += e.text; else end = e;
+    let text = '', head = {}, end = {}, sources = [];
+    for await (const e of reply()) {
+      if (e.type === 'start') head = started(e); else if (e.type === 'text') text += e.text; else if (e.type === 'sources') sources = e.list; else end = e;
     }
     const use = await settle();
-    return wrote ? json({ ok: true, text: text.trim(), ...head, cut: !!end.cut, ...use })
+    return wrote ? json({ ok: true, text: text.trim(), sources, ...head, cut: !!end.cut, ...use })
       : json({ error: end.error || 'ai_unavailable', retryAfter: end.retryAfter, ...use }, 502);
   }
 
@@ -327,11 +372,11 @@ export async function handleAi(req, env, ctx, path, body, who, site) {
     let end = null;
     try {
       say('wait', {}).catch(gone); // the page knows at once that the message arrived
-      for await (const e of generate(env, groups, messages, stop.signal)) {
+      for await (const e of reply()) {
         if (e.type === 'start') await say('start', started(e));
         else if (e.type === 'text') await say('text', { t: e.text });
         else if (e.type === 'end' || e.type === 'fail') end = e;
-        else await say(e.type, {});
+        else await say(e.type, e.type === 'sources' ? { list: e.list } : {});
       }
     } catch { gone(); }
     const use = await settle();

@@ -42,7 +42,7 @@ EffectDraft is a creative software suite by **Ahmed Qassim**. One account gives 
 
 🌐 **Live website:** [effectdraft.com](https://effectdraft.com) · [العربية](https://effectdraft.com/ar/)
 
-## The Suite
+## EffectDraft Suite
 
 ![EffectDraft applications](https://effectdraft.com/assets/brand/email-apps.png)
 

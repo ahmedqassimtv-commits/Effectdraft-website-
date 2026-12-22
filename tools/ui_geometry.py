@@ -27,10 +27,10 @@ CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome')
 PAGES = ['', 'apps/', 'plans/', 'suite/', 'learn/', 'about/', 'contact/', 'help/', 'blog/', 'community/', 'exchange/',
          'create/', 'quickdraft/', 'quickdraft/editor/', 'fotodraft/', 'fotodraft/?sample=felucca', 'fonts/', 'fonts/#browse', 'fonts/#family-cairo', 'fonts/#packs', 'fonts/#designers', 'fonts/#projects',
          'account/', 'account/profile/', 'account/security/', 'account/privacy/', 'account/plan/', 'account/preferences/',
-         'account/downloads/', 'account/home/', 'account/apps/', 'account/files/', 'account/benefits/',
+         'account/downloads/', 'home/', 'home/apps/', 'home/files/', 'home/benefits/',
          'account/pdfdraft/', 'account/ai/', 'account/signin/', 'account/signup/', 'account/agreement/']
 # pages where every menu, panel and dialog is also opened and measured
-OPEN = ['', 'fonts/', 'fonts/#browse', 'fonts/#family-cairo', 'fonts/#projects', 'quickdraft/', 'quickdraft/editor/', 'fotodraft/', 'fotodraft/?sample=felucca', 'create/', 'account/', 'account/profile/', 'account/privacy/', 'account/downloads/', 'account/home/', 'account/files/', 'account/pdfdraft/', 'account/ai/']
+OPEN = ['', 'fonts/', 'fonts/#browse', 'fonts/#family-cairo', 'fonts/#projects', 'quickdraft/', 'quickdraft/editor/', 'fotodraft/', 'fotodraft/?sample=felucca', 'create/', 'account/', 'account/profile/', 'account/privacy/', 'account/downloads/', 'home/', 'home/files/', 'account/pdfdraft/', 'account/ai/']
 OPEN_SIZES = {('en', 390), ('ar', 390), ('ar', 770), ('ar', 1280), ('en', 1440)}
 SIZES = [('en', 320), ('en', 390), ('ar', 390), ('en', 600), ('ar', 770), ('en', 770), ('en', 920), ('ar', 910), ('en', 1024), ('en', 1040), ('ar', 1280), ('en', 1440), ('en', 1920)]
 JS = r"""(MIN)=>{

@@ -38,15 +38,16 @@ export const sse = (chunks, { wait = 0, model = 'google/gemma-4-31b-it' } = {}) 
 export const done = (reason = 'stop') => ({ choices: [{ delta: {}, finish_reason: reason }] });
 export const fail = (status, message, headers = {}) => Response.json({ error: { code: status, message } }, { status, headers });
 
-export async function start({ answer, catalogue, account, port, noLimit = false } = {}) {
-  const calls = [];
+export async function start({ answer, catalogue, account, web, port, noLimit = false } = {}) {
+  const calls = [], searches = [];
   const { outputFiles } = await build({ stdin: { contents: ENTRY, resolveDir: root }, bundle: true, format: 'esm', write: false });
-  const set = { answer, catalogue, account };
+  const set = { answer, catalogue, account, web };
   const mf = new Miniflare(convertV4MiniflareOptions({
     modules: true, script: outputFiles[0].text, compatibilityDate: '2026-04-01', port,
     d1Databases: ['DB'], bindings: { OPENROUTER_API_KEY: 'test-only', ...(noLimit ? { NO_LIMIT: '1' } : {}) },
     async outboundService(req) {
-      const { pathname } = new URL(req.url);
+      const { pathname, hostname } = new URL(req.url);
+      if (hostname === 'api.tavily.com') { const q = await req.json(); searches.push({ ...q, keyless: req.headers.get('X-Tavily-Access-Mode') }); return set.web ? set.web(q) : fail(429, 'limit'); }
       if (pathname.endsWith('/models')) return set.catalogue ? Response.json({ data: set.catalogue }) : fail(503, 'down');
       if (pathname.endsWith('/key')) return set.account ? Response.json({ data: { free_model_daily_requests: set.account } }) : fail(503, 'down');
       const body = await req.json();
@@ -57,5 +58,5 @@ export async function start({ answer, catalogue, account, port, noLimit = false 
   }));
   const db = await mf.getD1Database('DB');
   await db.exec('CREATE TABLE rate_limits (key TEXT PRIMARY KEY, count INTEGER NOT NULL, window_start INTEGER NOT NULL, locked_until INTEGER NOT NULL DEFAULT 0)');
-  return { mf, db, calls, set, async reset() { calls.length = 0; await db.exec('DELETE FROM rate_limits'); await mf.dispatchFetch('http://x/forget'); } };
+  return { mf, db, calls, searches, set, async reset() { calls.length = searches.length = 0; await db.exec('DELETE FROM rate_limits'); await mf.dispatchFetch('http://x/forget'); } };
 }

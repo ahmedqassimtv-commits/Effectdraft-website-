@@ -184,11 +184,8 @@ async function render(root = document) {
     try { await star(b.dataset.star, b.getAttribute('aria-pressed') !== 'true'); await render(root); }
     catch { b.disabled = false; }
   }));
-  root.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => {
-    if (!confirm(T('Delete this file for good?', 'تحذف الملف ده نهائيًا؟'))) return;
-    b.disabled = true;
-    try { await remove(b.dataset.del); await render(root); } catch { b.disabled = false; }
-  }));
+  root.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () =>
+    window.EDUI.confirm(b, { ask: T('Delete for good?', 'تحذفه نهائيًا؟'), run: () => remove(b.dataset.del), after: () => render(root) })));
   return data;
 }
 function wireUpload(root = document) {

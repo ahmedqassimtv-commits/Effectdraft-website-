@@ -9,7 +9,7 @@ if (win && row) { row.prepend(pc); pc.classList.remove('ghost'); mac.classList.a
 $$('[data-dl]').forEach(a => fetch(a.getAttribute('href'), { method: 'HEAD' }).then(r => { if (!r.ok) throw 0; }).catch(() => {
   a.addEventListener('click', e => { e.preventDefault(); note.textContent = note.dataset.soon; note.style.color = 'var(--ink)'; });
 }));
-// the Suite window stands up as it scrolls in
+// EffectDraft Suite window stands up as it scrolls in
 const stage = $('#stage');
 if (stage && !window.ED.still) { const tilt = () => { const r = stage.getBoundingClientRect(); stage.style.setProperty('--t', Math.min(1, Math.max(0, (r.top - innerHeight * .25) / (innerHeight * .7))).toFixed(3)); }; addEventListener('scroll', () => requestAnimationFrame(tilt), { passive: true }); tilt(); }
 else if (stage) stage.style.setProperty('--t', 0);

@@ -13,7 +13,7 @@ class AiError extends Error { constructor(code, info = {}) { super(code); this.c
 /**
  * Sends a conversation and reads the answer while it is written.
  * @param {{messages: {role: string, content: string, image?: string}[], model: string, length?: string, tone?: string, language?: string}} ask
- * @param {{ state?: (s: 'sent'|'thinking'|'switch') => void, start?: (head: object) => void, text?: (all: string) => void }} on
+ * @param {{ state?: (s: 'sent'|'search'|'thinking'|'switch') => void, sources?: (list: {title: string, url: string, site: string, date: string}[]) => void, start?: (head: object) => void, text?: (all: string) => void }} on
  * @param {AbortSignal} signal Stop
  * @returns {Promise<{text: string, cut: boolean, head: object, usage: object}>} rejects with AiError; an answer that
  *   lost its connection half way resolves with cut = true, so nothing that was written is thrown away
@@ -47,6 +47,7 @@ async function send(ask, on, signal) {
           const event = (/^event: (.*)$/m.exec(p) || [])[1], data = JSON.parse((/^data: (.*)$/m.exec(p) || [])[1] || '{}');
           if (event === 'text') { text += data.t; on.text?.(text); }
           else if (event === 'start') { head = data; on.start?.(data); }
+          else if (event === 'sources') on.sources?.(data.list);
           else if (event === 'end' || event === 'fail') end = { ok: event === 'end', ...data };
           else on.state?.(event === 'wait' ? 'sent' : event);
         }

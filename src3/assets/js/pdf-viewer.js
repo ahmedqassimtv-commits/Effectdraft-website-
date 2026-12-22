@@ -215,7 +215,8 @@ pagesEl.addEventListener('pointerdown', e => {
 });
 addEventListener('keydown', e => { if (!markSel || e.target.isContentEditable || e.target.closest('input,textarea')) return;
   if (e.key === 'Delete' || e.key === 'Backspace') { for (const [n, l] of Object.entries(marks)) { const i = l.indexOf(markSel); if (i >= 0) { l.splice(i, 1); markSel = null; redrawPage(+n); } } } });
-$('[data-aclear]').addEventListener('click', () => { if (!Object.values(marks).some(l => l.length) || !confirm(T('Remove everything you added?', 'تشيل كل اللي ضفته؟'))) return; marks = {}; $$('.vp', pagesEl).forEach(drawMarks); });
+$('[data-aclear]').addEventListener('click', e => { if (!Object.values(marks).some(l => l.length)) return; const was = marks, show = () => $$('.vp', pagesEl).forEach(drawMarks);
+  window.EDUI.confirm(e.currentTarget, { ask: T('Remove everything you added?', 'تشيل كل اللي ضفته؟'), yes: T('Remove', 'شيل'), done: T('Removed', 'اتشال'), run: () => { marks = {}; show(); }, undo: () => { marks = was; show(); } }); });
 // the signature: drawn with the mouse or finger, or typed; kept on this browser if you want
 const sdlg = $('[data-sigdlg]'), pad = $('[data-sigpad]'), px = pad.getContext('2d'); let sigMode = 'draw', inked = false;
 function openSig() { px.clearRect(0, 0, pad.width, pad.height); inked = false; sdlg.showModal(); }

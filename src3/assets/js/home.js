@@ -1,9 +1,15 @@
-// effectdraft.com — the home page: the hero, the flagship steps, the Suite window, Draft AI and the fonts specimen.
+// effectdraft.com — the home page: the hero, the flagship steps, EffectDraft Suite window, Draft AI and the fonts specimen.
 (() => {
 'use strict';
 const { $, $$, still } = window.ED || { $: (s, r = document) => r.querySelector(s), $$: (s, r = document) => [...r.querySelectorAll(s)], still: matchMedia('(prefers-reduced-motion: reduce)').matches };
 const APPS = window.ED_APPS || [];
 const tile = (a, s) => `<svg class="tile" width="${s}" height="${s}" viewBox="0 0 1024 1024" aria-hidden="true"><rect width="1024" height="1024" rx="228" fill="${a.c}"/><rect width="1024" height="1024" rx="228" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="8"/><path d="${a.d}" transform="translate(256 256) scale(2.1333)" fill="#101114" fill-rule="evenodd"/></svg>`;
+
+// The wall holds hundreds of icons, so each is one picture, drawn once per app, not a drawing of five parts of its own.
+const PICS = new Map(), pic = a => { if (!PICS.has(a.k)) PICS.set(a.k, 'data:image/svg+xml,' + encodeURIComponent(tile(a, 192).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))); return `<img class="tile" src="${PICS.get(a.k)}" alt="" width="64" height="64" draggable="false">`; };
+// A phone's address bar comes and goes while the page is scrolled, and each time it is a resize: only a new width counts.
+let wide = innerWidth, tall = innerHeight;
+const onResize = fn => addEventListener('resize', () => { if (innerWidth === wide && Math.abs(innerHeight - tall) < 160) return; fn(); });
 
 // hero: the wall of app icons is seen through the EffectDraft mark, which opens up as you scroll.
 // The mark is the original opening logo, larger and wider; it is a vector clip-path (crisp at any
@@ -11,6 +17,7 @@ const tile = (a, s) => `<svg class="tile" width="${s}" height="${s}" viewBox="0 
 // target, so the zoom never jumps or lags behind in steps.
 let heroP = 0, puzzle = null;
 const hero = $('#top'), photo = $('#heroPhoto'), pin = $('#heroPin');
+const wall = $('#wall'), copyEl = $('.hero-copy', pin), endEl = $('.hero-end', pin), shadeEl = $('.hero-shade', pin);
 const startSize = () => Math.min(innerWidth * (innerWidth < 760 ? .58 : .34), 320); // original size, unchanged
 let heroSpan = 1, heroTop = 0, targetP = 0, curP = 0, heroRaf = 0, lastT = 0;
 const measureHero = () => { heroTop = hero.offsetTop; heroSpan = Math.max(1, hero.offsetHeight - innerHeight); };
@@ -20,11 +27,12 @@ const renderHero = p => {
   // zoom about a point on the E's middle arm (70% across, 50% down), so the cuts slide off the screen
   const cx = innerWidth / 2 + .2 * start, cy = innerHeight * .36;
   photo.classList.toggle('open', size > Math.max(cy / .117, (innerHeight - cy) / .19, (innerWidth - cx) / .3, cx / .7));
-  photo.style.setProperty('--s', size.toFixed(1) + 'px');
-  photo.style.setProperty('--mx', (cx - .7 * size).toFixed(1) + 'px');
-  photo.style.setProperty('--my', (cy - .5 * size).toFixed(1) + 'px');
-  pin.style.setProperty('--p', p.toFixed(3));
-  const w = document.getElementById('wall'); if (w) w.style.setProperty('--q', Math.min(1, p / .6).toFixed(3));
+  // the values go straight to the five things that use them: as CSS variables, every icon in the wall had to be worked out again on each frame
+  const x = cx - .7 * size, y = cy - .5 * size, X = k => (x + size * k).toFixed(1) + 'px', Y = k => (y + size * k).toFixed(1) + 'px';
+  photo.style.clipPath = photo.classList.contains('open') ? 'none' : `polygon(${[[0, 0], [1, 0], [1, .2333], [.4, .3833], [1, .3833], [1, .6167], [.4, .7667], [1, .7667], [1, 1], [0, 1]].map(([i, j]) => X(i) + ' ' + Y(j)).join(',')})`;
+  const q = Math.min(1, p / .6), show = (el, o) => { if (el) el.style.opacity = Math.min(1, Math.max(0, o)).toFixed(3); };
+  wall.style.transform = `scale(${(1 + q * .0769).toFixed(4)}) rotate(${((1 - q) * -4).toFixed(3)}deg)`; wall.style.opacity = Math.max(.28, Math.min(1, 1 - (p - .62) * 2.6)).toFixed(3);
+  show(copyEl, 1 - p * 4); show(endEl, (p - .78) * 5); show(shadeEl, (p - .7) * 4);
   heroP = p; if (puzzle) puzzle.tick();
 };
 const heroLoop = t => {
@@ -40,11 +48,10 @@ const queueHero = () => {
   if (!heroRaf) { lastT = 0; heroRaf = requestAnimationFrame(heroLoop); }
 };
 measureHero();
-if (!still) { addEventListener('scroll', queueHero, { passive: true }); addEventListener('resize', () => { measureHero(); queueHero(); }); }
+if (!still) { addEventListener('scroll', queueHero, { passive: true }); onResize(() => { measureHero(); queueHero(); }); }
 queueHero(); curP = targetP; renderHero(curP);
 // the shine sweep only runs while the hero is on screen
 new IntersectionObserver(es => photo.classList.toggle('off', !es[0].isIntersecting)).observe(hero);
-const wall = $('#wall');
 const fillWall = () => {
   // the approved look: four columns of icons across the mark, the middle two whole and the outer two cut
   // straight by the mark's edges, the icons stacked so each one tucks under the next. Kept the same against
@@ -57,10 +64,10 @@ const fillWall = () => {
     gridTemplateColumns: `repeat(${cols}, ${colW}px)`, gap: gap + 'px', padding: gap + 'px', transformOrigin: `${W / 2 - left}px ${H / 2 - top}px` });
   wall.style.setProperty('--cols', cols);
   // the original opening icon order (not the waitlist email arrangement)
-  let h = ''; for (let i = 0; i < cols * rows; i++) { const r = Math.floor(i / cols), c = i % cols; h += tile(APPS[(((c * 7 + r * 3) % APPS.length) + APPS.length) % APPS.length], 64); }
+  let h = ''; for (let i = 0; i < cols * rows; i++) { const r = Math.floor(i / cols), c = i % cols; h += pic(APPS[(((c * 7 + r * 3) % APPS.length) + APPS.length) % APPS.length]); }
   wall.innerHTML = h;
 };
-fillWall(); addEventListener('resize', fillWall);
+fillWall(); onResize(fillWall);
 
 // once you start scrolling, each column of icons drifts slowly up or down in its own lane, looping round;
 // at the very top the columns keep a slow, subtle idle drift inside the fixed mark (plus a slight
@@ -72,17 +79,17 @@ puzzle = (() => {
   const EXTRA = 6; // capped below: only as many extra rows as the seamless loop actually needs
   let strips = [], cols = 12, H = 0, d = [], v = [], raf = 0, last = 0, want = false, homing = false, elapsed = 0;
   const build = () => {
-    const base = [...wall.children].filter(x => x.tagName.toLowerCase() === 'svg'); cols = +wall.style.getPropertyValue('--cols') || 12;
+    const base = [...wall.children].filter(x => x.classList.contains('tile')); cols = +wall.style.getPropertyValue('--cols') || 12;
     const cs = getComputedStyle(wall), gap = parseFloat(cs.columnGap) || 0, rgap = parseFloat(cs.rowGap) || gap;
     const colW = parseFloat(cs.gridTemplateColumns), pad = parseFloat(cs.paddingTop) || 0, padL = parseFloat(cs.paddingLeft) || 0;
     const sy = (parseFloat(cs.gridTemplateRows) || colW) + rgap, baseRows = Math.ceil(base.length / cols);
     const rows = Math.max(baseRows, Math.min(baseRows + EXTRA, Math.ceil(wall.clientHeight / sy) + 1));
     H = rows * sy;
-    const svgFor = (r, c) => { const i = r * cols + c; return r < baseRows && base[i] ? base[i].outerHTML : tile(APPS[(i * 7 + r * 3) % APPS.length], 64); };
+    const svgFor = (r, c) => { const i = r * cols + c; return r < baseRows && base[i] ? base[i].outerHTML : pic(APPS[(i * 7 + r * 3) % APPS.length]); };
     let html = '';
     for (let c = 0; c < cols; c++) {
       let inner = '';
-      for (let k = 0; k < 2; k++) for (let r = 0; r < rows; r++) inner += `<div style="position:absolute;left:0;top:${(k * H + r * sy).toFixed(2)}px;width:100%">${svgFor(r, c)}</div>`;
+      for (let k = 0; k < 2; k++) for (let r = 0; r < rows; r++) inner += svgFor(r, c).replace('<img ', `<img style="position:absolute;left:0;top:${(k * H + r * sy).toFixed(2)}px" `);
       html += `<div class="strip" style="left:${(padL + c * (colW + gap)).toFixed(2)}px;top:${pad.toFixed(2)}px;width:${colW.toFixed(2)}px;height:${(2 * H).toFixed(2)}px;transform:translateY(${(-H).toFixed(2)}px)">${inner}</div>`;
     }
     wall.insertAdjacentHTML('beforeend', html);
@@ -112,7 +119,7 @@ puzzle = (() => {
   const go = () => { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } };
   return {
     tick() {
-      const active = !document.hidden && heroP < .99; // idle drift inside the fixed mark, too
+      const active = !document.hidden && heroP < .99 && !document.documentElement.classList.contains('film-on'); // idle drift inside the fixed mark, too
       if (active) { if (!want) { if (!strips.length) build(); want = true; homing = false; go(); } }
       else if (want || raf) {
         want = false;
@@ -125,7 +132,9 @@ puzzle = (() => {
 })();
 document.addEventListener('visibilitychange', () => puzzle.tick());
 if (!still && 'requestIdleCallback' in window) requestIdleCallback(() => { puzzle.prebuild(); puzzle.tick(); }, { timeout: 800 });
-addEventListener('resize', () => puzzle.reset());
+onResize(() => puzzle.reset()); addEventListener('resize', () => { if (innerWidth !== wide || Math.abs(innerHeight - tall) >= 160) { wide = innerWidth; tall = innerHeight; } });
+// nothing moves under the film
+addEventListener('ed-film', () => puzzle.tick());
 
 // the Nineteen-apps strip: same 60s linear marquee as the CSS animation it
 // replaces, but driven here so hovering/selecting eases the speed down to a
@@ -179,7 +188,7 @@ const so = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && se
 steps.forEach(s => so.observe(s)); setStep(0);
 new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) flag.style.backgroundColor = ''; })).observe(flag);
 
-// the Suite window lies back and stands up as it scrolls in
+// EffectDraft Suite window lies back and stands up as it scrolls in
 const stage = $('#stage');
 let tiltLast = '';
 const tilt = () => { const r = stage.getBoundingClientRect(); const v = Math.min(1, Math.max(0, (r.top - innerHeight * .2) / (innerHeight * .7))).toFixed(3);

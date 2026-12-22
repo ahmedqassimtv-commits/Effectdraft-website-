@@ -199,12 +199,12 @@ V.web = () => `<div class="wrap fam"><h1 class="fx-title">${T('Web projects', '�
 
 V.about = () => `<div class="wrap fam" style="max-width:820px"><h1 class="fx-title">${T('About Draft Fonts', 'عن مكتبة الخطوط')}</h1>
 <p class="lead">${T("Draft Fonts is the type library inside every EffectDraft plan. Add a family here and it shows up in FilmDraft Pro, MotionDraft Pro, FotoDraft and every other EffectDraft app on each computer you sign in to.", 'مكتبة الخطوط هي مكتبة الخطوط داخل كل خطة من EffectDraft. أضف عائلة من هنا فتظهر في FilmDraft Pro وMotionDraft Pro وFotoDraft وكل تطبيقات EffectDraft على كل جهاز تسجّل الدخول منه.')}</p>
-<p class="lead">${T("Open a project that uses a font you don't have, and EffectDraft Space adds it for you. For websites, put families in a web project and paste one line of code into your page.", 'افتح مشروعًا فيه خط ليس عندك، وسيضيفه EffectDraft Space لك. وللمواقع، ضع العائلات في مشروع ويب والصق سطر كود واحد في صفحتك.')}</p>
+<p class="lead">${T("Open a project that uses a font you don't have, and EffectDraft Suite adds it for you. For websites, put families in a web project and paste one line of code into your page.", 'افتح مشروعًا فيه خط ليس عندك، وسيضيفه EffectDraft Suite لك. وللمواقع، ضع العائلات في مشروع ويب والصق سطر كود واحد في صفحتك.')}</p>
 <p class="lead">${T('The families shown here are open-source typefaces, credited to their designers and foundries.', 'العائلات المعروضة هنا خطوط مفتوحة المصدر، منسوبة إلى مصمميها.')}</p></div>`;
 
 V.manage = () => `<div class="wrap fam"><h1 class="fx-title">${T('Your fonts', 'خطوطك')}</h1>
 ${added.length ? added.map(n => { const f = byName(n); return f ? `<div class="row" data-f="${esc(n)}"><div class="nm"><b>${esc(n)}</b><small><bdi>${esc(f.by)}</bdi> · ${styles(f.w.length)}</small></div><div class="sp" dir="${dirFor(f)}" style="${ff(f)}">${esc(sampleFor(f))}</div><button class="ib" data-add="${esc(n)}" aria-pressed="true" aria-label="${T('Remove', 'إزالة')} ${esc(n)}">${I('trash')}</button></div>` : ''; }).join('') : `<p class="empty" style="margin-top:24px">${T('No fonts added yet. Browse fonts and press + on a family.', 'لم تضف خطوطًا بعد. تصفح الخطوط واضغط + على أي عائلة.')}</p>`}
-<p style="color:var(--dim);font-size:13.5px;margin-top:16px">${T('On this website your list is kept in this browser. In EffectDraft Space it syncs to your account.', 'على هذا الموقع تُحفظ قائمتك في هذا المتصفح. وفي EffectDraft Space تتزامن مع حسابك.')}</p></div>`;
+<p style="color:var(--dim);font-size:13.5px;margin-top:16px">${T('On this website your list is kept in this browser. In EffectDraft Suite it syncs to your account.', 'على هذا الموقع تُحفظ قائمتك في هذا المتصفح. وفي EffectDraft Suite تتزامن مع حسابك.')}</p></div>`;
 
 // web project dialog
 const dlg = $('#dlg'), box = $('#dlgBox'); let lastFocus = null;

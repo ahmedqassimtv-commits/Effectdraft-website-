@@ -97,6 +97,8 @@ async def person(b, lang, w, h):
     check(say('an ended session offers sign in'), await last().locator('a[href*="signin"]').count() == 1 and 'keep me' in await last().inner_text())
     await c.clear_cookies(); await last().locator('[data-again]').click(); await done(); check(say('and the message goes through after it'), await last().locator('.bad').count() == 0)
 
+    # the web
+    await g.evaluate("fetch('/api/newday').then(r=>r.text())"); await g.click('[data-new]'); await send('latest news'); check(say('an answer from the web names its sources'), await last().locator('.st-src a').count() == 3 and await last().locator('.st-cite').count() == 2 and await last().locator('.st-cite').first.get_attribute('href') == 'https://news.example.com/models/new')
     # two models
     if phone: await g.click('[data-sideopen]')
     await g.check('[data-compare]')
@@ -105,10 +107,17 @@ async def person(b, lang, w, h):
     await last().locator('[data-pick]').nth(1).click(); check(say('the second is picked'), await last().locator('[data-pick]').nth(1).get_attribute('aria-pressed') == 'true')
 
     # collections
-    g.on('dialog', lambda d: d.accept('Films')); await last().locator('[data-tocol]').first.click(); await g.click('[data-colpick=new]')
+    await last().locator('[data-tocol]').first.click(); await g.click('[data-colpick=new]'); await g.fill('.ask input', 'Films'); await g.keyboard.press('Enter'); await g.wait_for_timeout(300)
     await g.click('[data-nav=collections]'); await g.click('[data-colopen]'); await g.click('[data-open]'); check(say('a collected answer opens in its conversation'), await answers() == 1)
-    await g.click('[data-nav=history]'); r = await g.locator('.st-item').count(); await g.locator('[data-delchat]').first.click(); await g.wait_for_timeout(200)
+    await g.click('[data-nav=history]'); r = await g.locator('.st-item').count(); await g.locator('[data-delchat]').first.click(); await g.wait_for_timeout(350)
+    check(say('Delete asks in its own place'), await g.locator('.cf .yes').count() == 1); await g.click('.cf .yes'); await g.click('.cf-face.ok button'); await g.wait_for_timeout(500)
+    check(say('Undo brings the conversation back'), await g.locator('.st-item').count() == r and await g.locator('.cf').count() == 0)
+    await g.locator('[data-delchat]').first.click(); await g.wait_for_timeout(350); await g.click('.cf .yes'); await g.wait_for_selector('.cf-host', state='detached', timeout=8000)
     check(say('a conversation can be deleted'), await g.locator('.st-item').count() == r - 1)
+    n = await g.locator('.st-item').count(); await g.click('[data-hdate]'); await g.click('[data-q="1"]'); await g.wait_for_timeout(250); check(say('the date filter: nothing from yesterday'), await g.locator('.st-item').count() == 0)
+    await g.click('[data-hdate]'); await g.click('[data-q="2"]'); await g.wait_for_timeout(250); check(say('the date filter: the last 7 days'), await g.locator('.st-item').count() == n)
+    if not phone:
+        await g.click('[data-horder]'); await g.wait_for_selector('.dd'); await g.keyboard.press('ArrowDown'); await g.keyboard.press('Enter'); await g.wait_for_timeout(250); check(say('our own list picks with the keyboard'), await g.input_value('[data-horder]') == 'old')
     check(say('keyboard'), True) if phone else None
     if not phone:
         await g.click('[data-new]'); await write('line'); await g.keyboard.press('Shift+Enter'); await g.keyboard.type('two'); check(say('Shift+Enter is a new line'), await g.input_value('[data-prompt]') == 'line\ntwo')
@@ -126,7 +135,7 @@ async def person(b, lang, w, h):
     await c.clear_cookies()
 
     # Home: the answer in the card, then the same conversation in Draft AI
-    await g.goto(BASE + ('ar/' if ar else '') + 'account/home/'); await g.wait_for_timeout(900)
+    await g.goto(BASE + ('ar/' if ar else '') + 'home/'); await g.wait_for_timeout(900)
     await g.fill('[data-ai-prompt]', 'Write a script'); await g.click('[data-ai-send]'); await g.wait_for_selector('[data-ai-go]', timeout=15000)
     check(say('Home answers'), await g.locator('.ai-body table').count() == 1)
     href = await g.get_attribute('[data-ai-go]', 'href'); check(say('Home leads to Draft AI'), href.startswith('https://ai.effectdraft.com/' + ('ar/' if ar else '') + '#chat='), href[:60])

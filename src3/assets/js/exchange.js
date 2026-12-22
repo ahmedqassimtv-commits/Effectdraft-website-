@@ -92,7 +92,7 @@
             var p = btn.dataset.review.split(':');
             post('/api/exchange/moderate', { action: p[0], slug: p[1] })
               .then(function () { location.reload(); })
-              .catch(function (e) { alert(errText(e)); });
+              .catch(function (e) { window.EDUI.ask({ title: errText(e), note: true }); });
           });
         });
       }).catch(function () {});

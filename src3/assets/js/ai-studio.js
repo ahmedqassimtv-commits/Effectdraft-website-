@@ -56,7 +56,7 @@ async function moveOld() {
 }
 
 // ---------- models and the style of the answer ----------
-const prefs = { model: 'auto', model2: '', compare: false, length: 'auto', tone: 'plain', language: 'auto', ...load('ed-ai-prefs', {}) };
+const prefs = { model: 'auto', model2: '', compare: false, length: 'auto', tone: 'plain', language: 'auto', web: 'auto', ...load('ed-ai-prefs', {}) };
 let models = [], configured = null, left = null, limits = { message: 60000 }, notice = '';
 const AUTO = { id: 'auto', label: 'Auto', color: '#74AAFF', vision: true };
 const byId = id => models.find(m => m.id === id) || (id === 'openrouter/free' ? AUTO : { id, label: String(id || '').split('/').pop().replace(/:.*$/, '') || 'Draft AI', color: '#74AAFF' });
@@ -69,16 +69,18 @@ function drawModels() {
   $('[data-models]').innerHTML = models.map(row).join('');
   const two = models.filter(m => m.id !== prefs.model && m.id !== 'auto' && (!eyes || m.vision));
   if (!two.some(m => m.id === prefs.model2)) prefs.model2 = two[0]?.id || '';
-  $('[data-model2]').innerHTML = two.map(m => `<option value="${esc(m.id)}"${m.id === prefs.model2 ? ' selected' : ''}>${esc(m.label)}</option>`).join('');
+  $('[data-model2]').innerHTML = two.map(m => `<option value="${esc(m.id)}" data-c="${esc(m.color)}"${m.id === prefs.model2 ? ' selected' : ''}>${esc(m.label)}</option>`).join('');
   $('[data-vabot]').innerHTML = face(prefs.model, 36);
   $('[data-mname]').textContent = byId(prefs.model).label + (prefs.compare ? ' + ' + byId(prefs.model2).label : '');
   bar();
 }
 $('[data-models]').addEventListener('click', e => { const b = e.target.closest('[data-model]'); if (!b || b.disabled) return; setPref('model', b.dataset.model); drawModels(); });
 $('[data-model2]').addEventListener('change', e => { setPref('model2', e.target.value); drawModels(); });
+root.addEventListener('click', e => { const w = e.target.closest('[data-web]'), q = e.target.closest('[data-webb]'); if (!w && !q) return; setPref('web', w ? w.dataset.web : prefs.web === 'on' ? 'auto' : 'on'); drawPrefs(); if (q) toast(prefs.web === 'on' ? T('Every answer looks at the web first.', 'كل إجابة هتدوّر على الويب الأول.') : T('The web is used when a question needs it.', 'الويب هيتستخدم لما السؤال يحتاج.')); });
 const drawPrefs = () => { $('[data-compare]').checked = prefs.compare; $('[data-model2wrap]').hidden = !prefs.compare;
   $$('[data-len]').forEach(b => { const on = b.dataset.len === prefs.length; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
-  $('[data-lang]').value = prefs.language; $('[data-tone]').value = prefs.tone; };
+  $('[data-lang]').value = prefs.language; $$('[data-web]').forEach(b => { const on = b.dataset.web === prefs.web; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  $('[data-webb]').setAttribute('aria-pressed', String(prefs.web === 'on')); $('[data-tone]').value = prefs.tone; };
 $('[data-compare]').addEventListener('change', e => { setPref('compare', e.target.checked); drawPrefs(); drawModels(); });
 $$('[data-len]').forEach(b => b.addEventListener('click', () => { setPref('length', b.dataset.len); drawPrefs(); }));
 $('[data-lang]').addEventListener('change', e => setPref('language', e.target.value));
@@ -113,14 +115,28 @@ const face = (id, size, state = 'default') => {
   const b = BODY[(KIND.find(k => String(id).includes(k[0])) || [0, 'other'])[1]], [l, r, y] = b.eyes, eye = x => `<g class="bd-eye"><rect x="${x - 5}" y="${y - 7}" width="10" height="14" rx="5"/><circle cx="${x + 1.600}" cy="${y - 2.800}" r="1.900"/></g><path class="bd-shut" d="M${x - 5} ${y}q5 4 10 0"/>`;
   return `<span class="st-face" style="--s:${size}px;--c:${esc(byId(id).color)};--d:${(-Math.random() * 4).toFixed(2)}s" data-state="${state}" aria-hidden="true"><svg viewBox="0 0 100 100"><ellipse class="bd-shade" cx="50" cy="95" rx="25" ry="3.500"/><g class="bd-all"><path class="bd-feet" d="M36 82V91M62 82V91"/>${b.extra || ''}<path class="bd-body" d="${b.d}"/><path class="bd-light" d="${b.d}"/><g class="bd-eyes">${eye(l)}${eye(r)}</g></g></svg></span>`;
 };
-// while an answer has not begun: three lines with the cut at their end, being drafted
-const WAIT = { sent: 'drawing', thinking: 'solving', switch: 'searching' };
+/** The place an answer will take, while there is none: a mark of ours being drafted (drafting.js), what is happening, and for how long. */
+const waiting = a => `<div class="st-wait"><span data-draft="${esc(a.step || 'sent')}" aria-hidden="true"></span><p><b data-doing>${esc(STATE[a.step] || STATE.sent)}</b><small data-since="${a.since ||= Date.now()}">${T('0 seconds', '0 ثانية')}</small></p></div>`;
+setInterval(() => $$('[data-since]').forEach(n => { const s = Math.round((Date.now() - n.dataset.since) / 1000); n.textContent = count(s, 'second', ['ثانية', 'ثانيتين', 'ثواني']); }), 1000);
+/** Where an answer came from: the [1] in it and the list under it. Only links the server sent. */
+const okLink = u => /^https?:\/\//i.test(u || '');
+const cited = (html, a) => a.sources?.length ? html.replace(/(<(pre|code)\b[\s\S]*?<\/\2>)|\[(\d{1,2})\](?!\()/g, (all, code, _, n) => { const s = !code && a.sources[n - 1]; return s && okLink(s.url) ? `<a class="st-cite" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer nofollow" title="${esc(s.title)}">${n}</a>` : all; }) : html;
+const sourcesHtml = a => a.sources?.length ? `<div class="st-src"><b>${T('From the web', 'من الويب')}</b>${a.sources.map((s, i) => okLink(s.url) ? `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer nofollow" title="${esc(s.title)}"><i>${i + 1}</i><span dir="auto">${esc(s.title)}</span><small dir="ltr">${esc(s.site)}</small></a>` : '').join('')}</div>` : '';
 if (matchMedia('(hover: hover) and (pointer: fine)').matches && !window.EDPrefs?.less() && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
   let at = null; // the eyes follow the pointer
   addEventListener('pointermove', e => { const go = !at; at = e; if (go) requestAnimationFrame(() => { const { clientX: x, clientY: y } = at; at = null;
     $$('.st-face').forEach(f => { const q = f.getBoundingClientRect(); if (!q.width || q.bottom < 0 || q.top > innerHeight) return; const dx = x - q.left - q.width / 2, dy = y - q.top - q.height / 2, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 140); f.style.setProperty('--ex', (dx / d * 5 * k).toFixed(2) + 'px'); f.style.setProperty('--ey', (dy / d * 4 * k).toFixed(2) + 'px'); }); }); }, { passive: true });
 }
 let fx = null;
+// The living sky on a phone: the same five lights and paths, painted on a picture of 72 by 128 and stretched. Five layers
+// bigger than the screen are light work for a computer and more memory than a phone should give to a background.
+if (matchMedia('(hover: none), (max-width: 760px)').matches) (() => {
+  const sky = $('.st-sky'); if (!sky) return; const c = document.createElement('canvas'), W = c.width = 72, H = c.height = 128, g = c.getContext('2d'); sky.replaceChildren(c);
+  const L = [['47,91,255', .88, 22, 46, 37, [.1, .98], [.55, .82]], ['139,61,255', .84, 26, 42, 35, [.95, .85], [.45, 1]], ['255,79,160', .72, 18, 31, 24, [.2, 1.02], [.8, .9]], ['22,184,216', .66, 30, 32, 25, [.8, .95], [.2, 1.02]], ['90,61,255', .55, 34, 33, 25, [.95, .02], [.4, .12]]];
+  const stay = matchMedia('(prefers-reduced-motion: reduce)').matches || window.EDPrefs?.less(); let last = 0;
+  const paint = t => { g.clearRect(0, 0, W, H); for (const [rgb, a, s, rx, ry, p, q] of L) { const k = .5 - .5 * Math.cos(t / 1000 / s * Math.PI * 2), x = (p[0] + (q[0] - p[0]) * k) * W, y = (p[1] + (q[1] - p[1]) * k) * H; g.save(); g.translate(x, y); g.scale(rx, ry); const r = g.createRadialGradient(0, 0, 0, 0, 0, 1); r.addColorStop(0, `rgba(${rgb},${a})`); r.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = r; g.fillRect(-1, -1, 2, 2); g.restore(); } };
+  const loop = t => { if (t - last > 48) { last = t; paint(t); } requestAnimationFrame(loop); }; paint(0); if (!stay) requestAnimationFrame(loop);
+})();
 
 // ---------- the message box ----------
 const promptEl = $('[data-prompt]'), goEl = $('[data-gen]'), scroller = $('[data-view=generate]'), feed = $('[data-feed]');
@@ -236,10 +252,10 @@ const count = (n, en, ar) => AR ? (n === 1 ? ar[0] + ' واحدة' : n === 2 ? a
 const talks = n => count(n, 'conversation', ['محادثة', 'محادثتين', 'محادثات']);
 const when = t => new Date(t).toLocaleString(AR ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const act = (name, label, data, extra = '') => `<button type="button" class="st-act" ${data} ${extra}>${icon(name)}<span data-l>${label}</span></button>`;
-const STATE = { sent: T('Sent. Waiting for the model…', 'اتبعتت. مستني النموذج…'), thinking: T('Thinking…', 'بيفكر…'), switch: T('Busy. Trying other models…', 'مشغول. بيجرّب نماذج تانية…'), writing: T('Writing…', 'بيكتب…') };
+const STATE = { sent: T('Picking the quickest model…', 'بيختار أسرع نموذج…'), search: T('Searching the web…', 'بيدوّر على الويب…'), thinking: T('Thinking…', 'بيفكر…'), switch: T('Busy. Trying other models…', 'مشغول. بيجرّب نماذج تانية…'), writing: T('Writing…', 'بيكتب…') };
 function answerHtml(a, slot, turn) {
   const m = byId(a.model), writing = a.state === 'write', bad = a.state === 'error', two = turn.slots.length > 1;
-  const sub = writing ? (a.text ? T('Writing…', 'بيكتب…') : STATE[a.step] || STATE.sent) : bad ? T('No answer', 'مفيش إجابة') : when(a.at) + (a.fellBack ? '. ' + T('Your pick was busy, so this model answered', 'اختيارك كان مشغول، فالنموذج ده اللي رد') : '');
+  const sub = writing ? (a.text ? T('Writing…', 'بيكتب…') : '') : bad ? T('No answer', 'مفيش إجابة') : when(a.at) + (a.fellBack ? '. ' + T('Your pick was busy, so this model answered', 'اختيارك كان مشغول، فالنموذج ده اللي رد') : '');
   const pager = slot.list.length > 1 ? `<span class="st-pager"><button type="button" class="hd-ib sm" data-ver="-1" aria-label="${T('Previous answer', 'الإجابة اللي قبلها')}"${slot.v ? '' : ' disabled'}>‹</button><span>${slot.v + 1}/${slot.list.length}</span><button type="button" class="hd-ib sm" data-ver="1" aria-label="${T('Next answer', 'الإجابة اللي بعدها')}"${slot.v < slot.list.length - 1 ? '' : ' disabled'}>›</button></span>` : '';
   const help = a.error === 'signin' ? `<a class="eds-pill sm" href="${esc(root.dataset.signin)}?next=ai">${T('Sign in', 'سجّل دخول')}</a>` : a.error === 'unverified' && a.info?.verifyUrl ? `<a class="eds-pill sm" href="${esc(a.info.verifyUrl)}">${T('Confirm my email', 'أكّد بريدي')}</a>` : '';
   const foot = writing ? '' : bad ? `<footer>${help}${act('refresh', T('Send again', 'ابعت تاني'), 'data-again')}</footer>`
@@ -247,7 +263,7 @@ function answerHtml(a, slot, turn) {
       ${act('copy', T('Copy', 'انسخ'), 'data-copy')}${act('refresh', T('Try again', 'جرّب تاني'), 'data-again')}${act('library', T('Collect', 'أضف لمجموعة'), 'data-tocol')}${act('pen', T('Design in QuickDraft', 'صمّمه في QuickDraft'), 'data-toqd')}</footer>`;
   return `<article class="st-ans${bad ? ' bad' : ''}${writing ? ' writing' : ''}" data-aid="${a.id}"><header>${face(a.model, 32, writing ? 'working' : bad ? 'sleeping' : 'default')}<span class="st-who"><b>${esc(a.label || m.label)}</b><small data-sub>${esc(sub)}</small></span>${pager}
     ${writing || bad ? '' : `<button type="button" class="hd-ib sm st-star${a.star ? ' on' : ''}" data-star aria-pressed="${!!a.star}" aria-label="${T('Star', 'نجمة')}">★</button>`}</header>
-    <div class="st-body">${a.text ? format(a.text) : bad ? `<p>${esc(errorText(a.error, a.info))}</p>` : `<span class="st-wait" data-wait="${WAIT[a.step] || WAIT.sent}" style="--c:${esc(m.color)}" aria-hidden="true"><i></i><i></i><i></i></span>`}${!writing && !bad && a.stopped ? `<p class="st-cut">${T('You stopped it here.', 'إنت وقّفتها هنا.')}</p>` : !writing && !bad && a.cut ? `<p class="st-cut">${T('The answer stopped before its end.', 'الإجابة وقفت قبل ما تخلص.')}</p>` : ''}</div>${foot}</article>`;
+    <div class="st-body">${a.text ? cited(format(a.text), a) : bad ? `<p>${esc(errorText(a.error, a.info))}</p>` : waiting(a)}${!writing && !bad && a.stopped ? `<p class="st-cut">${T('You stopped it here.', 'إنت وقّفتها هنا.')}</p>` : !writing && !bad && a.cut ? `<p class="st-cut">${T('The answer stopped before its end.', 'الإجابة وقفت قبل ما تخلص.')}</p>` : ''}${writing || bad ? '' : sourcesHtml(a)}</div>${foot}</article>`;
 }
 const turnInner = t => `<div class="st-q"><div class="st-qb">${t.thumb ? `<img src="${esc(t.thumb)}" alt="${T('The picture you sent', 'الصورة اللي بعتها')}">` : ''}${t.files.map(f => `<span class="st-qf">${icon('note')}<span dir="auto">${esc(f.name)}</span></span>`).join('')}${t.prompt ? `<p dir="auto">${esc(t.prompt)}</p>` : ''}</div>
   <div class="st-qa">${act('pen', T('Edit', 'عدّل'), 'data-edit')}${act('copy', T('Copy', 'انسخ'), 'data-qcopy')}</div></div>
@@ -279,12 +295,13 @@ async function messagesUpTo(c, turn, slot) {
 async function write(c, t, slot, a, ask, signal, before = '') {
   let frame = 0;
   const paint = () => { frame = 0; if (c !== chat) return; const n = feed.querySelector(`[data-aid="${a.id}"]`); if (!n) return;
-    n.querySelector('.st-body').innerHTML = format(a.text); if (follow) toEnd(); };
+    n.querySelector('.st-body').innerHTML = cited(format(a.text), a); if (follow) toEnd(); };
   const later = () => { frame ||= setTimeout(() => requestAnimationFrame(paint), a.text.length > 6000 ? 160 : 50); };
   const sub = s => { if (c === chat) { const n = feed.querySelector(`[data-aid="${a.id}"] [data-sub]`); if (n) n.textContent = s; } };
   try {
     const r = await send(ask, {
-      state: s => { a.step = s; sub(STATE[s] || ''); const o = c === chat && feed.querySelector(`[data-aid="${a.id}"] [data-wait]`); if (o) o.dataset.wait = WAIT[s] || WAIT.sent; },
+      state: s => { a.step = s; const o = c === chat && feed.querySelector(`[data-aid="${a.id}"] .st-wait`); if (o) { o.querySelector('[data-draft]').dataset.draft = s; o.querySelector('[data-doing]').textContent = STATE[s] || ''; } },
+      sources: list => { a.sources = list; },
       start: h => { a.model = h.model; a.label = h.label; a.fellBack = h.fellBack; a.step = 'writing'; if (c === chat) phase(); if (c === chat && !before) drawTurn(t); if (follow) toEnd(); },
       text: all => { a.text = before + all; later(); },
     }, signal);
@@ -296,9 +313,9 @@ async function write(c, t, slot, a, ask, signal, before = '') {
     if (before) { Object.assign(a, { text: before.trimEnd(), state: 'done', cut: true }); toast(errorText(code, e.info)); }
     else Object.assign(a, { text: '', state: 'error', error: code, info: { maxChars: e.info?.maxChars, retryAfter: e.info?.retryAfter, verifyUrl: e.info?.verifyUrl } });
     if (code === 'ai_not_configured') configured = false;
-  } finally { clearTimeout(frame); delete a.step; }
+  } finally { clearTimeout(frame); delete a.step; delete a.since; }
 }
-const style = () => ({ length: prefs.length, tone: prefs.tone, language: prefs.language });
+const style = () => ({ length: prefs.length, tone: prefs.tone, language: prefs.language, web: prefs.web });
 /** Runs the answers of one turn together, with one Stop for all of them. */
 async function run(c, t, jobs) {
   if (runs.has(c.id)) return;
@@ -312,7 +329,7 @@ async function run(c, t, jobs) {
 const fresh = model => ({ id: uid(), model, text: '', at: Date.now(), state: 'write', star: false, cols: [] });
 async function ask(c, t, picks) {
   t.slots = picks.map(m => ({ v: 0, ask: m, list: [fresh(m)] })); t.pick = 0;
-  await run(c, t, t.slots.map(s => async signal => write(c, t, s, shown(s), { messages: await messagesUpTo(c, t, s), model: s.ask, avoid: picks.find(m => m !== s.ask), ...style() }, signal)));
+  await run(c, t, t.slots.map(s => async signal => write(c, t, s, shown(s), { messages: await messagesUpTo(c, t, s), model: s.ask, question: t.prompt, avoid: picks.find(m => m !== s.ask), ...style() }, signal)));
 }
 const picks = () => prefs.compare && prefs.model2 ? [prefs.model, prefs.model2] : [prefs.model];
 async function submit() {
@@ -347,11 +364,11 @@ feed.addEventListener('click', async ev => {
     // a failed answer is replaced; a good one stays and can be paged back to
     const next = fresh(t.slots.length > 1 ? slot.ask || a.model : prefs.model), other = t.slots.find(s => s !== slot);
     if (a.state === 'error') slot.list[slot.v] = next; else slot.v = slot.list.push(next) - 1;
-    const c = chat; run(c, t, [async signal => write(c, t, slot, next, { messages: await messagesUpTo(c, t, slot), model: next.model, avoid: other && shown(other).model, ...style() }, signal)]);
+    const c = chat; run(c, t, [async signal => write(c, t, slot, next, { messages: await messagesUpTo(c, t, slot), model: next.model, question: t.prompt, avoid: other && shown(other).model, ...style() }, signal)]);
   }
   if ('more' in d) {
     const c = chat, before = a.text + (/[\s\n]$/.test(a.text) ? '' : ' '); a.state = 'write'; a.cut = false;
-    run(c, t, [async signal => write(c, t, slot, a, { messages: [...await messagesUpTo(c, t, slot), { role: 'assistant', content: before }, { role: 'user', content: 'Continue exactly where you stopped. Do not repeat anything and do not add an introduction.' }], model: byId(a.model).id }, signal, before)]);
+    run(c, t, [async signal => write(c, t, slot, a, { messages: [...await messagesUpTo(c, t, slot), { role: 'assistant', content: before }, { role: 'user', content: 'Continue exactly where you stopped. Do not repeat anything and do not add an introduction.' }], model: byId(a.model).id, web: 'off' }, signal, before)]);
   }
   if ('edit' in d) edit(t);
 });
@@ -403,29 +420,36 @@ $$('[data-new]').forEach(b => b.addEventListener('click', () => { openChat(newCh
 const hq = $('[data-hq]'), hm = $('[data-hm]'), hf = $('[data-hfrom]'), ht = $('[data-hto]'), hs = $('[data-hstar]'), ho = $('[data-horder]');
 const day = v => new Date(v + 'T00:00').getTime();
 const lastText = c => answersOf(c).filter(a => a.text).at(-1);
-const markOf = a => face(a?.model || 'auto', 44);
+const markOf = a => face(a?.model || 'auto', 40);
+window.EDUI.range($('[data-hdate]'), hf, ht);
+/** The heading a conversation goes under: today, yesterday, this week, or its month. */
+const groupOf = t => { const d0 = new Date().setHours(0, 0, 0, 0); return t >= d0 ? T('Today', 'النهاردة') : t >= d0 - 864e5 ? T('Yesterday', 'امبارح') : t >= d0 - 6 * 864e5 ? T('This week', 'الأسبوع ده') : new Date(t).toLocaleDateString(AR ? 'ar-EG' : 'en-GB', { month: 'long', year: 'numeric' }); };
+const clock = t => new Date(t).toLocaleString(AR ? 'ar-EG' : 'en-GB', Date.now() - t < 2 * 864e5 ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short' });
 const line = s => esc(s.replace(/[#*`|>]|-{3,}/g, '').replace(/\s+/g, ' ').slice(0, 160));
 function drawHistory() {
   if (root.dataset.mode !== 'history') return;
   const used = [...new Set(allAnswers().map(x => x.a.model))], v = hm.value;
-  hm.innerHTML = `<option value="">${T('All models', 'كل النماذج')}</option>` + used.map(id => `<option value="${esc(id)}"${v === id ? ' selected' : ''}>${esc(byId(id).label)}</option>`).join('');
+  hm.innerHTML = `<option value="">${T('All models', 'كل النماذج')}</option>` + used.map(id => `<option value="${esc(id)}" data-c="${esc(byId(id).color)}"${v === id ? ' selected' : ''}>${esc(byId(id).label)}</option>`).join('');
   const q = hq.value.trim().toLowerCase(), from = hf.value ? day(hf.value) : 0, to = ht.value ? day(ht.value) + 864e5 : Infinity;
   let r = chats.filter(c => { const as = answersOf(c); return (!q || (c.title + ' ' + c.turns.map(t => t.prompt).join(' ') + ' ' + as.map(a => a.text).join(' ')).toLowerCase().includes(q))
     && (!hm.value || as.some(a => a.model === hm.value)) && c.updated >= from && c.updated < to && (!hs.checked || as.some(a => a.star)); });
   if (ho.value === 'old') r = r.reverse();
   $('[data-hcount]').textContent = r.length === chats.length ? talks(chats.length) : T(`${r.length} of `, `${r.length} من `) + talks(chats.length);
-  $('[data-hlist]').innerHTML = r.length ? r.map(c => { const a = lastText(c), th = c.turns.find(t => t.thumb)?.thumb;
-    return `<div class="st-item"><button type="button" class="st-row" data-chat="${c.id}">${th ? `<img src="${esc(th)}" alt="">` : markOf(a)}<span class="st-rt"><b dir="auto">${esc(c.title)}</b><small dir="auto">${a ? line(a.text) : T('No answer yet', 'لسه مفيش إجابة')}</small></span>
-      <span class="st-rm"><small>${count(c.turns.length, 'message', ['رسالة', 'رسالتين', 'رسايل'])}</small><small>${esc(when(c.updated))}</small></span>${answersOf(c).some(x => x.star) ? '<span class="st-s" aria-hidden="true">★</span>' : ''}</button>
+  let under = '';
+  $('[data-hlist]').innerHTML = r.length ? r.map(c => { const a = lastText(c), th = c.turns.find(t => t.thumb)?.thumb, g = groupOf(c.updated), head = g === under ? '' : `<h2 class="st-day">${under = g}</h2>`, m = byId(a?.model || 'auto');
+    return `${head}<div class="st-item" style="--c:${esc(m.color)}"><button type="button" class="st-row" data-chat="${c.id}"><span class="st-pic">${th ? `<img src="${esc(th)}" alt="">` : markOf(a)}</span><span class="st-rt"><b dir="auto">${esc(c.title)}</b><small dir="auto">${a ? line(a.text) : T('No answer yet', 'لسه مفيش إجابة')}</small></span>
+      <span class="st-rm"><time>${esc(clock(c.updated))}</time><small>${esc(m.label)}${c.turns.length > 1 ? T(', ', '، ') + count(c.turns.length, 'message', ['رسالة', 'رسالتين', 'رسايل']) : ''}</small></span>${answersOf(c).some(x => x.star) ? '<span class="st-s" aria-hidden="true">★</span>' : ''}</button>
       <button type="button" class="hd-ib" data-delchat="${c.id}" aria-label="${T('Delete', 'احذف')} ${esc(c.title)}">${icon('trash')}</button></div>`; }).join('')
     : `<div class="edh-empty"><b>${chats.length ? T('Nothing matches', 'مفيش حاجة مطابقة') : T('No conversations yet', 'لسه مفيش محادثات')}</b><span>${chats.length ? T('Try other words or other dates.', 'جرّب كلام تاني أو تواريخ تانية.') : T('Every conversation is kept here, on this browser.', 'كل محادثة بتتحفظ هنا، على المتصفح ده.')}</span></div>`;
 }
 hq.addEventListener('input', drawHistory); [hm, hf, ht, hs, ho].forEach(el => el.addEventListener('change', drawHistory));
 $('[data-hlist]').addEventListener('click', async e => { const b = e.target.closest('[data-chat],[data-delchat]'); if (!b) return;
   if (b.dataset.chat) { openChat(chats.find(c => c.id === b.dataset.chat)); return; }
-  const c = chats.find(x => x.id === b.dataset.delchat); if (!confirm(T(`Delete “${c.title}”? It cannot be brought back.`, `تحذف «${c.title}»؟ مش هينفع ترجع.`))) return;
-  runs.get(c.id)?.abort(); chats = chats.filter(x => x !== c); await db.drop(c.id).catch(() => {}); c.turns.filter(t => t.hasImage).forEach(t => db.dropPic(t.id).catch(() => {}));
-  if (chat === c) { chat = newChat(); drawChat(); } drawHistory(); });
+  const c = chats.find(x => x.id === b.dataset.delchat), at = chats.indexOf(c);
+  window.EDUI.confirm(b, { ask: T('Delete this conversation?', 'تحذف المحادثة دي؟'),
+    run: async () => { runs.get(c.id)?.abort(); await db.drop(c.id); chats = chats.filter(x => x !== c); if (chat === c) { chat = newChat(); drawChat(); } },
+    undo: async () => { chats.splice(at, 0, c); await db.save(c); },
+    after: () => { c.turns.filter(t => t.hasImage).forEach(t => db.dropPic(t.id).catch(() => {})); drawHistory(); } }); });
 const exported = () => JSON.stringify({ exported: new Date().toISOString(), collections: cols, conversations: chats.map(c => ({ title: c.title, at: new Date(c.at).toISOString(), turns: c.turns.map(t => ({ prompt: t.prompt, files: t.files.map(f => f.name), answers: t.slots.flatMap(s => s.list).filter(a => a.text).map(({ model, text, at, star, cols: k }) => ({ model, text, at: new Date(at).toISOString(), star, collections: k })) })) })) }, null, 2);
 $('[data-export]').addEventListener('click', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exported()], { type: 'application/json' })); a.download = 'draft-ai-history.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); });
 $('[data-tofiles]').addEventListener('click', async () => { if (!window.EDCloud) return; try { await window.EDCloud.upload(new File([exported()], 'draft-ai-history.json', { type: 'application/json' })); toast(T('Saved to your files.', 'اتحفظ في ملفاتك.')); }
@@ -445,15 +469,15 @@ function drawCols() {
   } else box.innerHTML = `<div class="st-colgrid"><button type="button" class="st-col new" data-colnew><span>+</span><b>${T('New collection', 'مجموعة جديدة')}</b></button>` + cols.map(k => { const items = inCol(k.id);
     return `<button type="button" class="st-col" data-colopen="${k.id}"><span class="st-cover">${items.slice(0, 3).map(x => `<i dir="auto">${esc(x.t.prompt.slice(0, 50))}</i>`).join('')}</span><b dir="auto">${esc(k.name)}</b><small>${count(items.length, 'answer', ['إجابة', 'إجابتين', 'إجابات'])}</small></button>`; }).join('') + '</div>';
 }
-const named = (ask, was = '') => (prompt(ask, was) || '').trim().slice(0, 60);
-$('[data-cols]').addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) return; const d = t.dataset;
+const named = async (title, was = '') => await window.EDUI.ask({ title, value: was, input: 'text' }) || '';
+$('[data-cols]').addEventListener('click', async ev => { const t = ev.target.closest('button'); if (!t) return; const d = t.dataset;
   if (d.open) { const x = find(d.open); if (x) openChat(x.c, d.open); return; }
-  if ('colnew' in d) { const n = named(T('Name the new collection', 'سمّي المجموعة الجديدة')); if (n) cols.push({ id: uid(), name: n }); }
+  if ('colnew' in d) { const n = await named(T('Name the new collection', 'سمّي المجموعة الجديدة')); if (n) cols.push({ id: uid(), name: n }); }
   if (d.colopen) openCol = d.colopen; if ('colback' in d) openCol = null;
-  if (d.colren) { const c = cols.find(x => x.id === d.colren), n = named(T('New name', 'الاسم الجديد'), c.name); if (n) c.name = n; }
-  if (d.coldel && confirm(T('Delete this collection? The answers stay in their conversations.', 'تحذف المجموعة؟ الإجابات هتفضل في محادثاتها.'))) {
+  if (d.colren) { const c = cols.find(x => x.id === d.colren), n = await named(T('New name', 'الاسم الجديد'), c.name); if (n) c.name = n; }
+  if (d.coldel) { window.EDUI.confirm(t, { ask: T('Delete it? The answers stay', 'تحذفها؟ الإجابات هتفضل'), run: () => {
     const hit = new Set(inCol(d.coldel).map(x => { x.a.cols = x.a.cols.filter(k => k !== d.coldel); return x.c; })); hit.forEach(c => db.save(c).catch(() => {}));
-    cols = cols.filter(x => x.id !== d.coldel); openCol = null; }
+    cols = cols.filter(x => x.id !== d.coldel); keep('ed-ai-cols', cols); }, after: () => { openCol = null; drawCols(); } }); return; }
   keep('ed-ai-cols', cols); drawCols(); });
 const cmenu = $('[data-colmenu]');
 function colMenu(btn, aid) {
@@ -461,8 +485,8 @@ function colMenu(btn, aid) {
   cmenu.dataset.aid = aid; cmenu.innerHTML = cols.map(c => `<button type="button" data-colpick="${c.id}"><span class="ck">${(a.cols || []).includes(c.id) ? '✓' : ''}</span><span dir="auto">${esc(c.name)}</span></button>`).join('') + `<button type="button" data-colpick="new"><span class="ck">+</span>${T('New collection', 'مجموعة جديدة')}</button>`;
   cmenu.hidden = false; const h = cmenu.offsetHeight; cmenu.style.left = Math.max(8, Math.min(innerWidth - 248, AR ? r.right - 240 : r.left)) + 'px'; cmenu.style.top = (r.bottom + 6 + h > innerHeight - 8 ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
 }
-cmenu.addEventListener('click', e => { const b = e.target.closest('[data-colpick]'); if (!b) return; const x = find(cmenu.dataset.aid); let id = b.dataset.colpick; cmenu.hidden = true; if (!x) return;
-  if (id === 'new') { const n = named(T('Name the new collection', 'سمّي المجموعة الجديدة')); if (!n) return; id = uid(); cols.push({ id, name: n }); keep('ed-ai-cols', cols); }
+cmenu.addEventListener('click', async e => { const b = e.target.closest('[data-colpick]'); if (!b) return; const x = find(cmenu.dataset.aid); let id = b.dataset.colpick; cmenu.hidden = true; if (!x) return;
+  if (id === 'new') { const n = await named(T('Name the new collection', 'سمّي المجموعة الجديدة')); if (!n) return; id = uid(); cols.push({ id, name: n }); keep('ed-ai-cols', cols); }
   const has = (x.a.cols ||= []).includes(id); x.a.cols = has ? x.a.cols.filter(k => k !== id) : [...x.a.cols, id]; db.save(x.c).catch(() => {});
   const name = cols.find(c => c.id === id).name; toast(has ? T(`Removed from “${name}”.`, `اتشالت من «${name}».`) : T(`Added to “${name}”.`, `اتضافت لـ «${name}».`)); });
 document.addEventListener('click', e => { if (!cmenu.hidden && !cmenu.contains(e.target) && !e.target.closest('[data-tocol]')) cmenu.hidden = true; });

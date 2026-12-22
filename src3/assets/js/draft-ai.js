@@ -106,24 +106,26 @@ const promptHtml = (p, img) => '<div class="ai-rq">' + (img ? '<img alt="" src="
 // the send button is Stop while an answer is being written
 const label = sendEl.querySelector('span:last-child'), idle = label.textContent;
 const busy = on => { label.textContent = on ? T('Stop', 'وقّف') : idle; sendEl.classList.toggle('stop', on); };
-const WAITING = { sent: T('Sent. Waiting for the model…', 'اتبعتت. مستني النموذج…'), thinking: T('Thinking…', 'بيفكر…'), switch: T('Busy. Trying other models…', 'مشغول. بيجرّب نماذج تانية…') };
+const WAITING = { sent: T('Picking the quickest model…', 'بيختار أسرع نموذج…'), search: T('Searching the web…', 'بيدوّر على الويب…'), thinking: T('Thinking…', 'بيفكر…'), switch: T('Busy. Trying other models…', 'مشغول. بيجرّب نماذج تانية…') };
 const toHash = o => { let s = ''; new TextEncoder().encode(JSON.stringify(o)).forEach(x => { s += String.fromCharCode(x); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 async function send(again) {
   const typed = again ? again.typed : promptEl.value.trim(), pic = again ? again.pic : image, tiny = again ? again.tiny : small;
   if (running || configured === false) return;
   if (!typed && !pic) { promptEl.focus(); return; }
   running = new AbortController(); busy(true);
-  card(headHtml(byId(model), WAITING.sent), promptHtml(typed, pic) + '<div class="ai-body"><span class="ai-spin"></span></div>');
+  card(headHtml(byId(model), WAITING.sent), promptHtml(typed, pic) + '<div class="ai-body"><span data-draft="sent" aria-hidden="true"></span></div>');
   resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   const sub = () => $('.ai-rt span', resultEl), body = $('.ai-body', resultEl);
-  let frame = 0, latest = '', actions = '';
+  let frame = 0, latest = '', actions = '', sources = [];
   try {
     const r = await ask({ messages: [{ role: 'user', content: typed, ...(pic ? { image: pic } : {}) }], model, length: len, language: lang }, {
-      state: s => { sub().textContent = WAITING[s] || ''; },
+      state: s => { sub().textContent = WAITING[s] || ''; const c = $('[data-draft]', body); if (c) c.dataset.draft = s; },
+      sources: list => { sources = list; },
       start: h => { const m = byId(h.model); $('.ai-rh', resultEl).outerHTML = headHtml({ ...m, label: h.label || m.label }, h.fellBack ? T('Your pick was busy, so this model answers.', 'اختيارك كان مشغول، فالنموذج ده بيرد.') : T('Writing…', 'بيكتب…')); },
       text: all => { latest = all; frame ||= setTimeout(() => { frame = 0; const end = body.scrollHeight - body.scrollTop - body.clientHeight < 40; body.innerHTML = format(latest); if (end) body.scrollTop = body.scrollHeight; }, 60); },
     }, running.signal);
     clearTimeout(frame); body.innerHTML = format(r.text);
+    if (sources.length) body.insertAdjacentHTML('beforeend', '<p class="ai-src">' + T('From: ', 'من: ') + sources.filter(s => /^https?:/i.test(s.url)).map(s => '<a href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer nofollow" title="' + esc(s.title) + '">' + esc(s.site) + '</a>').join(T(', ', '، ')) + '</p>');
     sub().textContent = r.stopped ? T('You stopped it here.', 'إنت وقّفتها هنا.') : r.cut ? T('The answer stopped before its end. Continue it in Draft AI.', 'الإجابة وقفت قبل ما تخلص. كمّلها في Draft AI.') : T('Done', 'خلصت');
     if (r.usage && r.usage.remainingToday !== undefined) meta(r.usage.remainingToday, r.usage.dailyLimit);
     const go = box.dataset.app + '#chat=' + toHash({ prompt: typed, text: r.text, model: r.head.model, cut: r.cut, image: tiny || undefined });

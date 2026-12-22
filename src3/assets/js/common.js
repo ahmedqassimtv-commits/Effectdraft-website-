@@ -313,6 +313,8 @@ const hideOwnerBilling = () => {
     }
   }
 };
+const ME_ICONS = { home: '<path d="M4 11l8-7 8 7v8.500a1 1 0 0 1-1 1h-4.500v-6h-5v6H5a1 1 0 0 1-1-1z"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4.500 20.500c.8-4 3.700-6 7.500-6s6.700 2 7.500 6"/>', key: '<path d="M12 3l7.500 3v5.500c0 4.500-3 7.700-7.500 9.500-4.500-1.800-7.500-5-7.500-9.500V6z"/><path d="M9 11.800l2.200 2.200L15.300 10"/>', down: '<path d="M12 4v11M7.500 11l4.500 4.500L16.500 11M5 20h14"/>', out: '<path d="M14 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h8M10.500 12H20M16.500 8.500L20 12l-3.500 3.500"/>' };
+const meIcon = k => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ME_ICONS[k]}</svg>`;
 const renderMe = u => {
   // signed in: the header's "Start free" becomes "Open EffectDraft" and leads to the web home
   document.querySelectorAll('[data-start-cta]').forEach(a => { if (a.dataset.signed) return; a.dataset.signed = '1';
@@ -330,10 +332,22 @@ const renderMe = u => {
   const link = nav.querySelector('.wrap > .signin'); if (!link) return;
   const base = link.getAttribute('href').replace(/account\/signin\/index\.html$/, ''), name = (u.name || u.email || 'E').trim();
   const T = (en, ar) => AR ? ar : en, owner = !!u.owner;
+  const acct = `https://account.effectdraft.com/${AR ? 'ar/' : ''}`, esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), initials = n => n.split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
+  // the four web apps, from the menu phones use, so names and icons live in one place
+  const meApps = () => [...nav.querySelectorAll('.m-apps .m-app')].slice(0, 4).map(a => `<a href="${esc(a.href)}">${a.querySelector('svg').outerHTML}<span>${esc(a.textContent.trim())}</span></a>`).join('');
   link.outerHTML = `<div class="me${owner ? ' is-owner' : ''}">${owner ? `<span class="owner-badge">${T('Owner', 'المالك')}</span>` : ''}<button type="button" class="me-btn" aria-haspopup="true" aria-expanded="false" aria-label="${owner ? T('Owner account', 'حساب المالك') : T('Your account', 'حسابك')}">${u.avatar ? `<img class="me-img" src="${u.avatar}" alt="">` : name[0].toUpperCase()}</button>
-<div class="me-menu" hidden><b>${name.replace(/[<>&]/g, '')}${owner ? ` <span class="owner-badge">${T('Owner', 'المالك')}</span>` : ''}</b>${owner ? `<a class="owner-link" href="https://effectdraft.com/admin/">${T('Owner console', 'لوحة المالك')}</a>` : `<a href="https://account.effectdraft.com/${AR?'ar/':''}home/">${T('EffectDraft Home', 'واجهة EffectDraft')}</a><a href="https://account.effectdraft.com/${AR?'ar/':''}">${T('Your account', 'حسابك')}</a><a href="https://get.effectdraft.com/${AR?'ar/':''}">${T('Downloads', 'التنزيلات')}</a>`}<button type="button" data-out>${T('Sign out', 'تسجيل الخروج')}</button></div></div>`;
+<div class="me-menu" hidden><div class="mm-id"><span class="mm-av">${u.avatar ? `<img src="${u.avatar}" alt="">` : `<i>${esc(initials(name))}</i>`}</span><span class="mm-who"><b dir="auto">${esc(name)}</b>${u.email && u.email !== name ? `<small dir="ltr">${esc(u.email)}</small>` : ''}</span></div>
+<div class="mm-apps">${owner ? '' : meApps()}</div>
+<nav class="mm-links">${(owner ? [['key', 'https://effectdraft.com/admin/', T('Owner console', 'لوحة المالك')]]
+    : [['home', `https://effectdraft.com/${AR ? 'ar/' : ''}home/`, T('Home', 'الرئيسية')], ['user', acct, T('Your account', 'حسابك')], ['key', acct + 'security/', T('Sign-in and security', 'الدخول والأمان')], ['down', `https://get.effectdraft.com/${AR ? 'ar/' : ''}`, T('Downloads', 'التنزيلات')]])
+    .map(([ic, href, label]) => `<a href="${href}">${meIcon(ic)}<span>${label}</span></a>`).join('')}</nav>
+<button type="button" data-out>${meIcon('out')}<span>${T('Sign out', 'تسجيل الخروج')}</span></button></div></div>`;
   const me = nav.querySelector('.me'), btn = me.querySelector('.me-btn'), menu = me.querySelector('.me-menu');
   const open = on => { menu.hidden = !on; btn.setAttribute('aria-expanded', on); };
+  me.addEventListener('keydown', e => { // Escape closes; the arrows walk the menu
+    if (e.key === 'Escape' && !menu.hidden) { open(false); btn.focus(); }
+    if (!/^Arrow(Up|Down)$/.test(e.key) || menu.hidden) return; e.preventDefault();
+    const items = [...menu.querySelectorAll('a,button')], i = items.indexOf(document.activeElement); items[(i + (e.key === 'ArrowDown' ? 1 : items.length - (i < 0 ? 0 : 1))) % items.length].focus(); });
   btn.addEventListener('click', e => { e.stopPropagation(); open(menu.hidden); });
   document.addEventListener('click', e => { if (!me.contains(e.target)) open(false); });
   menu.querySelector('[data-out]').addEventListener('click', () => fetch('/api/auth/signout', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' }).finally(() => { try { localStorage.removeItem('ed-me'); localStorage.removeItem('ed-waitlist'); } catch {} location.reload(); })); // sign out clears the waitlist status too
@@ -349,7 +363,7 @@ const renderMe = u => {
       mob.setAttribute('href', 'https://effectdraft.com/admin/'); mob.replaceChildren(rollLabel(T('Owner console', 'لوحة المالك')));
       outLi = extra('#', T('Sign out', 'تسجيل الخروج'));
     } else {
-      mob.setAttribute('href', `https://account.effectdraft.com/${document.documentElement.lang==='ar'?'ar/':''}home/`); mob.replaceChildren(rollLabel(T('EffectDraft Home', 'واجهة EffectDraft')));
+      mob.setAttribute('href', `https://effectdraft.com/${document.documentElement.lang==='ar'?'ar/':''}home/`); mob.replaceChildren(rollLabel(T('Home', 'الرئيسية')));
       outLi = extra('#', T('Sign out', 'تسجيل الخروج'));
       extra(`https://get.effectdraft.com/${document.documentElement.lang==='ar'?'ar/':''}`, T('Downloads', 'التنزيلات'));
     }

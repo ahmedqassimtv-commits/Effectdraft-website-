@@ -31,7 +31,7 @@ def shell(p, icon, splash, app_bar, account_menu, help_and_bell):
 </div></main>'''
     dlg = lambda k, title, body: f'<dialog class="ft-dlg" data-dlg="{k}"><header><h3>{title}</h3>{ib("data-close", t("Close", "اقفل"), CLOSE)}</header>{body}</dialog>'
     return f'''<div class="edh eds ft homing" id="main" data-signin="{p.account("signin/")}" data-foto data-photos="{p.asset("img/photos/")}">
-{splash.format(icon(100))}
+{splash}
 {app_bar}
 {start}
 <header class="ft-top"><button type="button" class="ft-ib ft-burger" data-burger aria-expanded="false" aria-label="{t("Menu", "القايمة")}">{svg("M4 7h16M4 12h16M4 17h16")}</button>

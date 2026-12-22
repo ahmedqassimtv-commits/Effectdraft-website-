@@ -61,14 +61,14 @@ APP = {
 
 # interface words: (en, ar)
 W = {
- 'apps': ('Apps', 'التطبيقات'), 'suite': ('Suite', 'Suite'), 'ai': ('Draft AI', 'Draft AI'), 'fonts': ('Fonts', 'الخطوط'), 'engine': ('Engine', 'المحرك'),
+ 'apps': ('Apps', 'التطبيقات'), 'suite': ('EffectDraft Suite', 'EffectDraft Suite'), 'ai': ('Draft AI', 'Draft AI'), 'fonts': ('Fonts', 'الخطوط'), 'engine': ('Engine', 'المحرك'),
  'plans': ('Plans', 'الخطط'), 'overview': ('How it fits', 'كيف يترابط'), 'download': ('Download', 'تنزيل'), 'lang': ('AR', 'EN'),
  'all_apps': ('All apps', 'كل التطبيقات'), 'see_all': ('See all 19 apps', 'شاهد التطبيقات الـ 19'), 'menu': ('Menu', 'القائمة'), 'close': ('Close', 'إغلاق'),
  'tagline': ('Every effect starts as a draft.', 'كل أثرٍ يبدأ بمسودة.'),
  'studio': ('A creative technology studio.', 'استوديو للتكنولوجيا الإبداعية.'),
  'rights': ('© 2026 EffectDraft. All rights reserved.', '© 2026 EffectDraft. جميع الحقوق محفوظة.'),
  'company': ('Company', 'الشركة'), 'resources': ('Resources', 'المصادر'), 'web_projects': ('Web projects', 'مشاريع الويب'), 'packs': ('Font packs', 'باقات الخطوط'),
- 'browse_fonts': ('Browse fonts', 'تصفح الخطوط'), 'waitlist': ('Join the waitlist', 'انضم لقائمة الانتظار'), 'get_suite': ('Get EffectDraft Space', 'احصل على EffectDraft Space'),
- 'open_in_suite': ('Install it from EffectDraft Space', 'ثبّته من EffectDraft Space'), 'works_with': ('Works with', 'يعمل مع'), 'features': ('What it does', 'ما الذي يفعله'),
+ 'browse_fonts': ('Browse fonts', 'تصفح الخطوط'), 'waitlist': ('Join the waitlist', 'انضم لقائمة الانتظار'), 'get_suite': ('Get EffectDraft Suite', 'احصل على EffectDraft Suite'),
+ 'open_in_suite': ('Install it from EffectDraft Suite', 'ثبّته من EffectDraft Suite'), 'works_with': ('Works with', 'يعمل مع'), 'features': ('What it does', 'ما الذي يفعله'),
  'included': ('Free with your account', 'مجاني بحسابك'), 'back_apps': ('All apps', 'كل التطبيقات'), 'skip': ('Skip to content', 'انتقل إلى المحتوى'),
 }
