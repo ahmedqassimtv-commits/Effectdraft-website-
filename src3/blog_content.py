@@ -31,8 +31,8 @@ BLOG_POSTS = [
   ["كل صفحة تحمل الآن عنوانها ووصفها وبياناتها المنظمة بالإنجليزية والعربية، مع خريطة موقع ودليل llms.txt لمحركات بحث الذكاء الاصطناعي.",
    "بوتات بحث الذكاء الاصطناعي والاقتباس يمكنها قراءة الموقع والاستشهاد به؛ أما زواحف التدريب فلا تأخذ المحتوى."]),
  ("2026-12-17","site-live","effectdraft.com is live","موقع effectdraft.com أصبح مباشرًا",
-  ["The EffectDraft website is live: the nineteen apps, EffectDraft Space, Draft AI, Draft Fonts, plans, accounts and the waitlist, in English and Arabic.",
+  ["The EffectDraft website is live: the nineteen apps, EffectDraft Suite, Draft AI, Draft Fonts, plans, accounts and the waitlist, in English and Arabic.",
    "The programs are under construction, so downloads open at launch. Join the waitlist and you will hear first."],
-  ["موقع EffectDraft أصبح مباشرًا: التطبيقات التسعة عشر، وEffectDraft Space، وDraft AI، وDraft Fonts، والخطط، والحسابات، وقائمة الانتظار، بالإنجليزية والعربية.",
+  ["موقع EffectDraft أصبح مباشرًا: التطبيقات التسعة عشر، وEffectDraft Suite، وDraft AI، وDraft Fonts، والخطط، والحسابات، وقائمة الانتظار، بالإنجليزية والعربية.",
    "البرامج قيد الإنشاء، لذا يفتح التنزيل مع الإطلاق. انضم إلى قائمة الانتظار وستعرف أولًا."]),
 ]

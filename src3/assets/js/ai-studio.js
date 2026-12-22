@@ -128,6 +128,15 @@ if (matchMedia('(hover: hover) and (pointer: fine)').matches && !window.EDPrefs?
     $$('.st-face').forEach(f => { const q = f.getBoundingClientRect(); if (!q.width || q.bottom < 0 || q.top > innerHeight) return; const dx = x - q.left - q.width / 2, dy = y - q.top - q.height / 2, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 140); f.style.setProperty('--ex', (dx / d * 5 * k).toFixed(2) + 'px'); f.style.setProperty('--ey', (dy / d * 4 * k).toFixed(2) + 'px'); }); }); }, { passive: true });
 }
 let fx = null;
+// The living sky on a phone: the same five lights and paths, painted on a picture of 72 by 128 and stretched. Five layers
+// bigger than the screen are light work for a computer and more memory than a phone should give to a background.
+if (matchMedia('(hover: none), (max-width: 760px)').matches) (() => {
+  const sky = $('.st-sky'); if (!sky) return; const c = document.createElement('canvas'), W = c.width = 72, H = c.height = 128, g = c.getContext('2d'); sky.replaceChildren(c);
+  const L = [['47,91,255', .88, 22, 46, 37, [.1, .98], [.55, .82]], ['139,61,255', .84, 26, 42, 35, [.95, .85], [.45, 1]], ['255,79,160', .72, 18, 31, 24, [.2, 1.02], [.8, .9]], ['22,184,216', .66, 30, 32, 25, [.8, .95], [.2, 1.02]], ['90,61,255', .55, 34, 33, 25, [.95, .02], [.4, .12]]];
+  const stay = matchMedia('(prefers-reduced-motion: reduce)').matches || window.EDPrefs?.less(); let last = 0;
+  const paint = t => { g.clearRect(0, 0, W, H); for (const [rgb, a, s, rx, ry, p, q] of L) { const k = .5 - .5 * Math.cos(t / 1000 / s * Math.PI * 2), x = (p[0] + (q[0] - p[0]) * k) * W, y = (p[1] + (q[1] - p[1]) * k) * H; g.save(); g.translate(x, y); g.scale(rx, ry); const r = g.createRadialGradient(0, 0, 0, 0, 0, 1); r.addColorStop(0, `rgba(${rgb},${a})`); r.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = r; g.fillRect(-1, -1, 2, 2); g.restore(); } };
+  const loop = t => { if (t - last > 48) { last = t; paint(t); } requestAnimationFrame(loop); }; paint(0); if (!stay) requestAnimationFrame(loop);
+})();
 
 // ---------- the message box ----------
 const promptEl = $('[data-prompt]'), goEl = $('[data-gen]'), scroller = $('[data-view=generate]'), feed = $('[data-feed]');

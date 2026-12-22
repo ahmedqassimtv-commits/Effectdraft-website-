@@ -3,8 +3,8 @@
 'use strict';
 const root = document.querySelector('[data-agreement]'), d = JSON.parse(document.getElementById('agr-data').textContent), AR = document.documentElement.lang === 'ar', T = (en, ar) => AR ? ar : en;
 const n = new URLSearchParams(location.search).get('next') || '';
-const APP = { pdf: 'https://pdf.effectdraft.com/', ai: 'https://ai.effectdraft.com/', quick: 'https://quick.effectdraft.com/', foto: 'https://foto.effectdraft.com/' };
-const next = n === 'quick-editor' ? APP.quick + (AR ? 'ar/' : '') + 'editor' : Object.hasOwn(APP, n) ? APP[n] + (AR ? 'ar/' : '') : /^\/(ar\/)?[a-z]+\/$/.test(n) ? n : d.home;
+const APP = { home: 'https://effectdraft.com/', account: 'https://account.effectdraft.com/', pdf: 'https://pdf.effectdraft.com/', ai: 'https://ai.effectdraft.com/', quick: 'https://quick.effectdraft.com/', foto: 'https://foto.effectdraft.com/' };
+const next = n === 'home' || !n ? d.home : n === 'quick-editor' ? APP.quick + (AR ? 'ar/' : '') + 'editor' : Object.hasOwn(APP, n) ? APP[n] + (AR ? 'ar/' : '') : /^\/(ar\/)?[a-z]+\/$/.test(n) ? n : d.home;
 const me = await fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' }).then(r => r.status === 401 ? { out: 1 } : r.json()).catch(() => ({}));
 if (me.out) { location.replace(d.signin); return; }
 if (me.user && !me.user.mustSign) { location.replace(next); return; }

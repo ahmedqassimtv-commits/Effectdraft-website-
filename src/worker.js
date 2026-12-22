@@ -8,6 +8,9 @@ import { handleAi } from './ai.js';
 import { serveFilm } from './film.js';
 import { handleSignin, secondStep, describeSession, touchSession, proved, knownPlace, leaked, holdSignup, resendSignup, finishSignup, unconfirmed, claimEmail, NO_PASSWORD } from './signin.js';
 import { mustSign, signTerms, signaturesOf, dropSignatures, signatureList, SIGNATURES_SECTION } from './terms.js';
+// The three places (owner, 22 Dec 2026): effectdraft.com is the website, effectdraft.com/home/ is where the signed-in
+// apps and files are, and account.effectdraft.com is the account and nothing else.
+const HOME_URL = 'https://effectdraft.com';
 const COOKIE = 'ed_session';
 const OLD_COOKIE = '__Host-ed_session';
 const SESSION_DAYS = 30;
@@ -1565,7 +1568,10 @@ export default {
         return Response.redirect('https://effectdraft.com' + url.pathname + url.search, 302);
     }
     if (url.host === 'account.effectdraft.com') {
-      const map = { '/':'/account/', '/ar':'/ar/account/', '/apps':'/account/apps/', '/ar/apps':'/ar/account/apps/', '/home':'/account/home/', '/ar/home':'/ar/account/home/', '/files':'/account/files/', '/ar/files':'/ar/account/files/', '/pdfdraft':'/account/pdfdraft/', '/ar/pdfdraft':'/ar/account/pdfdraft/', '/discover':'/account/discover/', '/ar/discover':'/ar/account/discover/', '/benefits':'/account/benefits/', '/ar/benefits':'/ar/account/benefits/', '/ai':'/account/ai/', '/ar/ai':'/ar/account/ai/', '/signin':'/account/signin/', '/signup':'/account/signup/', '/verify':'/account/verify/', '/forgot':'/account/forgot/', '/reset':'/account/reset/', '/agreement':'/account/agreement/', '/ar/agreement':'/ar/account/agreement/',
+      // Home, Apps, Files and Benefits lived here before; their links go to where they are now
+      const moved = path.match(/^(\/ar)?(?:\/account)?\/(home|apps|files|benefits|discover)$/);
+      if (moved) return Response.redirect(`${HOME_URL}${moved[1] || ''}/home/${moved[2] === 'home' ? '' : moved[2] + '/'}${url.search}`, 302);
+      const map = { '/':'/account/', '/ar':'/ar/account/', '/pdfdraft':'/account/pdfdraft/', '/ar/pdfdraft':'/ar/account/pdfdraft/', '/ai':'/account/ai/', '/ar/ai':'/ar/account/ai/', '/signin':'/account/signin/', '/signup':'/account/signup/', '/verify':'/account/verify/', '/forgot':'/account/forgot/', '/reset':'/account/reset/', '/agreement':'/account/agreement/', '/ar/agreement':'/ar/account/agreement/',
         '/ar/signin':'/ar/account/signin/', '/ar/signup':'/ar/account/signup/', '/ar/verify':'/ar/account/verify/', '/ar/forgot':'/ar/account/forgot/', '/ar/reset':'/ar/account/reset/' };
       // the account sections, each its own page (owner decision 21 Dec 2026)
       const section = path.match(/^(\/ar)?\/(profile|security|privacy|plan|preferences)$/);
@@ -2104,7 +2110,7 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
         const uu = await env.DB.prepare('SELECT name, email, lang FROM users WHERE id = ?').bind(userId).first();
         if (uu && await sendEmail(env, uu.email, uu.lang, 'welcome', { name: uu.name }))
           await env.DB.prepare('UPDATE users SET welcomed_at = ? WHERE id = ?').bind(nowISO(), userId).run().catch(() => {});
-        return json({ ok: true, next: uu && uu.lang === 'ar' ? 'https://account.effectdraft.com/ar/' : 'https://account.effectdraft.com/' }, 200, { 'Set-Cookie': await loginCookies(env, userId, req, 'verify') });
+        return json({ ok: true, next: HOME_URL + (uu && uu.lang === 'ar' ? '/ar' : '') + '/home/' }, 200, { 'Set-Cookie': await loginCookies(env, userId, req, 'verify') });
       }
 
       if (path === '/api/auth/resend' && req.method === 'POST') {
@@ -2242,13 +2248,15 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
         const userId = ou.userId;
         const uu = await env.DB.prepare('SELECT name, email, lang FROM users WHERE id = ?').bind(userId).first();
         if (uu) { if (ou.isNew) await welcomeOnce(env, { id: userId, ...uu }); else await alertNewPlace(env, req, { id: userId, ...uu }); }
-        const dest = st.next || (st.lang === 'ar' ? '/ar/' : '/');
+        const dest = st.next || '/app-home'; // no place asked for: Home, not the account settings
         const destHost = /^\/(admin|activate)(\/|\?|$)/.test(dest) ? 'https://effectdraft.com' : 'https://account.effectdraft.com';
         // Exact sentinel only: Google sign-in that started on the exchange
         // returns to the exchange home (never a caller-supplied URL).
         const APP_DEST = { '/app-pdf': 'pdf', '/app-ai': 'ai', '/app-quick': 'quick', '/app-quick-editor': 'quick', '/app-foto': 'foto' };
         const destUrl = dest === '/exchange-home'
           ? 'https://exchange.effectdraft.com/' + (st.lang === 'ar' ? 'ar/' : '')
+          : dest === '/app-home' ? HOME_URL + (st.lang === 'ar' ? '/ar' : '') + '/home/'
+          : dest === '/app-account' ? 'https://account.effectdraft.com/' + (st.lang === 'ar' ? 'ar/' : '')
           : Object.hasOwn(APP_DEST, dest)
             ? 'https://' + APP_DEST[dest] + '.effectdraft.com/' + (st.lang === 'ar' ? 'ar/' : '') + (dest === '/app-quick-editor' ? 'editor' : '')
             : destHost + dest;

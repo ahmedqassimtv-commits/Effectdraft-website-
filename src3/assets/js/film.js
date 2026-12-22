@@ -20,7 +20,7 @@ const labels = () => {
 };
 const close = () => {
   if (!open) return;
-  open = false; clearTimeout(timer);
+  open = false; clearTimeout(timer); root.classList.remove('film-on'); dispatchEvent(new Event('ed-film'));
   box.classList.remove('playing'); root.classList.remove('film-first'); root.classList.add('film-done');
   setTimeout(() => { if (open) return; video.pause(); box.hidden = true; root.classList.remove('film-done'); }, 900);
   if (from) { from.focus({ preventScroll: true }); from = null; }
@@ -32,7 +32,7 @@ const play = async withSound => {
   timer = setTimeout(close, START_LIMIT);
   try { await video.play(); } catch { close(); }
 };
-video.addEventListener('playing', () => { clearTimeout(timer); if (open) box.classList.add('playing'); });
+video.addEventListener('playing', () => { clearTimeout(timer); if (open && !box.classList.contains('playing')) { box.classList.add('playing'); root.classList.add('film-on'); dispatchEvent(new Event('ed-film')); } });
 // 4K stalls on this connection: go on from the same moment with the lighter file
 let stall = 0;
 video.addEventListener('waiting', () => { clearTimeout(stall); if (open && video.src.endsWith(box.dataset.big.split('/').pop())) stall = setTimeout(() => { const t = video.currentTime; video.src = box.dataset.wide; video.currentTime = t; video.play().catch(close); }, 900); });
@@ -47,6 +47,7 @@ document.addEventListener('visibilitychange', () => { if (!open) return; if (doc
 again.addEventListener('click', () => { from = again; scrollTo({ top: 0, behavior: 'instant' }); play(true); skip.focus({ preventScroll: true }); });
 
 if (root.classList.contains('film-first')) {
-  if (scrollY > 40 || location.hash) root.classList.remove('film-first'); else play(false);
+  const net = navigator.connection; // on a metered or slow line the page opens without it; "Watch the film" still plays it
+  if (scrollY > 40 || location.hash || net?.saveData || /2g|3g/.test(net?.effectiveType || '')) root.classList.remove('film-first'); else play(false);
 }
 })();

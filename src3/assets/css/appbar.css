@@ -92,3 +92,7 @@ html[lang=ar] .ab{font-family:'Thmanyah Sans',system-ui,sans-serif}
 /* Preferences > Less motion, and the system's own setting */
 [data-less-motion] *,[data-less-motion] *::before,[data-less-motion] *::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important}
 @media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
+
+/* the first is the Suite itself: its name is longer, so it takes the room it needs */
+.ab-i[data-ab-app=home]{width:auto;min-width:94px;padding-inline:8px}.ab-i[data-ab-app=home] span{max-width:none}
+@media (max-width:760px){.ab-i[data-ab-app=home]{min-width:72px;padding-inline:6px}}

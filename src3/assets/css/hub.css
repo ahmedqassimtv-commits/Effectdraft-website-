@@ -872,3 +872,27 @@ a.cr-card:hover .cr-art{outline:0}
 @media (max-width:760px){.ai-pop,.ai-pop[data-models],.ai-pop:has(.ai-opt[data-model]){max-height:min(260px,46vh)}}
 
 .ai-src{margin-top:12px;font-size:13.500px;color:#a9adbd}.ai-src a{color:#a9caff}
+/* ---- Home: one column, one grid ---- */
+.eds-main:has(.hm-sec){--gap:16px}
+.hm-sec{width:min(1180px,100%);margin:44px auto 0!important;box-sizing:border-box}.eds-hero+*+.hm-sec{margin-top:8px!important}
+.hm-sec .edh-sh{margin-bottom:14px}.hm-sec .edh-sh h2{font-size:19px;font-weight:600}
+.hm-apps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--gap)}
+.hm-app{display:flex;flex-direction:column;gap:14px;padding:18px;border-radius:18px;background:#262629;box-shadow:inset 0 0 0 1px #ffffff0f;color:#fff!important;transition:background-color .15s,transform .25s cubic-bezier(.2,.9,.3,1)}
+.hm-app:hover{background:#2f2f33;transform:translateY(-2px)}.hm-app:focus-visible,.hm-add:focus-within{outline:2px solid #74AAFF;outline-offset:2px}
+.hm-app span{display:grid;gap:2px;min-width:0}.hm-app b{font-size:15.500px;font-weight:600}.hm-app small{font-size:13.500px;color:#a9a9b2;line-height:1.5}
+.hm-files{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap)}
+.hm-files>.edh-sh{grid-column:1/-1;margin:0}.hm-files>[data-cloud-status]{grid-column:1/-1;order:3;margin:0}.hm-files>[data-cloud-status]:empty{display:none}
+.hm-add{display:flex;align-items:center;gap:12px;padding:16px;min-height:84px;box-sizing:border-box;border-radius:18px;align-self:start;border:1.500px dashed #ffffff33;color:#e9e9ee;cursor:pointer;transition:border-color .15s,background-color .15s}
+.hm-add:hover{border-color:#74AAFF;background:#74AAFF14}.hm-add span{display:grid;gap:2px}.hm-add b{font-size:15px;font-weight:600}.hm-add small{font-size:13px;color:#a9a9b2;line-height:1.5}
+.hm-files>[data-cloud-list]{grid-column:2/-1;min-width:0}.hm-files .fv-grid{grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:var(--gap)}.hm-files .fv-th{border-radius:14px}
+.hm-files>[data-cloud-list]>.edh-empty,.hm-files>[data-cloud-list]>.edh-muted{grid-column:1/-1;margin:0;padding:0 8px;min-height:84px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;text-align:start;background:none}
+.hm-files>[data-cloud-list]:empty::before{width:26px;height:26px;border-width:3px;margin:28px 8px}
+.hm-sec .eds-cc{margin:0;border-radius:18px}
+.eds-main:has(.hm-sec) .mw-grid{gap:var(--gap)}
+/* the account stands apart, at the end of the rail */
+.eds-ri.last{margin-top:auto}
+@media (max-width:1100px){.hm-apps{grid-template-columns:repeat(3,minmax(0,1fr))}.hm-files{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:760px){.eds-main:has(.hm-sec){--gap:10px}.eds-ri.wide-only{display:none}.eds-ri.last{margin-top:0}.hm-sec{margin-top:32px!important}.hm-apps{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.hm-app{align-items:center;padding:10px 0;gap:8px;background:none;box-shadow:none;text-align:center}.hm-app small{display:none}.hm-app b{font-size:12.500px;font-weight:500}.hm-app svg{width:48px!important;height:48px!important}.hm-files{grid-template-columns:1fr}.hm-files>[data-cloud-list]{grid-column:1}.hm-files .fv-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.hm-add{min-height:64px;padding:12px 14px}}
+/* the grey shapes go for good once the page is ready: hidden animations still cost battery */
+.edh.ready .sk,.edh.ready .sk *{animation:none!important}
+@media (max-width:374px){.hm-app b{font-size:11px;letter-spacing:-.02em}.hm-app svg{width:42px!important;height:42px!important}}

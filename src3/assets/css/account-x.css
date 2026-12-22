@@ -129,3 +129,5 @@ html[data-theme=light] .sw span{background:#09090b2e}html[data-theme=light] .sw 
 @media (max-width:560px){.sec-row{flex-wrap:wrap}.sec-row .ax-t{flex:1 1 calc(100% - 54px)}.sec-row .btn{margin-inline-start:54px}.sec-act{grid-template-columns:1fr auto}.sec-act span{grid-row:2;grid-column:1/-1}}
 
 .acx .msg,.ac-dlg .msg{font-size:14.5px;color:var(--sub);line-height:1.5}.acx .msg.bad,.ac-dlg .msg.bad{color:#FF8A80}html[data-theme="light"] .acx .msg.bad,html[data-theme="light"] .ac-dlg .msg.bad{color:#B3261E}
+
+.acx-back{flex:none;width:40px;height:40px;display:grid;place-items:center;border-radius:12px;color:var(--sub);transition:background-color .15s,color .15s}.acx-back:hover{background:var(--card2);color:var(--ink)}

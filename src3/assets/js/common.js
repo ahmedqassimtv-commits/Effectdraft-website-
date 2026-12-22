@@ -339,7 +339,7 @@ const renderMe = u => {
 <div class="me-menu" hidden><div class="mm-id"><span class="mm-av">${u.avatar ? `<img src="${u.avatar}" alt="">` : `<i>${esc(initials(name))}</i>`}</span><span class="mm-who"><b dir="auto">${esc(name)}</b>${u.email && u.email !== name ? `<small dir="ltr">${esc(u.email)}</small>` : ''}</span></div>
 <div class="mm-apps">${owner ? '' : meApps()}</div>
 <nav class="mm-links">${(owner ? [['key', 'https://effectdraft.com/admin/', T('Owner console', 'لوحة المالك')]]
-    : [['home', acct + 'home/', T('EffectDraft Home', 'واجهة EffectDraft')], ['user', acct + 'profile/', T('Your account', 'حسابك')], ['key', acct + 'security/', T('Sign-in and security', 'الدخول والأمان')], ['down', `https://get.effectdraft.com/${AR ? 'ar/' : ''}`, T('Downloads', 'التنزيلات')]])
+    : [['home', `https://effectdraft.com/${AR ? 'ar/' : ''}home/`, T('Home', 'الرئيسية')], ['user', acct, T('Your account', 'حسابك')], ['key', acct + 'security/', T('Sign-in and security', 'الدخول والأمان')], ['down', `https://get.effectdraft.com/${AR ? 'ar/' : ''}`, T('Downloads', 'التنزيلات')]])
     .map(([ic, href, label]) => `<a href="${href}">${meIcon(ic)}<span>${label}</span></a>`).join('')}</nav>
 <button type="button" data-out>${meIcon('out')}<span>${T('Sign out', 'تسجيل الخروج')}</span></button></div></div>`;
   const me = nav.querySelector('.me'), btn = me.querySelector('.me-btn'), menu = me.querySelector('.me-menu');
@@ -363,7 +363,7 @@ const renderMe = u => {
       mob.setAttribute('href', 'https://effectdraft.com/admin/'); mob.replaceChildren(rollLabel(T('Owner console', 'لوحة المالك')));
       outLi = extra('#', T('Sign out', 'تسجيل الخروج'));
     } else {
-      mob.setAttribute('href', `https://account.effectdraft.com/${document.documentElement.lang==='ar'?'ar/':''}home/`); mob.replaceChildren(rollLabel(T('EffectDraft Home', 'واجهة EffectDraft')));
+      mob.setAttribute('href', `https://effectdraft.com/${document.documentElement.lang==='ar'?'ar/':''}home/`); mob.replaceChildren(rollLabel(T('Home', 'الرئيسية')));
       outLi = extra('#', T('Sign out', 'تسجيل الخروج'));
       extra(`https://get.effectdraft.com/${document.documentElement.lang==='ar'?'ar/':''}`, T('Downloads', 'التنزيلات'));
     }

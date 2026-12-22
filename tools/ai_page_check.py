@@ -135,7 +135,7 @@ async def person(b, lang, w, h):
     await c.clear_cookies()
 
     # Home: the answer in the card, then the same conversation in Draft AI
-    await g.goto(BASE + ('ar/' if ar else '') + 'account/home/'); await g.wait_for_timeout(900)
+    await g.goto(BASE + ('ar/' if ar else '') + 'home/'); await g.wait_for_timeout(900)
     await g.fill('[data-ai-prompt]', 'Write a script'); await g.click('[data-ai-send]'); await g.wait_for_selector('[data-ai-go]', timeout=15000)
     check(say('Home answers'), await g.locator('.ai-body table').count() == 1)
     href = await g.get_attribute('[data-ai-go]', 'href'); check(say('Home leads to Draft AI'), href.startswith('https://ai.effectdraft.com/' + ('ar/' if ar else '') + '#chat='), href[:60])

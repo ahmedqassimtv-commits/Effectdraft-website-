@@ -18,7 +18,7 @@ setTimeout(ready, OPENING);
 
 const appNext = () => {
   const k = { 'pdf.effectdraft.com': 'pdf', 'ai.effectdraft.com': 'ai', 'quick.effectdraft.com': 'quick', 'foto.effectdraft.com': 'foto' }[location.host];
-  if (!k) return location.pathname;
+  if (!k) return 'home';
   return k === 'quick' && /\/editor\/?$/.test(location.pathname) ? 'quick-editor' : k;
 };
 fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' }).then(r => {

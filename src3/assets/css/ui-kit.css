@@ -6,11 +6,12 @@
 .cf-host>button:first-child{visibility:hidden;width:100%;height:100%;margin:0!important}
 .cf{--b:#2b2b31;--l:#ffffff1f;position:absolute;z-index:30;top:50%;inset-inline-start:0;translate:0 -50%;overflow:hidden;border-radius:999px;background:var(--b);color:#f4f4f5;box-shadow:0 0 0 1px var(--l),0 14px 34px -10px #000b;font:500 14px/1 var(--head,inherit);transition:width .34s cubic-bezier(.2,.9,.25,1.04)}
 .cf-host.end .cf{inset-inline-start:auto;inset-inline-end:0}
+.cf-host .cf .cf-face{flex:none;margin:0;max-width:none}.cf-host .cf-face>span{display:block;margin:0;color:inherit;font:inherit;line-height:1.6;white-space:nowrap}
 .cf-host.shut .cf{transition:width .19s cubic-bezier(.4,0,.2,1),opacity .12s .07s;opacity:0}
-.cf-face{position:absolute;inset-block:0;inset-inline-start:0;display:flex;align-items:center;gap:6px;width:max-content;padding:0 4px 0 14px;white-space:nowrap;animation:cf-in .22s .07s ease-out both}
-[dir=rtl] .cf-face{padding:0 14px 0 4px}
+.cf .cf-face{position:absolute;inset-block:0;inset-inline-start:0;display:flex;align-items:center;gap:6px;width:max-content;padding:0 4px 0 14px;white-space:nowrap;animation:cf-in .22s .07s ease-out both}
+[dir=rtl] .cf .cf-face{padding:0 14px 0 4px}
 .cf-face>span:not(.cf-live){padding-inline-end:6px;max-width:min(230px,46vw);overflow:hidden;text-overflow:ellipsis;line-height:1.6}
-.cf-face.busy,.cf-face.ok:not(:has(button)){padding-inline:12px 14px}
+.cf .cf-face.busy,.cf .cf-face.ok:not(:has(button)){padding-inline:12px 14px}
 .cf-b{height:28px;padding:0 13px;border:0;border-radius:999px;background:#ffffff1a;color:inherit;font:600 13.500px/1 var(--head,inherit);cursor:pointer;transition:background-color .15s,transform .12s}
 .cf-b:hover{background:#ffffff2e}.cf-b:active{transform:scale(.96)}.cf-b.yes{background:#E5484D;color:#fff}.cf-b.yes:hover{background:#f0555a}
 .cf-b:focus-visible{outline:2px solid #fff;outline-offset:-2px}

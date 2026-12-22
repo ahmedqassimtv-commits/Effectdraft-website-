@@ -45,3 +45,13 @@ or was stopped before its first word, is given back. 12 messages a minute, 60 tr
 The prompt goes to OpenRouter and the model provider that answers, under
 their terms; free providers may log it. The privacy policy and terms say
 this, and the box must never receive passwords or keys.
+
+## Fresh information (22 Dec 2026)
+
+A free model knows nothing after its training ended. `src/web.js` decides whether a question needs the web (news, releases,
+prices, who holds a post, or a search asked for), sends the typed question alone to Tavily and hands the dated results to the
+model as reference text. It works without a key for light use; `wrangler secret put TAVILY_API_KEY` gives 1,000 searches a
+month on Tavily's free plan. A search that fails or takes over 6 seconds never stops the answer.
+
+Auto asks OpenRouter for the quickest endpoint of its three models, and asks the next three as well when none has written after
+6 seconds; the first to write is kept. A second request is spent only then.
