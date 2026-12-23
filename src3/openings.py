@@ -1,27 +1,25 @@
 """The opening of each EffectDraft web app: the app's icon in the exact middle, over a short film of what the app does.
 The film is drawn by the page itself (openings.css), so it starts with the first paint, is sharp on any screen and
 downloads nothing but a photo the app already uses. suite-web.js keeps it up for one play at the first opening of a visit."""
-import json, os
-HERE = os.path.dirname(os.path.abspath(__file__))
-APPS = [a for a in json.loads(open(os.path.join(HERE, 'assets/js/apps.js')).read().split('= ', 1)[1].rstrip().rstrip(';'))]
 
 
-def _tile(a):
-    return (f'<svg viewBox="0 0 1024 1024"><rect width="1024" height="1024" rx="228" fill="{a["c"]}"/>'
-            f'<path d="{a["d"]}" transform="translate(256 256) scale(2.1333)" fill="#101114" fill-rule="evenodd"/></svg>')
+def _reel(p, film):
+    """A film that fills the screen. The first time on a browser it plays whole, with Skip and a sound switch; after that, once a
+    visit, only its last seconds, where the name comes together. suite-web.js decides which."""
+    return (f'<video muted playsinline preload="none" data-reel="{p.asset(f"film/{film}.mp4")}" data-tall="{p.asset(f"film/{film}-tall.mp4")}"></video>'
+            f'<div class="op-bar" data-reelbar hidden><button type="button" class="op-skip" data-reelskip>{p.t("Skip", "تخطّي")}</button>'
+            f'<button type="button" class="op-skip op-sound" data-reelsound aria-pressed="false" data-on="{p.t("Turn sound on", "شغّل الصوت")}" data-off="{p.t("Turn sound off", "أوقف الصوت")}" aria-label="{p.t("Turn sound on", "شغّل الصوت")}">'
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button></div>')
 
 
 def _home(p):
-    """Every app goes past: rows of icons, one to the right and the next to the left."""
-    row = lambda r: '<div class="op-row">' + ''.join(_tile(APPS[(i * 5 + r * 7) % len(APPS)]) for i in range(12)) + '</div>'
-    return '<div class="op-wall">' + ''.join(row(r) for r in range(9)) + '</div>'
+    """EffectDraft Suite: the animals become the letters of the name (src3/film/open.js)."""
+    return _reel(p, 'every-effect-1')
 
 
 def _draftai(p):
-    """The Draft AI showreel (src3/film/ai.html). The first time on a browser it plays whole, with Skip; after that, once a
-    visit, only its last seconds, where the name comes together. suite-web.js decides which."""
-    return (f'<video muted playsinline preload="none" data-reel="{p.asset("film/draft-ai-1.mp4")}" data-tall="{p.asset("film/draft-ai-1-tall.mp4")}"></video>'
-            f'<button type="button" class="op-skip" data-reelskip hidden>{p.t("Skip", "تخطّي")}</button>')
+    """The Draft AI showreel (src3/film/ai.html)."""
+    return _reel(p, 'draft-ai-2')
 
 
 def _quickdraft(p):

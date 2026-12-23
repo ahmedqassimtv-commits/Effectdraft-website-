@@ -1189,7 +1189,7 @@ def whatsnew_json(p, app):
         if not h: return ''
         if h == 'editor': return p.web_app('quickdraft', 'editor')
         return h
-    data = {'app': app, 'v': v, 'items': [{'t': t(*a), 'h': t(*b), 'p': t(*c), 'img': p.asset('img/actions/' + ('draft-ai-film' if img == 'ai' else img) + '.jpg'), 'film': p.asset('film/draft-ai-1.mp4') if img == 'ai' else '', 'cta': t(*cta) if cta else '', 'href': href(h)}
+    data = {'app': app, 'v': v, 'items': [{'t': t(*a), 'h': t(*b), 'p': t(*c), 'img': p.asset('img/actions/' + ('draft-ai-film' if img == 'ai' else img) + '.jpg'), 'film': p.asset('film/draft-ai-2.mp4') if img == 'ai' else '', 'cta': t(*cta) if cta else '', 'href': href(h)}
                                           for a, b, c, img, cta, h in items]}
     return '<script type="application/json" id="ed-whatsnew">' + json.dumps(data, ensure_ascii=False).replace('</', '<\\/') + '</script>'
 
@@ -1299,7 +1299,7 @@ ACT_COPY = {  # Home "More ways to create": the words in the app's colour, then 
 def action_art(p, k):
     """The picture of a quick action: a real photo (CC0 / public domain, see assets/img/actions/CREDITS.txt)
     showing the result, the way the big suites show theirs."""
-    if k == 'ai': return f'<video class="act-art" muted loop playsinline preload="none" poster="{p.asset("img/actions/draft-ai-film.jpg")}" data-film="{p.asset("film/draft-ai-1.mp4")}" width="960" height="600" aria-hidden="true" tabindex="-1"></video>'  # src3/film/ai.html
+    if k == 'ai': return f'<video class="act-art" muted loop playsinline preload="none" poster="{p.asset("img/actions/draft-ai-film.jpg")}" data-film="{p.asset("film/draft-ai-2.mp4")}" width="960" height="600" aria-hidden="true" tabindex="-1"></video>'  # src3/film/ai.html
     return f'<img class="act-art" src="{p.asset("img/actions/" + k + ".jpg")}" alt="" loading="lazy" width="960" height="600">'
 
 def qd_href(p, k):

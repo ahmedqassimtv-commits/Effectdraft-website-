@@ -16,7 +16,7 @@ async def main():
         b = await pw.chromium.launch(executable_path=CHROME); q = asyncio.Queue(); [q.put_nowait(p) for p in pages]
         async def work():
             nonlocal seen
-            c = await b.new_context(viewport={'width': 1280, 'height': 800}); await c.add_cookies([{'name': 'ed_in', 'value': '1', 'url': SITE}])
+            c = await b.new_context(viewport={'width': 1280, 'height': 800}); await c.add_cookies([{'name': 'ed_in', 'value': '1', 'url': SITE}]); await c.add_init_script("try { sessionStorage.setItem('ed-open-home', '1') } catch {}")
             await c.route('**/api/**', lambda r: r.fulfill(json={'user': {'name': 'Ahmed M', 'email': 'a@example.com', 'plan': 'Free'}, 'files': [], 'models': [], 'configured': True}))
             while not q.empty():
                 p = q.get_nowait(); g = await c.new_page(); g.on('pageerror', lambda e, p=p: bad.append((p, 'error', str(e)[:140])))

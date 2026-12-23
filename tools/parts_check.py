@@ -14,8 +14,10 @@ async def main():
     async with async_playwright() as pw:
         b = await pw.chromium.launch(executable_path=os.environ.get('CHROME') or ('/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None), args=['--autoplay-policy=no-user-gesture-required'])
         errs, sent = [], []
-        async def page(path, w=1280, h=860, still=False, **k):
-            c = await b.new_context(viewport={'width': w, 'height': h}, **({'reduced_motion': 'reduce'} if still else {}), **k); g = await c.new_page(); g.on('pageerror', lambda e: errs.append(str(e)))
+        async def page(path, w=1280, h=860, still=False, film=False, **k):
+            c = await b.new_context(viewport={'width': w, 'height': h}, **({'reduced_motion': 'reduce'} if still else {}), **k)
+            if not film: await c.add_init_script("try { sessionStorage.setItem('ed-open-home', '1') } catch {}")
+            g = await c.new_page(); g.on('pageerror', lambda e: errs.append(str(e)))
             async def api(r):
                 if r.request.method == 'POST': sent.append((r.request.url.split('/api/')[1], r.request.post_data))
                 await r.fulfill(status=400 if 'verify' in r.request.url else 200, json={'ok': 'verify' not in r.request.url, 'error': 'token', 'user': {'name': 'Ahmed Mahdy', 'email': 'ahmed@example.com'}, 'files': []})
@@ -56,6 +58,10 @@ async def main():
         g = await page('account/pdfdraft/index.html', 1400, 860); await g.wait_for_timeout(1800); await g.evaluate("() => document.querySelectorAll('.wn').forEach(e => e.remove())"); await g.fill('[data-search]', 'merge'); await g.wait_for_timeout(500); ok(await g.locator('.edh-searchpop a:visible').count() > 0, "PDFDraft's search answers"); await g.context.close()
         g = await page('account/ai/index.html', 1300, 860); await g.wait_for_function("() => document.querySelector('[data-reel]').currentTime > .3", timeout=9000); ok(await g.locator('[data-reelskip]').is_visible(), 'Draft AI opens with its film, and Skip'); await shot(g, 'ai-film'); await g.click('[data-reelskip]'); await g.wait_for_timeout(900); ok(not await g.locator('.op-draftai').is_visible(), 'Skip opens the page')
         await g.evaluate("() => document.querySelectorAll('.wn').forEach(e => e.remove())"); await g.evaluate("() => { const o = Element.prototype.animate; window.moved = 0; Element.prototype.animate = function (...a) { window.moved++; return o.apply(this, a); }; }"); await g.click('[data-nav=history]'); await g.wait_for_timeout(300); ok(await g.evaluate('() => window.moved') >= 2, 'History comes in with motion, and the line slides to its name'); await g.context.close()
+        for w, h, part in ((1300, 860, 'every-effect-1'), (390, 844, 'every-effect-1-tall')):
+            g = await page('home/index.html', w, h, film=True); await g.wait_for_function("() => document.querySelector('[data-reel]').currentTime > .3", timeout=9000); ok(part + '.mp4' in await g.evaluate("() => document.querySelector('[data-reel]').src"), f'EffectDraft Suite opens with its film at {w}')
+            await g.click('[data-reelsound]'); ok(not await g.evaluate("() => document.querySelector('[data-reel]').muted") and await g.locator('.op-home').is_visible(), 'the sound switch does not end it'); await shot(g, f'suite-film-{w}'); await g.click('[data-reelskip]'); await g.wait_for_timeout(900); ok(not await g.locator('.op-home').is_visible(), 'Skip opens the page')
+            await g.reload(); await g.wait_for_timeout(2600); ok(not await g.locator('.op-home').is_visible(), 'and it does not come back in the same visit'); await g.context.close()
         g = await page('create/index.html', 1300, 860); await g.wait_for_timeout(1500); await g.locator('video[data-film]').scroll_into_view_if_needed(); await g.wait_for_function("() => document.querySelector('video[data-film]').currentTime > .3", timeout=9000); ok(True, 'the Draft AI card plays its film'); await g.context.close()
         g = await page('plans/index.html', 390, 780); await g.click('.nv-find'); await g.wait_for_selector('.fi-i'); await g.wait_for_timeout(700); ok(await g.locator('dialog.fi').is_visible(), 'the search opens on a phone'); await g.locator('.fi-q button').click(); await g.wait_for_timeout(500); ok(not await g.locator('dialog.fi').is_visible(), 'and goes back into its sign'); await g.context.close()
         g = await page('account/signin/index.html', 1200, 860); await g.hover('.gbtn'); await g.wait_for_timeout(400); ok(await g.evaluate("() => getComputedStyle(document.querySelector('.gbtn')).color") == 'rgb(31, 31, 31)', 'the words stay on the Google button under the pointer'); await g.context.close()

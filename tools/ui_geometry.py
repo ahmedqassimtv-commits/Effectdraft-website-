@@ -130,7 +130,7 @@ async def main(pages):
                 await g.close()
             await c.close()
         async def mouse(lang, w):  # with motion on: the highlight that follows the mouse in the header
-            c = await b.new_context(viewport={'width': w, 'height': 800})
+            c = await b.new_context(viewport={'width': w, 'height': 800}); await c.add_init_script("try { sessionStorage.setItem('ed-open-home', '1') } catch {}")
             await c.route('**/api/**', lambda r: r.fulfill(json={'user': None}))
             for p in [x for x in ('', 'fonts/', 'plans/') if x in pages]:
                 g = await c.new_page(); await g.goto(BASE + ('ar/' if lang == 'ar' else '') + p + 'index.html'); await g.wait_for_timeout(1500)
