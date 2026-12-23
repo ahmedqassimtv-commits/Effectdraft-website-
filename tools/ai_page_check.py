@@ -103,7 +103,11 @@ async def person(b, lang, w, h):
     await c.clear_cookies(); await last().locator('[data-again]').click(); await done(); check(say('and the message goes through after it'), await last().locator('.bad').count() == 0)
 
     # the web
-    await g.evaluate("fetch('/api/newday').then(r=>r.text())"); await g.click('[data-new]'); await send('latest news'); check(say('an answer from the web names its sources'), await last().locator('.st-src a').count() == 3 and await last().locator('.st-cite').count() == 2 and await last().locator('.st-cite').first.get_attribute('href') == 'https://news.example.com/models/new')
+    await g.evaluate("fetch('/api/newday').then(r=>r.text())"); await g.click('[data-new]'); await send('latest news')
+    try:
+        await last().locator('.st-src a').nth(2).wait_for(timeout=8000); await last().locator('.st-cite').nth(1).wait_for(timeout=8000); await done()
+    except Exception: pass
+    check(say('an answer from the web names its sources'), await last().locator('.st-src a').count() == 3 and await last().locator('.st-cite').count() == 2 and await last().locator('.st-cite').first.get_attribute('href') == 'https://news.example.com/models/new', await last().inner_text())
     # two models
     if phone: await g.click('[data-sideopen]')
     await g.check('[data-compare]')
