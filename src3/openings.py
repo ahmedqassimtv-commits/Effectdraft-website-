@@ -20,8 +20,10 @@ def _home(p):
 def _draftai(p):
     """The Draft AI showreel (src3/film/ai.html). The first time on a browser it plays whole, with Skip; after that, once a
     visit, only its last seconds, where the name comes together. suite-web.js decides which."""
-    return (f'<video muted playsinline preload="none" data-reel="{p.asset("film/draft-ai-1.mp4")}" data-tall="{p.asset("film/draft-ai-1-tall.mp4")}"></video>'
-            f'<button type="button" class="op-skip" data-reelskip hidden>{p.t("Skip", "تخطّي")}</button>')
+    return (f'<video muted playsinline preload="none" data-reel="{p.asset("film/draft-ai-2.mp4")}" data-tall="{p.asset("film/draft-ai-2-tall.mp4")}"></video>'
+            f'<div class="op-bar" data-reelbar hidden><button type="button" class="op-skip" data-reelskip>{p.t("Skip", "تخطّي")}</button>'
+            f'<button type="button" class="op-skip op-sound" data-reelsound aria-pressed="false" data-on="{p.t("Turn sound on", "شغّل الصوت")}" data-off="{p.t("Turn sound off", "أوقف الصوت")}" aria-label="{p.t("Turn sound on", "شغّل الصوت")}">'
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button></div>')
 
 
 def _quickdraft(p):

@@ -464,7 +464,8 @@ def home(L):
 <p class="lead reveal">{t("New apps, films and releases, on whichever one you already use.", "البرامج والأفلام والإصدارات الجديدة، على المنصة اللي بتستخدمها.")}</p>
 <ul class="fl reveal">{"".join(f'<li><a href="{u}" target="_blank" rel="me noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{SIGNS[k]}"/></svg><bdi>{n}</bdi></a></li>' for k, n, u in SOCIAL)}</ul>
 <div class="row reveal" style="margin-top:20px">{p.more(t("Edit our posts, logo and banners in QuickDraft", "عدّل منشوراتنا واللوجو والبانرات في QuickDraft"), p.web_app("quickdraft", "editor") + "?template=ed-hello")}</div>
-<img class="reveal" src="{p.asset("brand/social-wall.jpg")}" alt="{t("The EffectDraft E standing among 3D shapes: ribbons, chrome, glass and the app icons", "حرف E بتاع EffectDraft وسط أشكال ثلاثية الأبعاد: شرايط وكروم وزجاج وأيقونات التطبيقات")}" loading="lazy" width="2400" height="800">
+<div class="ff reveal"><video muted loop playsinline preload="none" poster="{p.asset("img/every-effect-film.jpg")}" data-film="{p.asset("film/every-effect-1.mp4")}" width="1920" height="1080" aria-label="{t("The EffectDraft film: a cat, a crocodile and birds become the letters of the name", "فيلم EffectDraft: قطة وتمساح وطيور بيتحولوا لحروف الاسم")}"></video>
+<button type="button" class="ff-sound" aria-pressed="false" data-filmsound data-on="{t("Turn sound on", "شغّل الصوت")}" data-off="{t("Turn sound off", "أوقف الصوت")}" aria-label="{t("Turn sound on", "شغّل الصوت")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button></div>
 </div>
 </section>
 </main>
@@ -1189,7 +1190,7 @@ def whatsnew_json(p, app):
         if not h: return ''
         if h == 'editor': return p.web_app('quickdraft', 'editor')
         return h
-    data = {'app': app, 'v': v, 'items': [{'t': t(*a), 'h': t(*b), 'p': t(*c), 'img': p.asset('img/actions/' + ('draft-ai-film' if img == 'ai' else img) + '.jpg'), 'film': p.asset('film/draft-ai-1.mp4') if img == 'ai' else '', 'cta': t(*cta) if cta else '', 'href': href(h)}
+    data = {'app': app, 'v': v, 'items': [{'t': t(*a), 'h': t(*b), 'p': t(*c), 'img': p.asset('img/actions/' + ('draft-ai-film' if img == 'ai' else img) + '.jpg'), 'film': p.asset('film/draft-ai-2.mp4') if img == 'ai' else '', 'cta': t(*cta) if cta else '', 'href': href(h)}
                                           for a, b, c, img, cta, h in items]}
     return '<script type="application/json" id="ed-whatsnew">' + json.dumps(data, ensure_ascii=False).replace('</', '<\\/') + '</script>'
 
@@ -1299,7 +1300,7 @@ ACT_COPY = {  # Home "More ways to create": the words in the app's colour, then 
 def action_art(p, k):
     """The picture of a quick action: a real photo (CC0 / public domain, see assets/img/actions/CREDITS.txt)
     showing the result, the way the big suites show theirs."""
-    if k == 'ai': return f'<video class="act-art" muted loop playsinline preload="none" poster="{p.asset("img/actions/draft-ai-film.jpg")}" data-film="{p.asset("film/draft-ai-1.mp4")}" width="960" height="600" aria-hidden="true" tabindex="-1"></video>'  # src3/film/ai.html
+    if k == 'ai': return f'<video class="act-art" muted loop playsinline preload="none" poster="{p.asset("img/actions/draft-ai-film.jpg")}" data-film="{p.asset("film/draft-ai-2.mp4")}" width="960" height="600" aria-hidden="true" tabindex="-1"></video>'  # src3/film/ai.html
     return f'<img class="act-art" src="{p.asset("img/actions/" + k + ".jpg")}" alt="" loading="lazy" width="960" height="600">'
 
 def qd_href(p, k):

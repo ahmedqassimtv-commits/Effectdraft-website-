@@ -355,6 +355,9 @@ addEventListener('online', net); addEventListener('offline', net); if (!navigato
 // ---------- silent films inside a card: they load and play only while they are on the screen ----------
 const reel = still ? null : new IntersectionObserver(all => { for (const { target: v, isIntersecting: on } of all) { if (on && !calm()) { if (!v.src) v.src = innerWidth < 700 || navigator.connection?.saveData ? v.dataset.film.replace(/\.mp4$/, '-phone.mp4') : v.dataset.film; v.play().catch(() => {}); } else v.pause(); } }, { threshold: .25 });
 const films = (at = document) => at.querySelectorAll('video[data-film]').forEach(v => { v.muted = true; reel?.observe(v); }); films();
+// a film with its own soundtrack: the switch in its corner plays it from the start with sound, and works where films do not start by themselves
+document.querySelectorAll('[data-filmsound]').forEach(b => { const v = b.parentElement.querySelector('video'); b.addEventListener('click', () => { v.muted = !v.muted; if (!v.muted) { if (!v.src) v.src = v.dataset.film; v.currentTime = 0; v.play().catch(() => {}); }
+  b.setAttribute('aria-pressed', String(!v.muted)); b.setAttribute('aria-label', v.muted ? b.dataset.on : b.dataset.off); }); });
 
 window.EDUI = { films, glide, rise: (list, dx) => { if (!calm()) rise([...list], dx); }, confirm: confirmIn, color, range, list: openList, ask, parse, formats: FORMATS, contrast };
 })();
