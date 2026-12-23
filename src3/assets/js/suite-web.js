@@ -24,7 +24,7 @@ if (reel && first) playing = new Promise(done => { const K = 'ed-reel-1', skip =
   reel.addEventListener('playing', () => { clearTimeout(slow); slow = setTimeout(end, (whole ? 15 : 2.6) * 1000 + 1500); op.setAttribute('aria-hidden', 'false'); if (whole) skip.hidden = false; }, { once: true });
   reel.addEventListener('ended', end); reel.addEventListener('error', end); op.addEventListener('click', end); addEventListener('keydown', key, true);
   if (!whole) reel.addEventListener('loadedmetadata', () => { reel.currentTime = 12.5; }, { once: true });
-  reel.src = innerHeight > innerWidth ? reel.dataset.tall : innerWidth < 900 ? reel.dataset.reel.replace(/\.mp4$/, '-phone.mp4') : reel.dataset.reel; reel.play().catch(end); });
+  const size = to => reel.dataset.reel.replace(/\.mp4$/, to + '.mp4'); reel.src = innerHeight > innerWidth ? reel.dataset.tall : innerWidth < 900 ? size('-phone') : innerWidth * devicePixelRatio > 1500 && !(navigator.connection?.downlink < 5) ? size('-wide') : reel.dataset.reel; reel.play().catch(end); });
 const ready = () => playing ? playing.then(() => { root.classList.add('ready'); still(); }) : setTimeout(() => { root.classList.add('ready'); still(); }, first ? Math.max(0, OPENING - performance.now()) : 0);
 setTimeout(ready, OPENING);
 // signed in a moment ago on this tab: the page shows at once and its names arrive after; the server still decides
@@ -103,12 +103,12 @@ const appIcon = r => { const s = searchWrap.querySelector('template')?.content.q
 function renderSearch(q) {
   if (!searchPop) return;
   q = plain(q); const words = q.split(/\s+/).map(w => w.length > 4 ? w.replace(/^ال/, '').replace(/(ات|ه)$/, '') : w.length > 3 ? w.replace(/ه$/, '') : w).filter(Boolean), fit = r => { const x = plain(r.t + ' ' + r.s); return words.every(w => x.includes(w)); }, near = (a, b) => plain(b.t).startsWith(q) - plain(a.t).startsWith(q);
-  const all = q ? INDEX.filter(fit).sort(near) : INDEX, apps = q ? all.filter(r => r.k === 'app').slice(0, 4) : ['draftai', 'quickdraft', 'fotodraft', 'pdfdraft'].map(k => INDEX.find(r => r.i === k)).filter(Boolean);
-  const quick = all.filter(r => r.k === 'pdf' || r.k === 'quick').sort((a, b) => q ? 0 : (a.k === 'pdf') - (b.k === 'pdf')).slice(0, q ? 8 : 14), pages = q ? all.filter(r => r.k === 'page').slice(0, 5) : [];
-  const row = r => `<a class="sp-a" role="option" data-sp href="${esc(r.h)}">${r.i ? `<i>${appIcon(r)}</i>` : '<i class="pg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.500h7l4.500 4.500v12.500H7zM14 3.500V8h4.500"/></svg></i>'}<span><b>${esc(r.t)}</b><small>${esc(r.s)}</small></span><em>${r.i ? esc(r.w) : T('Go', 'افتح')}</em></a>`;
-  searchPop.innerHTML = (apps.length ? `<p class="sp-h">${T('Apps', 'البرامج')}</p>${apps.map(row).join('')}` : '') + (pages.length ? `<p class="sp-h">${T('Pages', 'صفحات')}</p>${pages.map(row).join('')}` : '')
+  const all = q ? INDEX.filter(fit).sort(near) : INDEX, inPdf = searchWrap?.classList.contains('pd-search'), tools = inPdf ? all.filter(r => r.k === 'pdf').slice(0, 7) : [], apps = inPdf ? (q ? all.filter(r => r.k === 'app').slice(0, 2) : []) : q ? all.filter(r => r.k === 'app').slice(0, 4) : ['draftai', 'quickdraft', 'fotodraft', 'pdfdraft'].map(k => INDEX.find(r => r.i === k)).filter(Boolean);
+  const quick = inPdf ? [] : all.filter(r => r.k === 'pdf' || r.k === 'quick').sort((a, b) => q ? 0 : (a.k === 'pdf') - (b.k === 'pdf')).slice(0, q ? 8 : 14), pages = q ? all.filter(r => r.k === 'page').slice(0, 5) : [];
+  const row = r => `<a class="sp-a" role="option" data-sp href="${esc(r.h)}">${r.i ? `<i>${appIcon(r)}</i>` : r.g ? `<i class="pg" style="color:${esc(r.c)}">${r.g}</i>` : '<i class="pg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.500h7l4.500 4.500v12.500H7zM14 3.500V8h4.500"/></svg></i>'}<span><b>${esc(r.t)}</b><small>${esc(r.s)}</small></span><em>${r.i ? esc(r.w) : T('Go', 'افتح')}</em></a>`;
+  searchPop.innerHTML = (tools.length ? `<p class="sp-h">${T('PDF tools', 'أدوات PDF')}</p>${tools.map(row).join('')}` : '') + (apps.length ? `<p class="sp-h">${T('Apps', 'البرامج')}</p>${apps.map(row).join('')}` : '') + (pages.length ? `<p class="sp-h">${T('Pages', 'صفحات')}</p>${pages.map(row).join('')}` : '')
     + (quick.length ? `<div class="sp-q"><p class="sp-h">${T('Quick actions', 'إجراءات سريعة')}<a href="${esc(searchPop.dataset.all)}">${T('View all', 'شوف الكل')}</a></p><div class="sp-row">${quick.map(r => `<a class="sp-c" role="option" data-sp href="${esc(r.h)}" style="--c:${esc(r.c)}">${r.g || ''}<span>${esc(r.t)}</span></a>`).join('')}</div></div>` : '')
-    + (apps.length + pages.length + quick.length ? '' : '<p class="edh-sp-none">' + T('Nothing matches that yet. Try an app name, or "merge".', 'مفيش حاجة مطابقة. جرّب اسم برنامج، أو «ادمج».') + '</p>');
+    + (tools.length + apps.length + pages.length + quick.length ? '' : '<p class="edh-sp-none">' + T('Nothing matches that yet. Try an app name, or "merge".', 'مفيش حاجة مطابقة. جرّب اسم برنامج، أو «ادمج».') + '</p>');
   if (q) choose(0); else { sel = -1; searchInput.removeAttribute('aria-activedescendant'); }
 }
 const openSearch = on => { if (!searchWrap || searchWrap.classList.contains('open') === on) return; if (on) { pops.forEach(p => p.set(false)); renderSearch(searchInput.value); searchPop.hidden = false; void searchPop.offsetWidth; window.EDSound?.('open'); }
