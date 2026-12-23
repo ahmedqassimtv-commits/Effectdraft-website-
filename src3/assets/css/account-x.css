@@ -134,3 +134,6 @@ html[data-theme=light] .sw span{background:#09090b2e}html[data-theme=light] .sw 
 
 [dir=rtl] main.acx .phero h1{line-height:1.45}[dir=rtl] .acx .phero .lead,[dir=rtl] .ax-card header p,[dir=rtl] .ac-hero p{margin-top:10px}.dl-app .wh{justify-self:end}.ac-pill.open{color:var(--bg)!important;background:var(--ink);font-weight:600}@media(max-width:760px){.dl-app{grid-template-columns:36px minmax(0,1fr) auto}.dl-app .ac-pill{display:inline-flex}}
 html[data-theme="light"] .ac-pill.open{background:var(--ink)}
+/* a long name or address never reaches the button beside it; on a phone the button has a line of its own */
+.ax-hello h1,.ax-hello p{overflow-wrap:anywhere}
+@media (max-width:640px){.ax-hello>div{flex:1 1 calc(100% - 84px)}.ax-hello>a{flex:1 1 100%;justify-content:center;box-sizing:border-box}}

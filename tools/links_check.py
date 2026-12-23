@@ -10,7 +10,7 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'out')
 HOST = {'account': 'account', 'ai': 'account/ai', 'quick': 'quickdraft', 'foto': 'fotodraft', 'pdf': 'account/pdfdraft', 'fonts': 'fonts', 'help': 'help', 'blog': 'blog',
         'status': 'status', 'community': 'community', 'exchange': 'exchange', 'developer': 'developer'}
 ONE = {'EffectDraft Suite': '/home/', 'Open Suite': '/home/', 'Open EffectDraft Suite': '/home/', 'Draft AI': '/account/ai/', 'QuickDraft': '/quickdraft/', 'FotoDraft': '/fotodraft/',
-       'PDFDraft': '/account/pdfdraft/', 'Draft Fonts': '/fonts/', 'Fonts': '/fonts/', 'Download': '/suite/', 'EffectDraft website': '/', 'Website': '/', 'Your account': '/account/', 'Plans': '/plans/', 'Help': '/help/'}
+       'PDFDraft': '/account/pdfdraft/', 'Draft Fonts': '/fonts/', 'AssetDraft': '/assetdraft/', 'Fonts': '/fonts/', 'Download': '/suite/', 'EffectDraft website': '/', 'Website': '/', 'Your account': '/account/', 'Plans': '/plans/', 'Help': '/help/'}
 CHROME = {'header', 'nav', 'footer'}  # the names are checked in headers, bars, menus and footers; a sentence may link where it likes
 SERVED = ('/api/', '/admin/')  # answered by the server, not a page of the build
 

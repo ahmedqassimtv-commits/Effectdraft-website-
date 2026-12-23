@@ -1194,3 +1194,4 @@ html[data-in] .nav .signin{visibility:hidden}
 .follow .fl svg{width:20px;height:20px;fill:currentColor;flex:none}
 .follow img{display:block;width:100%;height:auto;aspect-ratio:3;object-fit:cover;border-radius:28px;margin-top:40px}
 @media (max-width:700px){.follow img{aspect-ratio:1.5;border-radius:20px;margin-top:28px}.follow .fl{gap:10px}.follow .fl a{height:44px;padding:0 16px;font-size:15px}}
+.wl .msg{overflow-wrap:anywhere}

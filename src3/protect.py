@@ -39,6 +39,7 @@ for root, _, files in os.walk(os.path.join(DIST, 'assets')):
         if f.endswith(('.js', '.css')) and 'font-previews' not in root:  # preview CSS is loaded by stable slug URL from JS
             p = os.path.join(root, f); h = hashlib.sha256(open(p, 'rb').read()).hexdigest()[:10]
             n = f.rsplit('.', 1); new = f'{n[0]}.{h}.{n[1]}'; os.rename(p, os.path.join(root, new)); manifest[f] = new
+            if f == 'type.css': shutil.copy(os.path.join(root, new), p)  # the owner's pages come from the server and ask for it by its plain name
 for root, _, files in os.walk(DIST):
     for f in files:
         if f.endswith('.html'):
@@ -66,7 +67,7 @@ LONG = 'public, max-age=31536000, immutable'
 # pointing at Home, Apps, Files, Benefits or Create gets that page ready, so the press opens it at once (Chrome and Edge)
 json.dump({'prerender': [{'where': {'and': [{'or': [{'href_matches': '/' + x} for x in ('home/*', 'ar/home/*', 'create/*', 'ar/create/*')]}, {'not': {'selector_matches': '[download], [target=_blank]'}}]}, 'eagerness': 'moderate'}]}, open(os.path.join(DIST, 'assets', 'speculation.json'), 'w'))
 open(os.path.join(DIST, '_headers'), 'w').write('/*\n' + ''.join(f'  {k}: {v}\n' for k, v in H.items()) +
-    f'\n/assets/js/*\n  Cache-Control: {LONG}\n/assets/css/*\n  Cache-Control: {LONG}\n/assets/fonts/*\n  Cache-Control: {LONG}\n/assets/speculation.json\n  Content-Type: application/speculationrules+json\n/assets/brand/social/*\n  Access-Control-Allow-Origin: *\n/assets/film/*\n  Access-Control-Allow-Origin: *\n/create/*\n  Speculation-Rules: "/assets/speculation.json"\n/ar/create/*\n  Speculation-Rules: "/assets/speculation.json"\n'
+    f'\n/assets/js/*\n  Cache-Control: {LONG}\n/assets/css/*\n  Cache-Control: {LONG}\n/assets/fonts/*\n  Cache-Control: {LONG}\n/assets/speculation.json\n  Content-Type: application/speculationrules+json\n/assets/fonts/preview/*\n  Access-Control-Allow-Origin: *\n/assets/css/font-previews/*\n  ! Cross-Origin-Resource-Policy\n/assets/brand/social/*\n  Access-Control-Allow-Origin: *\n/assets/film/*\n  Access-Control-Allow-Origin: *\n/create/*\n  Speculation-Rules: "/assets/speculation.json"\n/ar/create/*\n  Speculation-Rules: "/assets/speculation.json"\n'
     f'/home/*\n  Cache-Control: no-cache\n  Speculation-Rules: "/assets/speculation.json"\n  X-Robots-Tag: noindex\n/ar/home/*\n  Cache-Control: no-cache\n  Speculation-Rules: "/assets/speculation.json"\n  X-Robots-Tag: noindex\n/account/*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex\n/ar/account/*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex\n'
     f'/checkout/*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex\n/ar/checkout/*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex\n')
 json.dump({'cleanUrls': False, 'trailingSlash': True, 'headers': [{'source': '/(.*)', 'headers': [{'key': k, 'value': v} for k, v in H.items()]},

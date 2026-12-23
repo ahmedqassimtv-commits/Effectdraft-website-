@@ -33,3 +33,9 @@ under `account.` are redirected. The desktop app that installs the others is nam
 - The hero's colour is a layer of its own (`.eds-main::before`) that scrolls with the page.
 - The opening's drawing (SVG with `<animate>`) is paused when it goes out of sight; left running it cost a layout on every frame. `tools/parts_check.py` checks it.
 - `assets/speculation.json` (written by `src3/protect.py`, sent as the `Speculation-Rules` header) gets the page ready when a link is pointed at, in Chrome and Edge.
+
+## AssetDraft and shared fonts
+
+`effectdraft.com/assetdraft/` is AssetDraft on the web. Fonts and assets that people send go through `src/library.js`
+(tables in `migrations/0022_library.sql`, files in R2 under `library/`) and are public only after the owner accepts them at
+`/admin/library`. AssetDraft's own collection is made by `src3/stock/make.py`. Check: `node tools/library_check.mjs page`.
