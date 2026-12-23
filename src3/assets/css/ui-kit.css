@@ -213,10 +213,17 @@ html[data-net=off] :is(.edh-avwrap>.edh-av,.me-btn)::after{background:#1a1a1b;bo
 html[data-in] [data-guest],html:not([data-in]) [data-member]{display:none!important}
 /* a menu deals out its rows: each a moment after the one above it */
 @media (prefers-reduced-motion:no-preference){@supports (animation-delay:calc(sibling-index()*1ms)){
-html:not([data-less-motion]) :is(.edh-avmenu,.ab-menu,.hd-menu,.hd-notif,.ap-menu,.pn-pop,.ai-upmenu,.me-menu,.st-colmenu):not([hidden])>*{animation:kit-row .34s cubic-bezier(.16,1,.3,1) calc(sibling-index()*20ms) backwards}
+html:not([data-less-motion]) :is(.edh-avmenu,.ab-menu,.hd-menu,.hd-notif,.ap-menu,.pn-pop,.ai-upmenu,.me-menu,.nv-p,.qe-pop,.fl-lpop,.sort-menu,.st-colmenu):not([hidden])>*{animation:kit-row .34s cubic-bezier(.16,1,.3,1) calc(sibling-index()*20ms) backwards}
 }}@keyframes kit-row{from{opacity:0;translate:0 9px}}
-/* glass sees only as far as the nearest layer with a page-change name of its own, so the header gives its name up while a menu is open */
-:is(.ab,.eds-top,.pd-top,.acx-top,.ft-top,.nav,.eds-rail,.eds-panels):has([aria-expanded=true]){view-transition-name:none}
+/* every small menu opens the same way: it unrolls out of its button. It is never faded in: a see-through panel shows the page
+   sharp for a moment and blurs it after, which reads as a flash. Those that stand above their button unroll upward. */
+@media (prefers-reduced-motion:no-preference){
+html:not([data-less-motion]) :is(.edh-avmenu,.edh-desk,.ab-menu,.hd-menu,.hd-notif,.ap-menu,.pn-pop,.ai-pop,.qe-pop,.st-colmenu,.me-menu,.nv-p,.sort-menu,.ft-menu,.dd,.cal):not([hidden]){animation:menu-in .4s cubic-bezier(.32,.72,0,1)}
+html:not([data-less-motion]) :is(.ai-upmenu,.fl-lpop,.dd[data-side=up]):not([hidden]){animation:menu-up .4s cubic-bezier(.32,.72,0,1)}
+html:not([data-less-motion]) .nv-p.swap:not([hidden]){animation:none}
+}
+@keyframes menu-in{from{clip-path:inset(-20px -70px 100% round 20px);translate:0 -8px}to{clip-path:inset(-20px -70px -90px round 20px);translate:none}}
+@keyframes menu-up{from{clip-path:inset(100% -70px -20px round 20px);translate:0 8px}to{clip-path:inset(-70px -70px -90px round 20px);translate:none}}
 /* white and black: the new colours open as a circle from the button that was pressed, and its sign turns over with a small ring of light */
 html.theming *{view-transition-name:none!important}html.theming::view-transition-old(root),html.theming::view-transition-new(root){animation:none;mix-blend-mode:normal}html.theming::view-transition-new(root){z-index:2}
 .theme-btn.turned{animation:th-press .6s cubic-bezier(.3,1.5,.5,1)}@keyframes th-press{0%{scale:1}25%{scale:.8}100%{scale:1}}

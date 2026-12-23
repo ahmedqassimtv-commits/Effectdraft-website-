@@ -34,6 +34,7 @@ jobs:
           python3 tools/links_check.py
           python3 tools/ui_geometry.py
           python3 tools/member_check.py
+          python3 tools/motion_check.py
       - name: Draft AI answers, streams, stops and says what went wrong
         run: |
           node --no-warnings tools/ai_check.mjs

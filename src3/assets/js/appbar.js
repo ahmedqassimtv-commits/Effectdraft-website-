@@ -1,14 +1,6 @@
 // EffectDraft app bar. The nine dots fold the strip away and bring it back: folded, they wait at the start of the page's own
 // header. The three dots open more web services and Customize, which edits the strip where it stands: take an app off, put it
 // back, drag it into order. All of it is kept in cookies on .effectdraft.com, so the strip is the same on every address.
-// Menus and panels open and close with one short motion: in, a fade and 6px up; out, softer. Reduced motion: none.
-window.EDAnimHide = (el, hide) => {
-  if (!el) return; clearTimeout(el._edT);
-  if (!hide) { el.classList.remove('ed-out'); el.hidden = false; return; }
-  if (el.hidden) return;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.hasAttribute('data-less-motion')) { el.hidden = true; return; }
-  el.classList.add('ed-out'); el._edT = setTimeout(() => { el.hidden = true; el.classList.remove('ed-out'); }, 160);
-};
 (() => {
 'use strict';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -25,16 +17,26 @@ document.addEventListener('click', () => { if (!pop.hidden) menu(false); });
 const dots = $('[data-ab-fold]', bar), head = $('.eds-top,.pd-top,.ft-top,.acx-top') || $('.nav .wrap'), again = dots.cloneNode(true), html = document.documentElement;
 again.classList.add('ab-back'); again.setAttribute('aria-expanded', 'false'); again.setAttribute('aria-label', T('Show the app strip', 'اظهر شريط البرامج')); again.title = again.getAttribute('aria-label'); head?.prepend(again);
 const folded = () => html.classList.contains('ab-off');
-let moving = null;
-const fold = on => { html.style.overflowAnchor = 'none'; setTimeout(() => { html.style.overflowAnchor = ''; }, 900); const h = bar.offsetHeight || 56; if (pop && !pop.hidden) menu(false);
-  if (calm()) html.classList.toggle('ab-off', on);
+const EASE = 'cubic-bezier(.32,.72,0,1)', TIME = 420; let moving = null;
+/** The nine dots travel from `from` to `to` (rectangles in the window): they turn over and dip a little before they settle. */
+const fly = (from, to, was, now) => { const g = dots.cloneNode(true); g.removeAttribute('data-ab-fold'); g.className = 'ab-grid ab-fly'; g.setAttribute('aria-hidden', 'true'); g.tabIndex = -1;
+  g.style.cssText = `left:${to.left}px;top:${to.top}px;width:${to.width}px;height:${to.height}px`; document.body.append(g); const dx = from.left - to.left, dy = from.top - to.top, dip = 12;
+  g.animate([{ translate: `${dx}px ${dy}px`, color: was, easing: 'cubic-bezier(.4,0,.6,1)' }, { translate: `${dx * .4}px ${dy * .4 + dip}px`, color: now, offset: .45, easing: 'cubic-bezier(.3,.6,.2,1)' }, { translate: '0 0', color: now }], { duration: TIME, fill: 'both' });
+  g.firstElementChild.animate([{ rotate: '0deg' }, { rotate: '90deg' }], { duration: TIME, easing: EASE, fill: 'both' }); return g; };
+const fold = on => { moving?.(); html.style.overflowAnchor = 'none'; setTimeout(() => { html.style.overflowAnchor = ''; }, 900); const h = bar.offsetHeight || 56, b = on ? again : dots, seen = head && calm() === false; if (pop && !pop.hidden) menu(false);
+  if (calm()) { html.classList.toggle('ab-off', on); b.focus({ preventScroll: true }); }
   else { // the strip slides up under the edge of the window, and the page rises with it as one piece
-    if (!on) html.classList.remove('ab-off'); const up = [{ translate: '0 0' }, { translate: `0 -${h}px` }], o = { duration: 380, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'both' }, rest = [...bar.parentElement.children].filter(x => x !== bar && !x.matches('script,dialog,.op,.toast,.ed-toast,.goo') && x.getClientRects().length);
+    const parts = seen ? [...head.children].filter(x => x !== again) : [], left = x => x.getBoundingClientRect().left, before = parts.map(left), from = (on ? dots : again).getBoundingClientRect(), was = getComputedStyle(on ? dots : again).color;
+    if (on) html.classList.add('ab-fold'); else html.classList.remove('ab-off');
+    const up = [{ translate: '0 0' }, { translate: `0 -${h}px` }], o = { duration: TIME, easing: EASE, fill: 'both' }, rest = [...bar.parentElement.children].filter(x => x !== bar && !x.matches('script,dialog,.op,.toast,.ed-toast,.goo,.ab-fly') && x.getClientRects().length);
     const end = Math.max(0, html.scrollHeight - innerHeight - h), less = on ? h - Math.max(0, scrollY - end) : h, part = [up[0], { translate: `0 -${less}px` }]; // at the foot of a page it can only rise by what is left of it
-    if (!on) [...$$('.ab-i', bar)].filter(x => !x.hidden).forEach((x, i) => x.animate([{ opacity: 0, translate: '0 -16px' }, {}], { duration: 420, delay: 90 + i * 34, easing: 'cubic-bezier(.2,1.3,.4,1)', fill: 'backwards' }));
-    const runs = [bar, ...rest].map(x => { const k = x === bar || x.contains(head) ? up : part; return x.animate(on ? k : [...k].reverse(), o); }); moving?.(); // the strip leaves the layout in the same frame the motion ends, so nothing jumps
-    moving = () => { moving = null; if (on) html.classList.add('ab-off'); runs.forEach(a => a.cancel()); }; const mine = moving; runs[0].finished.then(() => { if (moving === mine) mine(); }, () => {}); }
-  cookie('ed_bar', on ? 'off' : 'on'); const b = on ? again : dots; setTimeout(() => b.focus({ preventScroll: true }), calm() ? 0 : 390); window.EDSound?.(on ? 'back' : 'open'); };
+    // what stands in the header makes room for the dots, or closes up after them
+    const runs = parts.flatMap((x, i) => { const d = before[i] - left(x); return Math.abs(d) > .5 && x.getClientRects().length ? [x.animate([{ translate: `${d}px 0` }, { translate: '0 0' }], o)] : []; });
+    const at = b.getBoundingClientRect(), to = { left: at.left, top: at.top - (on ? h : 0), width: at.width, height: at.height }, now = getComputedStyle(b).color; html.classList.add('ab-fold'); const ghost = at.width ? fly(from, to, was, now) : null;
+    if (!on) { html.classList.add('ab-opening'); [...$$('.ab-i', bar)].filter(x => !x.hidden).forEach((x, i) => x.animate([{ opacity: 0, translate: '0 -16px' }, {}], { duration: 420, delay: 90 + i * 34, easing: 'cubic-bezier(.2,1.3,.4,1)', fill: 'backwards' })); }
+    const main = [bar, ...rest].map(x => { const k = x === bar || x.contains(head) ? up : part; return x.animate(on ? k : [...k].reverse(), o); }); runs.push(...main); // the strip leaves the layout in the same frame the motion ends, so nothing jumps
+    const mine = moving = () => { moving = null; if (on) html.classList.add('ab-off'); html.classList.remove('ab-fold', 'ab-opening'); runs.forEach(a => a.cancel()); ghost?.remove(); b.focus({ preventScroll: true }); }; main[0].finished.then(() => { if (moving === mine) mine(); }, () => {}); }
+  cookie('ed_bar', on ? 'off' : 'on'); window.EDSound?.(on ? 'back' : 'open'); };
 dots.addEventListener('click', () => fold(true)); again.addEventListener('click', () => fold(false));
 
 // ---------- the apps in the strip: which, and in what order ----------

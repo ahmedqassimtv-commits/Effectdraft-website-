@@ -6,8 +6,19 @@
 (function () {
   // a page change the browser skips (a redirect, a fast second click) is not a fault: the page just opens without the motion
   var quiet = function (v) { if (v) [v.ready, v.finished, v.updateCallbackDone].forEach(function (p) { if (p) p.catch(function () {}); }); };
-  ['pageswap', 'pagereveal'].forEach(function (n) { addEventListener(n, function (e) { quiet(e.viewTransition); }); });
+  // the parts that stay still between two pages carry their names only for that moment (html.vt, see appbar.css and site.css)
+  var names = function (on) { document.documentElement.classList.toggle('vt', on); };
+  addEventListener('pageswap', function (e) { quiet(e.viewTransition); names(!!e.viewTransition); });
+  addEventListener('pagereveal', function (e) { var v = e.viewTransition; quiet(v); names(!!v); if (v) { var off = function () { names(false); }; v.finished.then(off, off); } });
   addEventListener('unhandledrejection', function (e) { if (e.reason instanceof DOMException && /transition/i.test(e.reason.message)) e.preventDefault(); });
+  // Menus and panels leave with one short motion. How they open is in ui-kit.css. Less motion: at once.
+  window.EDAnimHide = function (el, hide) {
+    if (!el) return; clearTimeout(el._edT);
+    if (!hide) { el.classList.remove('ed-out'); el.hidden = false; return; }
+    if (el.hidden) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.hasAttribute('data-less-motion')) { el.hidden = true; return; }
+    el.classList.add('ed-out'); el._edT = setTimeout(function () { el.hidden = true; el.classList.remove('ed-out'); }, 160);
+  };
   'use strict';
   var KEY = 'ed_theme';
   var read = function () {

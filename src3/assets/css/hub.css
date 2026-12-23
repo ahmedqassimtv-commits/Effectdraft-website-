@@ -899,7 +899,7 @@ a.cr-card:hover .cr-art{outline:0}
 @media (prefers-reduced-motion:reduce){.eds-searchwrap *,.eds-top::after{transition:none!important}}
 /* ---- the account menu: glass with the Suite's own colours behind it ---- */
 .edh-avmenu{width:320px;padding:8px;border-radius:22px;background:radial-gradient(120% 200px at 50% -60px,#8fb4ff4d,#8fb4ff00),linear-gradient(180deg,#2b3144b8,#1d1d24c9 46%,#17171cd4);backdrop-filter:blur(44px) saturate(1.5);-webkit-backdrop-filter:blur(44px) saturate(1.5);box-shadow:inset 0 0 0 1px #ffffff1c,inset 0 1px 0 #ffffff24,0 24px 64px -16px #000c;overscroll-behavior:contain;transform-origin:calc(100% - 20px) 0;scrollbar-width:none}
-.edh-avmenu::-webkit-scrollbar{display:none}
+.edh-avmenu>*{flex-shrink:0}.edh-avmenu::-webkit-scrollbar{display:none}
 [dir=rtl] .edh-avmenu{transform-origin:20px 0}
 .edh-avmenu .edh-am-head{padding:12px 12px 14px}.edh-am-id b{color:#fff}.edh-am-id>span[dir=ltr]{color:#b9bfcd}.edh-am-plan,.edh-am-id>.edh-am-plan{color:#cfe0ff;background:#8fb4ff24}
 .edh-avmenu a.edh-am-manage{height:40px;margin:0 8px 12px;border-radius:20px;background:#ffffff14;color:#fff!important;box-shadow:inset 0 0 0 1px #ffffff24;transition:background-color .16s}.edh-avmenu a.edh-am-manage:hover{background:#ffffff24;color:#fff!important}
