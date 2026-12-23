@@ -1176,3 +1176,5 @@ html[data-theme="light"] .btn.is-soon{background:rgba(9,9,11,.05);color:var(--in
 @media(max-width:760px){.nm-two{grid-template-columns:1fr}.road li{padding-inline-start:48px;padding-bottom:40px}.nm-names{grid-template-columns:1fr 1fr}.nm-names li{padding:0 10px;gap:9px;font-size:14px}}@media(max-width:380px){.nm-names{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:no-preference){@supports (animation-timeline:view()){.road::before{animation:road-draw linear both;animation-timeline:view();animation-range:entry 20% exit 10%}.road li{animation:road-in linear both;animation-timeline:view();animation-range:entry 10% cover 34%}}}
 @keyframes road-draw{from{transform:scaleY(0)}}@keyframes road-in{from{opacity:.15;translate:0 34px}}
+/* the shine is painted inside the title's own box: marks under an Arabic letter need room in it */
+[dir=rtl] .hero-copy h1.text-shine{padding-bottom:.34em;margin-bottom:-.18em}
