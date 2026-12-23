@@ -6,6 +6,8 @@
 import { EMAILS } from './email-templates.js';
 import { handleAi } from './ai.js';
 import { serveFilm } from './film.js';
+import { handleSocial, runSocial, renewSocial, socialMedia } from './social.js';
+import { socialPage } from './social-page.js';
 import { handleSignin, secondStep, describeSession, touchSession, proved, knownPlace, leaked, holdSignup, resendSignup, finishSignup, unconfirmed, claimEmail, NO_PASSWORD } from './signin.js';
 import { gate, keepPrivate, lockedPage } from './gate.js';
 import { mustSign, signTerms, signaturesOf, dropSignatures, signatureList, SIGNATURES_SECTION } from './terms.js';
@@ -1069,7 +1071,7 @@ button.danger:hover{box-shadow:0 10px 30px -12px rgba(229,72,77,.55)}
 @media(max-width:700px){main{padding-top:96px}.wrap{width:calc(100% - 32px)}.nav .wrap{height:60px;gap:8px}.logo.split img{height:15px}.admin-badge{padding:3px 9px;font-size:11px}#admin-out{min-height:34px!important;padding:0 13px;font-size:13px;margin-inline-start:0!important}h1{font-size:34px!important;line-height:1.25}.lead{font-size:15px}.kicker{font-size:14px}#app{margin-top:26px}.card,.box,.toolbar,.lead,.kicker,.nav{animation-duration:.35s!important;animation-delay:0s!important}h1{animation-duration:.45s!important}.card,.box{padding:18px;border-radius:18px}h1{font-size:42px}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.num{font-size:32px}.tablewrap{overflow:visible;margin-inline:0;padding-inline:0}table{min-width:0;width:100%}table,tbody,tr,td{display:block}table>tr:first-child,tbody>tr:first-child:has(>th){display:none}tbody tr{padding:14px 0;border-bottom:1px solid var(--line)}tbody tr:last-child{border-bottom:0}td{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;align-items:start;padding:7px 0;border:0;text-align:right;word-break:normal;overflow-wrap:anywhere}td::before{content:attr(data-label);color:var(--dim);font-size:13px;font-weight:500}td[colspan]{display:block}td[colspan]::before{content:none}.actions{justify-content:flex-start}.actions select{flex:1 1 170px}.actions input{width:84px}.actions button{flex:1 1 auto;padding-inline:14px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 ${light ? '<style>:root{color-scheme:light;--bg:#fff;--bg2:#f6f6f8;--card:#f4f4f6;--card2:#ececef;--line:rgba(9,9,11,.09);--line2:rgba(9,9,11,.16);--ink:#131316;--sub:#4b4b55;--dim:#62626e;--sky:#1d5fd6}.nav{background:rgba(255,255,255,.82)}img.logo,.logo img{filter:invert(1)}.broadcast-preview{background:#fff}</style>' : ''}</style></head><body>
-<header class="nav"><div class="wrap"><a class="logo split" href="https://effectdraft.com/ar/" aria-label="الصفحة الرئيسية لـ EffectDraft"><span class="lg-a"><img src="/assets/brand/effectdraft-logo-white.svg" alt="EffectDraft" width="150" height="20"></span><span class="lg-b" aria-hidden="true"><img src="/assets/brand/effectdraft-logo-white.svg" alt="" width="150" height="20"></span></a><span class="admin-badge">ADMIN</span><button type="button" class="ghost" id="admin-out">تسجيل الخروج</button></div></header>
+<header class="nav"><div class="wrap"><a class="logo split" href="https://effectdraft.com/ar/" aria-label="الصفحة الرئيسية لـ EffectDraft"><span class="lg-a"><img src="/assets/brand/effectdraft-logo-white.svg" alt="EffectDraft" width="150" height="20"></span><span class="lg-b" aria-hidden="true"><img src="/assets/brand/effectdraft-logo-white.svg" alt="" width="150" height="20"></span></a><span class="admin-badge">ADMIN</span><a class="btn" href="/admin/social" style="min-height:38px">النشر</a><button type="button" class="ghost" id="admin-out">تسجيل الخروج</button></div></header>
 <main><div class="wrap"><span class="kicker">إدارة EffectDraft</span><h1><span class="text-shine">مرحبًا بك أيها الزعيم</span></h1><p class="lead">كونسول المالك — إدارة فقط، مش حساب عادي: المستخدمين وقائمة الانتظار والأيام والاشتراكات والتجارب والأجهزة والتنزيلات.</p><div id="app"><div class="cards" aria-label="جاري التحميل"><div class="card"><div class="num" style="opacity:.25">…</div><span>جاري التحميل</span></div><div class="card"><div class="num" style="opacity:.25">…</div><span>جاري التحميل</span></div><div class="card"><div class="num" style="opacity:.25">…</div><span>جاري التحميل</span></div><div class="card"><div class="num" style="opacity:.25">…</div><span>جاري التحميل</span></div></div></div></div></main><script nonce="${nonce}">
 document.getElementById('admin-out').addEventListener('click',async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='جاري الخروج…';try{await fetch('/api/auth/signout',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'});}catch(_){}try{localStorage.removeItem('ed-me');localStorage.removeItem('ed-waitlist');sessionStorage.clear();}catch(_){}location.replace('https://effectdraft.com/ar/');});
 document.addEventListener('click',e=>{if(e.target.closest('[data-reload]'))location.reload()});
@@ -1537,8 +1539,10 @@ export default {
       }
       await env.DB.prepare('INSERT INTO status_checks(service,ok,ms,checked_at) VALUES(?,?,?,?)')
         .bind('email', env.RESEND_API_KEY ? 1 : 0, 0, nowISO()).run().catch(() => {});
+      await runSocial(env, ADMIN_EMAIL); // the owner's posts whose time has come
       return;
     }
+    await renewSocial(env);
     const rows = await env.DB.prepare("SELECT * FROM users WHERE plan_status='trialing' AND trial_ends_at>? AND banned_at IS NULL").bind(nowISO()).all().catch(() => ({ results: [] }));
     for (const u of rows.results || []) {
       const daysLeft = Math.ceil((Date.parse(u.trial_ends_at) - Date.now()) / 864e5);
@@ -1648,11 +1652,12 @@ export default {
     if (path === '/auth/google') return Response.redirect('https://effectdraft.com/api/auth/google' + url.search, 302);
     const oldPage = path.match(/^(\/ar)?\/(signin|signup|verify|forgot|reset)\/?$/);
     if (oldPage) return Response.redirect(`https://effectdraft.com${oldPage[1] || ''}/account/${oldPage[2]}/` + url.search, 302);
-    if (path === '/admin') {
+    if (path === '/admin' || path === '/admin/social') {
       if (!await isAdmin(req, env)) {
         const nf = await env.ASSETS.fetch(new Request(new URL('/404.html', req.url)));
         return new Response(nf.body, { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', ...SEC_HEADERS, 'Content-Security-Policy': PAGE_CSP } });
       }
+      if (path === '/admin/social') { const nonce = randToken(); return socialPage(themeLight(req), nonce, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', ...SEC_HEADERS, 'Content-Security-Policy': pageCsp(nonce) }); }
       return adminPage(themeLight(req));
     }
     if (path === '/activate' && req.method === 'GET') {
@@ -1724,6 +1729,11 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
 
     try {
 
+      if (path.startsWith('/api/social/media/')) return await socialMedia(env, req, path.slice(18));
+      if (path === '/api/admin/social' || path.startsWith('/api/admin/social/')) {
+        if (!await isAdmin(req, env)) return json({ error: 'not_found' }, 404);
+        return await handleSocial(req, env, ctx, url, path, body, ADMIN_EMAIL, json);
+      }
       if (path === '/api/cloud' || path.startsWith('/api/cloud/') ||
           path === '/api/pdf' || path.startsWith('/api/pdf/'))
         return await handleCloud(req, env, url, path, body);

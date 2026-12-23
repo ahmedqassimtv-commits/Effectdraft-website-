@@ -47,6 +47,7 @@ jobs:
       - name: The whole server, bundled as it is deployed
         run: |
           node --no-warnings tools/worker_check.mjs
+          node --no-warnings tools/social_check.mjs page
           npx wrangler deploy --dry-run --outdir /tmp/worker
       - name: The opening film plays, skips and gets out of the way
         run: node --no-warnings tools/film_check.mjs
