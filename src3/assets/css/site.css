@@ -307,7 +307,7 @@ section.strip.marq-js .marq{animation:none}
 .engine .shot{margin-top:72px;border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px var(--line2)}
 @media(max-width:900px){.engine .facts{grid-template-columns:1fr 1fr}}
 
-.plans .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:48px}
+.plans .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:48px}
 .plan{display:flex;flex-direction:column;gap:14px;padding:24px;border-radius:18px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
 /* Pro: gradient border, colour strongest across the top and washing down */
 .plan.main{border:1.5px solid transparent;background:linear-gradient(180deg,rgba(116,170,255,.16),rgba(167,139,250,.07) 34%,transparent 58%) padding-box,linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(90deg,#74aaff,#a78bfa 42%,#f472b6 74%,#fb923c) border-box;box-shadow:0 18px 44px -26px rgba(167,139,250,.55)}
@@ -324,7 +324,7 @@ section.strip.marq-js .marq{animation:none}
 .wl form[hidden]{display:none!important}
 .wl .msg.wl-done{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:20px 22px;border-radius:18px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line2);color:var(--ink);font-size:16px;line-height:1.6}
 .wl .msg.wl-done img{height:20px;width:auto;flex:none}
-@media(max-width:1000px){.plans .cards{grid-template-columns:1fr 1fr}.wl{grid-template-columns:1fr}}
+@media(max-width:1000px){.wl{grid-template-columns:1fr}}
 @media(max-width:560px){.plans .cards{grid-template-columns:1fr}}
 
 /* ---------- additions: language switch, inner pages, app glass, right-to-left ---------- */
@@ -510,7 +510,7 @@ a.app{color:inherit}
 .phero .noise{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;opacity:0;transition:opacity 1s;-webkit-mask-image:linear-gradient(180deg,transparent,#000 22%,#000 70%,transparent);mask-image:linear-gradient(180deg,transparent,#000 22%,#000 70%,transparent)}
 .phero .noise.live{opacity:1}
 /* screenshots lean a little toward the pointer, as if they had depth */
-.shot.lean{transform:perspective(1400px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));will-change:transform}
+.shot.lean{transform:perspective(1400px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}
 .shot.fluid{touch-action:pan-y}
 
 /* each nav link carries its own colour into its line; the progress line runs through the apps' colours on the site's pages */
@@ -518,7 +518,7 @@ a.app{color:inherit}
 html[style*="--acc"] #menu>li{--lc:var(--acc)}
 .nav ul a::before{background:var(--lc,var(--acc))}
 @media(min-width:901px){.nav ul a::after{background:var(--lc,var(--acc))}}
-html:not([style*="--acc"]) .nav-progress{background:linear-gradient(90deg,#F0A34A,#D65BFF,#39C9D6,#2FB983,#74AAFF)}
+html:not([style*="--acc"]) .nav-progress{background:linear-gradient(90deg,#8fb4ff00,#8fb4ff8c 55%,#dbe7ff)}[dir=rtl]:not([style*="--acc"]) .nav-progress{background:linear-gradient(270deg,#8fb4ff00,#8fb4ff8c 55%,#dbe7ff)}
 
 /* the waitlist buttons: no light sweep, the label flips up to a fresh copy instead (also on a button, not only a link) */
 .btn.wlb::after{display:none}
@@ -1178,3 +1178,10 @@ html[data-theme="light"] .btn.is-soon{background:rgba(9,9,11,.05);color:var(--in
 @keyframes road-draw{from{transform:scaleY(0)}}@keyframes road-in{from{opacity:.15;translate:0 34px}}
 /* the shine is painted inside the title's own box: marks under an Arabic letter need room in it */
 [dir=rtl] .hero-copy h1.text-shine{padding-bottom:.34em;margin-bottom:-.18em}
+
+/* the website's own account menu is the same glass as the one in the apps */
+html:not([data-theme=light]) .me-menu{--mm:radial-gradient(120% 200px at 50% -60px,#8fb4ff40,#8fb4ff00),linear-gradient(180deg,#2b3144b8,#1d1d24c9 46%,#17171cd4);backdrop-filter:blur(44px) saturate(1.5);-webkit-backdrop-filter:blur(44px) saturate(1.5)}
+.nav:has(.me-menu:not([hidden])){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}.nav.solid:has(.me-menu:not([hidden])){background:#0b0b0ef2}
+/* until the server has answered, somebody who is signed in sees neither "Sign in" nor "Start free" */
+html[data-in] .nav .signin{visibility:hidden}
+.mm-apps:empty{display:none}

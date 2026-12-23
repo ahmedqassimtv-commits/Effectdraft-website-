@@ -250,10 +250,10 @@ def foot(p, scripts):
 def write(p, body):
     if not p.path: body = body.replace('<body>', '<body class="has-hero">', 1)
     # app screenshots come in three sizes (1440, 2880 and 4320 pixels wide); the browser takes the one the screen needs,
-    # so 4K and 8K screens get the full-resolution picture and phones the light one
+    # (asked for at nearly twice its size on the page: small words in a shrunken screenshot need it) so 4K and 8K screens get the full-resolution picture and phones the light one
     def sizes(m):
         src = m.group(2); base = src[:-4]; w = 720 if base.endswith('suite-splash') else 1440
-        return f'{m.group(1)}src="{src}" srcset="{src} {w}w, {base}@2x.jpg {w * 2}w, {base}@3x.jpg {w * 3}w" sizes="(max-width: 900px) 100vw, {"720px" if w == 720 else "min(1240px, 92vw)"}"'
+        return f'{m.group(1)}src="{src}" srcset="{src} {w}w, {base}@2x.jpg {w * 2}w, {base}@3x.jpg {w * 3}w" sizes="(max-width: 900px) 170vw, {"1300px" if w == 720 else "min(2480px, 184vw)"}"'
     body = re.sub(r'(<img[^>]*?\s)src="([^"]*assets/shots/[^"@]+\.jpg)"', sizes, body)
     f = os.path.join(OUT, p.root, p.path, 'index.html'); os.makedirs(os.path.dirname(f), exist_ok=True)
     open(f, 'w').write(body)
@@ -279,14 +279,21 @@ def filters(p):
 def plan_data(p):
     """EffectDraft is free with an account (owner decision, 21 December 2026): one free offer, and what it needs."""
     t = p.t
-    return [(t('Free', 'مجاني'), t('$0 · with an EffectDraft account', '0$ · بحساب EffectDraft'), [t('All 19 apps as each one releases, and EffectDraft Suite', 'التطبيقات الـ 19 مع صدور كل واحد منها، وEffectDraft Suite'), t('QuickDraft quick actions, right in your browser', 'إجراءات QuickDraft السريعة، في المتصفح على طول'), t('The full Draft Fonts library', 'مكتبة Draft Fonts كاملة'), t('Draft AI, as it rolls out', 'Draft AI، مع توفّره تباعًا')], True),
+    return [(t('Free', 'مجاني'), t('$0 · with an EffectDraft account', '0$ · بحساب EffectDraft'), [t('All 19 apps as each one releases, and EffectDraft Suite', 'التطبيقات الـ 19 مع صدور كل واحد منها، وEffectDraft Suite'), t('QuickDraft quick actions, right in your browser', 'إجراءات QuickDraft السريعة، في المتصفح على طول'), t('The full Draft Fonts library', 'مكتبة Draft Fonts كاملة'), t('Draft AI, right in your browser', 'Draft AI، في المتصفح على طول')], True),
             (t('What you need', 'اللي محتاجه'), t('An account', 'حساب'), [t('An email address you confirm once', 'إيميل تأكّده مرة واحدة'), t('Windows 11 for the apps and EffectDraft Suite', 'Windows 11 للتطبيقات وSuite'), t('Sign in once on each computer', 'تسجّل الدخول مرة واحدة على كل جهاز'), t('No card, no trial, nothing to cancel', 'من غير كارت، ولا تجربة، ولا حاجة تلغيها')], False)]
 def plan_cards(p):
     chk = I('check', 16); cards = []
     for i, (a, b, xs, m) in enumerate(plan_data(p)):
         actions = (f'<a class="btn sm" style="margin-top:auto" href="{p.account("signup/")}">{roll(p.t("Create a free account", "اعمل حساب مجاني"))}</a>' if i == 0
                    else f'<a class="btn ghost sm" style="margin-top:auto" href="{p.account("signin/")}">{roll(p.t("Sign in", "سجّل الدخول"))}</a>')
-        cards.append(f'<article class="plan{" main" if m else ""}"><h3>{E(a)}</h3><span class="price">{E(b)}</span><ul>{"".join(f"<li>{chk}<span>{E(x)}</span></li>" for x in xs)}</ul>{actions}</article>')
+        cards.append(f'<article class="plan{" main" if m else ""}" data-guest><h3>{E(a)}</h3><span class="price">{E(b)}</span><ul>{"".join(f"<li>{chk}<span>{E(x)}</span></li>" for x in xs)}</ul>{actions}</article>')
+    # somebody who is signed in is never asked to make an account or to sign in: they see what the account already opens
+    t = p.t
+    for name, note, xs, href, go in (
+        (t('Open now', 'مفتوحة دلوقتي'), t('In your browser, with your account', 'في المتصفح، بحسابك'), [t('Draft AI', 'Draft AI'), t('FotoDraft, QuickDraft and PDFDraft', 'FotoDraft وQuickDraft وPDFDraft'), t('The full Draft Fonts library', 'مكتبة Draft Fonts كاملة'), t('Your files, on every computer', 'ملفاتك، على كل جهاز')], p.home(), t('Open Suite', 'افتح Suite')),
+        (t('Coming to your account', 'جايين على حسابك'), t('Free, like the rest', 'مجانًا، زي الباقي'), [t('EffectDraft Suite and FilmDraft Pro, very soon', 'EffectDraft Suite وFilmDraft Pro، قريبًا جدًا'), t('The other desktop apps as each one is ready', 'باقي برامج الكمبيوتر، كل واحد لما يجهز'), t('Nothing to buy and nothing to renew', 'مفيش حاجة تشتريها ولا تجددها')], p.home('apps/'), t('Your apps', 'تطبيقاتك'))):
+        first = not any('data-member' in c for c in cards)
+        cards.append(f'<article class="plan{" main" if first else ""}" data-member><h3>{E(name)}</h3><span class="price">{E(note)}</span><ul>{"".join(f"<li>{chk}<span>{E(x)}</span></li>" for x in xs)}</ul><a class="btn{"" if first else " ghost"} sm" style="margin-top:auto" href="{href}">{roll(go)}</a></article>')
     return ''.join(cards)
 def waitlist(p, big=False):
     t = p.t
@@ -426,8 +433,8 @@ def home(L):
 <section class="plans sec" id="plans" aria-label="{p.w("plans")}">
 <div class="wrap">
 <p class="kicker reveal">{p.w("plans")}</p>
-<h2 class="reveal" style="margin-top:10px">{t("Pick one app, or take them all.", "اختر تطبيقًا واحدًا، أو خذها كلها.")}</h2>
-<p class="lead reveal">{t("Every EffectDraft app is free. All you need is an EffectDraft account. Join the waitlist and you will hear first.", "كل تطبيقات EffectDraft مجانية. كل اللي محتاجه حساب EffectDraft. انضم لقائمة الانتظار وهتعرف الأول.")}</p>
+<h2 class="reveal" style="margin-top:10px">{t("Every app, free, with one account.", "كل التطبيقات، مجانًا، بحساب واحد.")}</h2>
+<p class="lead reveal" data-guest>{t("Every EffectDraft app is free. All you need is an EffectDraft account. Join the waitlist and you will hear first.", "كل تطبيقات EffectDraft مجانية. كل اللي محتاجه حساب EffectDraft. انضم لقائمة الانتظار وهتعرف الأول.")}</p>
 <div class="cards">{plan_cards(p)}</div>
 <div class="row" style="margin-top:28px">{p.more(t("Compare the plans", "قارن الخطط"), p.href("plans/"))}</div>
 {waitlist(p)}
@@ -610,10 +617,11 @@ def fonts(L):
     links = [('browse', t('Browse all', 'تصفح الكل')), ('packs', t('Font packs', 'باقات الخطوط')), ('foundries', t('Foundries', 'المصممون')), ('web', t('Web projects', 'مشاريع الويب')), ('about', t('About', 'عن المكتبة'))]
     body = head(p, t('Draft Fonts — EffectDraft', 'الخطوط — EffectDraft'), t('Draft Fonts: Arabic, Latin and Japanese typefaces for every EffectDraft app and for the web.', 'Draft Fonts: خطوط عربية ولاتينية ويابانية لكل تطبيقات EffectDraft وللويب.'), 'Draft Fonts, the EffectDraft font library: browse typefaces by classification, language, weight and width, try your own text, open a family page, add families or packs, and create web projects with embed code, in English and Arabic.', ['css/fonts.css', 'css/appbar.css'], router=True).replace(f'<link rel="icon" href="{p.asset("brand/favicon.svg")}" type="image/svg+xml">', f'<link rel="icon" href="{p.asset("brand/app-draftfonts.svg")}" type="image/svg+xml">', 1) + f'''<link rel="stylesheet" href="{p.asset("css/openings.css")}">{opening(p, "draftfonts", suite_app_icon("draftfonts", 112))}<script src="{p.asset("js/opening.js")}"></script>{app_bar(p, "draftfonts")}<header class="nav solid" id="nav" data-fixed>
 <div class="wrap">
-<a href="{p.fonts()}" class="fx-brand" aria-label="{t("Draft Fonts", "الخطوط")}">{suite_app_icon("draftfonts", 28)}<span>{t("Draft Fonts", "الخطوط")}</span></a>
+<a href="https://effectdraft.com/{p.root}" class="fx-home" aria-label="{t("EffectDraft website", "موقع EffectDraft")}" title="{t("EffectDraft website", "موقع EffectDraft")}">{suite_app_icon("effectdraft-suite", 28)}</a><a href="{p.fonts()}" class="fx-brand" aria-label="{t("Draft Fonts", "الخطوط")}">{suite_app_icon("draftfonts", 28)}<span>{t("Draft Fonts", "الخطوط")}</span></a>
 <ul id="menu"><li class="pill" aria-hidden="true"></li>{"".join(f'<li><a href="#{h}" data-v="{h}">{roll(n)}</a></li>' for h, n in links)}</ul>
 {lang_link(p)}
 {theme_btn(p)}
+<a class="signin" href="{p.account("signin/")}" hidden></a>
 <a class="btn ghost" href="#manage" id="manageBtn">{t("Manage fonts", "خطوطك")} <span class="count" id="addedCount">0</span></a>
 <button class="menu-btn" id="menuBtn" aria-label="{p.w("menu")}" aria-expanded="false" aria-controls="menu"><i></i><i></i><i></i></button>
 </div>
@@ -723,7 +731,7 @@ PRIVACY = [
   ('Security details: your IP address, browser, device and approximate city/country each time you sign up or sign in. We keep this security log for 90 days, only the site admin can see it, and we use it to spot sign-ins that are not you, warn you and stop abuse. It is included in Download my data and deleted with your account. If an account is banned, we keep the ban reason while the ban lasts so we can show it to the account holder.', 'بيانات الأمان: عنوان IP والمتصفح والجهاز والمدينة/الدولة التقريبية في كل مرة تسجّل حسابًا أو تسجّل الدخول. نحتفظ بسجل الأمان هذا 90 يومًا، ولا يراه إلا مشرف الموقع، ونستخدمه لاكتشاف أي دخول ليس منك وتحذيرك ومنع إساءة الاستخدام. وهو موجود في "نزّل بياناتي" ويُحذف مع حسابك. وإذا حُظر حساب، نحتفظ بسبب الحظر طوال مدة الحظر لعرضه على صاحب الحساب.'),
   ('EffectDraft is free, so we do not process payments and do not collect card or bank details.', 'EffectDraft مجاني، فإحنا ما بنعالجش أي مدفوعات ولا بنجمع بيانات بطاقات أو حسابات بنكية.'),
   ('Your cloud files: the files you choose to upload to your EffectDraft storage (500 MB with every account), with their names, sizes and dates. They are stored with Cloudflare and only your account can reach them. Tools that run in your browser, like PDFDraft and QuickDraft, do not upload your file to run — a file goes to your storage only when you save it there.', 'ملفاتك السحابية: الملفات اللي تختار ترفعها لتخزين EffectDraft بتاعك (500 MB مع كل حساب)، بأسمائها وأحجامها وتواريخها. بتتخزن عند Cloudflare وحسابك بس هو اللي يوصلها. الأدوات اللي بتشتغل في متصفحك، زي PDFDraft وQuickDraft، ما بترفعش ملفك عشان تشتغل — الملف بيروح لتخزينك بس لما تحفظه هناك بنفسك.'),
-  ('Draft AI: what you write in Draft AI, the pictures and the text of the files you add, and the conversation so far are sent to OpenRouter and the free model that answers you, so it can write the answer. When a question needs fresh information, or you ask for a search, the question you typed (not your files or pictures) is also sent to Tavily, a web search service; you can turn this off in the Draft AI settings. Your conversations are kept only on your own browser, not on our servers; we only count how many answers you used today, so the daily limit works. Do not put passwords, keys or other secrets in the Draft AI box.', 'Draft AI: الكلام اللي بتكتبه في Draft AI، والصور ونصوص الملفات اللي بتضيفها، والمحادثة لحد دلوقتي، بيتبعتوا لـ OpenRouter وللنموذج المجاني اللي بيرد عليك، عشان يكتب الإجابة. ولما السؤال يحتاج معلومة حديثة، أو تطلب بحث، السؤال اللي كتبته (من غير ملفاتك ولا صورك) بيتبعت كمان لـ Tavily، خدمة بحث على الويب؛ وتقدر تقفل ده من إعدادات Draft AI. محادثاتك بتتحفظ على متصفحك إنت بس، مش على سيرفراتنا؛ بنعدّ بس كام إجابة استخدمتها النهاردة عشان الحد اليومي يشتغل. ما تحطش كلمات مرور أو مفاتيح أو أي أسرار في صندوق Draft AI.')]),
+  ('Draft AI: what you write in Draft AI, the pictures and the text of the files you add, and the conversation so far are sent to OpenRouter and the free model that answers you, so it can write the answer. When a question needs fresh information, or you ask for a search, the question you typed (not your files or pictures) is also sent to Tavily, a web search service; you can turn this off in the Draft AI settings. When you speak instead of typing, the recording is sent to Cloudflare, which tells the language and writes the words, and your browser may send the sound to its own speech service; we do not keep the recording. Your conversations are kept only on your own browser, not on our servers; we only count how many answers you used today, so the daily limit works. Do not put passwords, keys or other secrets in the Draft AI box.', 'Draft AI: الكلام اللي بتكتبه في Draft AI، والصور ونصوص الملفات اللي بتضيفها، والمحادثة لحد دلوقتي، بيتبعتوا لـ OpenRouter وللنموذج المجاني اللي بيرد عليك، عشان يكتب الإجابة. ولما السؤال يحتاج معلومة حديثة، أو تطلب بحث، السؤال اللي كتبته (من غير ملفاتك ولا صورك) بيتبعت كمان لـ Tavily، خدمة بحث على الويب؛ وتقدر تقفل ده من إعدادات Draft AI. ولما تتكلم بدل ما تكتب، التسجيل بيتبعت لـ Cloudflare عشان يعرف اللغة ويكتب الكلام، ومتصفحك ممكن يبعت الصوت لخدمته هو كمان؛ والتسجيل ما بيتحفظش عندنا. محادثاتك بتتحفظ على متصفحك إنت بس، مش على سيرفراتنا؛ بنعدّ بس كام إجابة استخدمتها النهاردة عشان الحد اليومي يشتغل. ما تحطش كلمات مرور أو مفاتيح أو أي أسرار في صندوق Draft AI.')]),
  ('Why we use it', 'لماذا نستخدمها', [
   ('To create and run your account, send you sign-in codes and security alerts, give you downloads, answer you when you write to us, and keep the site safe from abuse.', 'لإنشاء حسابك وتشغيله، وإرسال رموز الدخول وتنبيهات الأمان، وإتاحة التنزيلات، والرد عليك عندما تراسلنا، وحماية الموقع من إساءة الاستخدام.'),
   ('To email you news about launches and new apps only if you asked for it. Every such email has a link to stop them.', 'لإرسال أخبار الإطلاق والتطبيقات الجديدة فقط إذا طلبت ذلك. كل رسالة منها فيها رابط لإيقافها.'),
@@ -1407,7 +1415,7 @@ def suite_web(L):
     main = f'''
 <div class="edh-chips ap-chips">{chips}</div>
 <section class="edh-sec"><div class="edh-sh"><h2>{t("Featured apps to try", "تطبيقات مميزة تجرّبها")}</h2></div>
-<div class="ap-grid" data-applist><article class="ap-card ap-all run-edge">{suite_app_icon("effectdraft-suite", 36)}<b>{t("Every app, one free account", "كل البرامج، بحساب مجاني واحد")}</b><p>{t("All 19 apps are yours. No card, no contract, no trial that runs out.", "الـ 19 برنامج كلهم ليك. من غير كارت ولا عقد ولا تجربة بتخلص.")}</p><div class="ap-f"><a class="eds-pill blue sm" href="{p.account("plan/")}">{t("See what you get", "شوف المزايا")}</a></div></article>{"".join(card(a) for a in order)}</div>
+<div class="ap-grid" data-applist><article class="ap-card ap-all run-edge">{suite_app_icon("effectdraft-suite", 36)}<b>{t("Every app is in your account", "كل البرامج في حسابك")}</b><p>{t("All 19 apps are yours. No card, no contract, no trial that runs out.", "الـ 19 برنامج كلهم ليك. من غير كارت ولا عقد ولا تجربة بتخلص.")}</p><div class="ap-f"><a class="eds-pill blue sm" href="{p.account("plan/")}">{t("See what you get", "شوف المزايا")}</a></div></article>{"".join(card(a) for a in order)}</div>
 <div class="edh-empty" data-empty hidden>{suite_icon("star", 40)}<b>{t("No apps here yet", "لسه مفيش تطبيقات هنا")}</b><span>{t("Apps you install with EffectDraft Suite show up here.", "التطبيقات اللي بتثبّتها بـ EffectDraft Suite هتظهر هنا.")}</span></div></section>
 '''
     hub_shell(p, 'apps', main, title=('Apps — EffectDraft Suite', 'التطبيقات — EffectDraft Suite'), desc=t('Every EffectDraft app.', 'كل تطبيقات EffectDraft.'), wide=True)
@@ -1574,7 +1582,7 @@ def ai_studio(L):
 <span class="ai-pick" data-cloudpick hidden></span></span>
 <button type="button" class="hd-ib st-webb" data-webb aria-pressed="false" aria-label="{t("Search the web for this answer", "دوّر على الويب للإجابة دي")}" title="{t("Search the web", "دوّر على الويب")}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c2.600 2.400 3.700 5.200 3.700 8.500s-1.100 6.100-3.700 8.500c-2.600-2.400-3.700-5.200-3.700-8.500s1.100-6.100 3.700-8.500z"/></svg></button></span>
 <div class="va-voice"><span class="va-caption"><span class="t-text-swap" data-caption aria-live="polite">{t("Tap to speak", "دوس واتكلم")}</span></span>
-<button type="button" class="va-mic st-mic" data-mic aria-pressed="false" aria-label="{t("Speak your message", "اتكلم بدل ما تكتب")}"><span class="va-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></button><button type="button" class="va-lang" data-earlang>English</button></div>
+<button type="button" class="va-mic st-mic" data-mic aria-pressed="false" aria-label="{t("Speak your message", "اتكلم بدل ما تكتب")}"><span class="va-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></button></div>
 <button type="button" class="ai-gen" data-gen disabled>{suite_icon("send", 18)}<span>{t("Send", "ابعت")}</span></button></div></div><p class="st-cost" data-cost></p><p class="st-say" data-say role="status"></p></div>
 <div class="st-dropnote" aria-hidden="true"><b>{t("Drop it here", "سيبه هنا")}</b><span>{t("Pictures, PDFs and text files", "صور وPDF وملفات نصوص")}</span></div>
 </main></div>
@@ -2045,7 +2053,7 @@ def exchange_submit(L):
 <div class="field"><label for="subDesc">{t("Description", "الوصف")}</label><div class="inp"><textarea id="subDesc" name="description" rows="7" maxlength="4000" required placeholder="{E(t("What does it do, and which app versions does it support?", "ماذا تفعل، وأي إصدارات من التطبيق تدعم؟"))}"></textarea></div></div>
 <button class="btn" type="submit">{t("Submit for review", "قدّم للمراجعة")}</button>
 <p class="msg" role="status"></p></form>
-<p data-exchange-signin><a class="btn" href="https://account.effectdraft.com/{p.root}signin/?next=exchange">{t("Sign in to submit", "سجّل الدخول لتقدّم")}</a></p>
+<p data-exchange-signin data-guest><a class="btn" href="https://account.effectdraft.com/{p.root}signin/?next=exchange">{t("Sign in to submit", "سجّل الدخول لتقدّم")}</a></p>
 </article>
 </div></section>
 </main>

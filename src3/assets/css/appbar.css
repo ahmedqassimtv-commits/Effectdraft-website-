@@ -89,7 +89,7 @@ html[lang=ar] .ab{font-family:'Thmanyah Sans',system-ui,sans-serif}
 .ab-back{display:none;color:inherit;margin-inline:-8px 0}.ab-off .ab-back{display:grid}.ab-off .ab{display:none}
 @media(max-width:600px){.ab-off .ab-back+.pd-brand{display:none}}
 .ab-back svg{width:20px;height:20px}
-.ab-off .nav,.ab-off .ab~.nav{top:0}.ab-off .ab~main,.ab-off .ab~.fx-main{margin-top:0}
+.ab-off .nav,.ab-off .ab~.nav,.ab-off .acx-top{top:0}.ab-off .ab~main,.ab-off .ab~.fx-main{margin-top:0}
 html[data-theme=light]:not([data-theme-lock]) .ab-back:hover{background:#09090b12}
 /* Customize: the strip itself is edited */
 .ab-done{flex:none;height:32px;padding:0 18px;border:0;border-radius:16px;background:#fff;color:#0b1830;font:inherit;font-size:14px;font-weight:700;cursor:pointer}.ab-done[hidden]{display:none}
@@ -103,11 +103,13 @@ html[data-theme=light]:not([data-theme-lock]) .ab-back:hover{background:#09090b1
 .ab-m::after{content:"";position:absolute;inset:0;margin:auto;width:8px;height:2px;border-radius:1px;background:#0b1830}
 .off .ab-m::after{height:8px;border-radius:0;background:linear-gradient(#0b1830,#0b1830) 50%/8px 2px no-repeat,linear-gradient(#0b1830,#0b1830) 50%/2px 8px no-repeat}
 .ab-m:focus-visible{outline:2px solid #A8CBFF;outline-offset:-3px;border-radius:50%}
-/* where you are on the page: the apps' colours flow through a small bar */
-.sbar{position:fixed;z-index:400;width:16px;margin-left:-16px;opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}.sbar.start{margin-left:0}.sbar.on{opacity:1;visibility:visible}
-.sbar i{position:absolute;top:0;right:4px;width:6px;border-radius:3px;overflow:hidden;cursor:grab;box-shadow:0 0 0 1px #0000002e,0 0 14px -2px #8f7bff;will-change:transform;transition:width .18s}.sbar.start i{right:auto;left:4px}
-.sbar:hover i,.sbar.grab i{width:9px;border-radius:5px}.sbar.grab i{cursor:grabbing}
-.sbar b{position:absolute;inset:0 0 auto;height:640px;background:linear-gradient(#74AAFF,#4F7BFF 12.5%,#D65BFF 25%,#FF5A4E 37.5%,#F0A34A 50%,#74AAFF 50%,#4F7BFF 62.5%,#D65BFF 75%,#FF5A4E 87.5%,#F0A34A);background:linear-gradient(#74AAFF,#8A6BFF 10%,#D65BFF 20%,#FF7A59 30%,#F2C94C 40%,#74AAFF 50%,#8A6BFF 60%,#D65BFF 70%,#FF7A59 80%,#F2C94C 90%,#74AAFF);animation:gl-flow 5s linear infinite}
-.sbar:not(.on) b{animation-play-state:paused}
-@keyframes gl-flow{from{transform:translateY(-50%)}to{transform:none}}
-@media (prefers-reduced-motion:reduce){.sbar b{animation:none}.sbar i{transition:none}}[data-less-motion] .sbar b{animation:none}
+/* where you are on the page: a sliver of light. Its head leads the way the page is going and its tail fades out behind; at rest
+   it is one quiet tone. It stays under every open menu. */
+.sbar{position:fixed;z-index:30;width:16px;margin-left:-16px;opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s}.sbar.start{margin-left:0}.sbar.on{opacity:1;visibility:visible}
+body:has([aria-haspopup][aria-expanded=true]) .sbar{opacity:0;visibility:hidden}
+.sbar i{position:absolute;top:0;right:5px;width:4px;border-radius:4px;overflow:hidden;cursor:grab;background:#a9bfe838;will-change:transform;transition:width .2s cubic-bezier(.3,1.4,.5,1),background-color .2s}.sbar.start i{right:auto;left:5px}
+.sbar:hover i,.sbar.grab i{width:7px;background:#a9bfe85c}.sbar.grab i{cursor:grabbing}
+.sbar b{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(#8fb4ff00,#8fb4ff8c 55%,#dbe7ff);transition:opacity .32s ease}
+.sbar b+b{background:linear-gradient(#dbe7ff,#8fb4ff8c 45%,#8fb4ff00);opacity:0}.sbar.up b{opacity:0}.sbar.up b+b{opacity:1}
+html[data-theme=light]:not([data-theme-lock]) .sbar i{background:#3b5bb038}html[data-theme=light]:not([data-theme-lock]) .sbar b{background:linear-gradient(#3b5bb000,#3b5bb08c 55%,#23408f)}html[data-theme=light]:not([data-theme-lock]) .sbar b+b{background:linear-gradient(#23408f,#3b5bb08c 45%,#3b5bb000)}
+@media (prefers-reduced-motion:reduce){.sbar i,.sbar b{transition:none}}

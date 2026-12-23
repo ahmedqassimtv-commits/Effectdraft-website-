@@ -329,8 +329,17 @@ html[data-theme="light"][dir=rtl] .range input::-webkit-slider-runnable-track{ba
 
 /* Draft Fonts uses the whole window (owner, 23 Dec 2026): a narrow even margin on every screen, and more families in a row on a wide one */
 body:has(.fx-main){--wrap:2400px}.nav[data-fixed] .wrap,.fx-main .wrap,.fx-main.wrap,body:has(.fx-main) .foot .wrap{width:min(var(--wrap),100% - clamp(32px,4vw,96px))}
-.rail{padding-inline:clamp(16px,2vw,48px);scroll-padding-inline:clamp(16px,2vw,48px)}
+/* a shelf runs from one edge of the window to the other: its first card stands on the page's margin, and cards leave through the window's own edge */
+body:has(.fx-main){--gut:clamp(16px,2vw,48px)}.fx-main{overflow-x:clip}
+.rail-wrap{width:auto;margin-inline:calc(var(--gut)*-1)}.rail{padding-inline:var(--gut);scroll-padding-inline:var(--gut);padding-block:6px;margin-block:-6px}
+.rail-wrap .rail-arrow.prev{inset-inline-start:calc(var(--gut) - 22px)}.rail-wrap .rail-arrow.next{inset-inline-end:calc(var(--gut) - 22px)}
 @media(min-width:1101px){.rail{grid-auto-columns:minmax(300px,calc((100vw - clamp(32px,4vw,96px) - 3*14px)/4))}.cards:not(.list){grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}}
 @media(min-width:1700px){.rail{grid-auto-columns:minmax(320px,calc((100vw - 96px - 5*14px)/6))}}
 @media(min-width:901px){.nav[data-fixed] ul{justify-content:center;gap:clamp(2px,1vw,18px)}}
 .ab-off .tools{top:64px}.ab-off .side{top:156px}
+/* the way back to the website, beside the name, as in the Suite's own header */
+.fx-home{display:grid;place-items:center;flex:none;width:36px;height:36px;margin-inline-end:-6px;border-radius:12px;transition:background-color .16s}.fx-home:hover{background:#ffffff14}.fx-home+.fx-brand{padding-inline-start:12px;border-inline-start:1px solid #ffffff24}.fx-home svg{transition:rotate .5s cubic-bezier(.3,1.5,.5,1)}.fx-home:hover svg{rotate:-8deg}
+html[data-theme=light] .fx-home+.fx-brand{border-color:#0000001f}
+@media(min-width:901px) and (max-width:1120px){.nav[data-fixed] .wrap{gap:8px}.nav[data-fixed] .fx-brand span{display:none}.nav[data-fixed] ul:not(.x)>li>a{padding-inline:8px}.nav[data-fixed] #manageBtn{padding-inline:14px}}
+@media(max-width:360px){.fx-home{width:30px;margin-inline-end:-2px}.fx-home+.fx-brand{padding-inline-start:8px}.fx-brand span{font-size:15px}}
+@media(max-width:360px){.fx-brand svg{display:none}.fx-brand{gap:0}}

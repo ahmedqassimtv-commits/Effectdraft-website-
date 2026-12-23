@@ -164,6 +164,19 @@ await test('making something is not looked up; asking about the world is', () =>
   for (const q of ['اكتب كابشن لصورة', 'Write a script about today', 'translate this', 'what is a jump cut', 'السلام عليكم', 'رتبلي الأفكار دي']) assert.equal(needsWeb(q), false, q);
   for (const q of ['who is the CEO of Adobe', 'سعر الدولار النهارده', 'آخر أخبار الذكاء الاصطناعي', 'latest iPhone', 'دور على النت عن مهرجان القاهرة']) assert.equal(needsWeb(q), true, q);
 });
+// speaking: the recording names its own language
+{ const { hear, VOICE } = await import('../src/voice.js'), audio = 'A'.repeat(4000), asked = [];
+  const ai = (language, text, p = .95) => ({ run: async (m, q) => { asked.push(q); return { transcription_info: { language: q.language || language, language_probability: p }, text: typeof text === 'function' ? text(q) : text }; } });
+  const voice = async (name, fn) => { asked.length = 0; await fn(); n++; console.log('ok  ' + name); };
+  await voice('voice: a first piece answers with the language only', async () => { assert.deepEqual(await hear(ai('ar', 'x'), { audio, probe: true }), { language: 'ar', text: '' }); assert.equal(asked.length, 1); assert.equal(asked[0].language, undefined); });
+  await voice('voice: what the browser wrote in that language is left alone', async () => assert.deepEqual(await hear(ai('en', 'hi'), { audio, wrote: 'en' }), { language: 'en', text: '' }));
+  await voice('voice: Arabic is written again with a sentence in the dialect', async () => { assert.deepEqual(await hear(ai('ar', q => q.initial_prompt ? 'عايز سكريبت' : 'أريد'), { audio, wrote: 'en' }), { language: 'ar', text: 'عايز سكريبت' }); });
+  await voice('voice: a doubtful guess goes to a language this person uses', async () => assert.equal((await hear(ai('fa', 'x', .4), { audio, probe: true, near: ['ar', 'en'] })).language, 'ar'));
+  await voice('voice: a sure one stays, whoever speaks it', async () => assert.equal((await hear(ai('ja', 'こんにちは'), { audio, near: ['ar', 'en'] })).text, 'こんにちは'));
+  await voice('voice: silence is not turned into thanks', async () => assert.equal((await hear(ai('en', 'Thank you.'), { audio })).text, ''));
+  await voice('voice: not a recording, or too long, is refused', async () => { for (const bad of [{}, { audio: 5 }, { audio: '<b>' + audio }, { audio: 'A'.repeat(VOICE.chars + 4) }]) assert.equal((await hear(ai('en', 'x'), bad)).error, 'invalid'); assert.equal(asked.length, 0); });
+}
+
 await test('a silent first group: the second is asked too, and the first to write wins', async () => {
   w.set.answer = (b, i) => i === 1 ? sse(Array(400).fill({ choices: [{ delta: { reasoning: '.' } }] }), { wait: 50 }) : sse(['quick', done()]);
   const t0 = Date.now(), ev = await read(await post({ messages: talk('hi'), stream: true }));

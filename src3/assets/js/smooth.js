@@ -145,27 +145,17 @@ if (!document.documentElement.style.getPropertyValue('--acc')) {
   if (pal.length) $$('main > section').forEach((sec, i) => sec.style.setProperty('--mc', pal[(i * 7) % pal.length]));
 }
 
-// screenshots lean toward the pointer like a 2.5D picture: the whole page's pointer, eased, at most ~4°.
-// On a phone they lean with the scroll instead, flattening as they reach the middle of the screen.
-const shots = $$('.shot');
-if (shots.length && !still) {
+// a screenshot leans toward the pointer while the pointer is on it, at most ~4°, and lies flat again after: flat it is drawn
+// pixel for pixel, so its small words stay sharp. On a phone it always lies flat.
+if (!still && !touch) $$('.shot').forEach(s => {
   let mx = 0, my = 0, ex = 0, ey = 0, raf = 0;
-  const lean = () => {
-    raf = 0;
-    ex += (mx - ex) * .08; ey += (my - ey) * .08;
-    for (const s of shots) {
-      const r = s.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) continue;
-      const k = Math.max(-1, Math.min(1, (r.top + r.height / 2 - innerHeight / 2) / innerHeight));
-      s.style.setProperty('--ry', (touch ? 0 : ex * 4.3).toFixed(2) + 'deg');
-      s.style.setProperty('--rx', (touch ? k * 7 : -ey * 4.3 * (1 - Math.abs(k))).toFixed(2) + 'deg');
-    }
-    if (!touch && (Math.abs(mx - ex) > .002 || Math.abs(my - ey) > .002)) raf = requestAnimationFrame(lean);
-  };
-  shots.forEach(s => s.classList.add('lean'));
-  if (touch) addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(lean); }, { passive: true });
-  else addEventListener('pointermove', e => { mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1; if (!raf) raf = requestAnimationFrame(lean); }, { passive: true });
-  lean();
-}
+  const lean = () => { raf = 0; ex += (mx - ex) * .1; ey += (my - ey) * .1;
+    if (!mx && !my && Math.abs(ex) + Math.abs(ey) < .01) { ex = ey = 0; s.classList.remove('lean'); return; }
+    s.style.setProperty('--ry', (ex * 4.3).toFixed(2) + 'deg'); s.style.setProperty('--rx', (-ey * 4.3).toFixed(2) + 'deg'); raf = requestAnimationFrame(lean); };
+  const go = () => { s.classList.add('lean'); raf ||= requestAnimationFrame(lean); };
+  s.addEventListener('pointermove', e => { const r = s.getBoundingClientRect(); mx = (e.clientX - r.left) / r.width * 2 - 1; my = (e.clientY - r.top) / r.height * 2 - 1; go(); }, { passive: true });
+  s.addEventListener('pointerleave', () => { mx = my = 0; go(); });
+});
 
 // app icons in cards and in the moving rows: the tile leans toward the pointer and its symbol floats above it
 if (!still) {

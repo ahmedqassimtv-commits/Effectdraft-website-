@@ -191,10 +191,11 @@ html[data-theme=light] :where(input[type=range])::-webkit-slider-runnable-track{
    Following the scroll is left to the browser's own timeline (no script runs while the page moves): a part grows in as it
    comes up, and folds away as it passes under the header. Without that feature the parts simply stay in place. */
 @media (prefers-reduced-motion:no-preference){@supports (animation-timeline:view()){
-html:not([data-less-motion]) :is(main>section:not(.hero)>.wrap>:not(.gallery,.marq,.map,[data-sticky]),.foot .cols>div){animation:kit-out linear both;animation-timeline:view();animation-range:exit 25% exit 100%}
+html:not([data-less-motion]) :is(main>section:not(.hero)>.wrap>:not(.gallery,.marq,.map,.shelf,[data-sticky]),.foot .cols>div){animation:kit-out linear both;animation-timeline:view();animation-range:exit 25% exit 100%}
 html:not([data-less-motion]) .eds-main :is(.mw,.ap-card,.cr-card,.eds-tile,.fl-card,.bn-card,.eds-h2,.eds-rowh){animation:kit-in linear both,kit-out linear both;animation-timeline:view(),view();animation-range:entry 0% entry 85%,exit 25% exit 100%}
 }}
-@keyframes kit-in{from{opacity:0;translate:0 30px;scale:.95}}@keyframes kit-out{to{opacity:0;scale:.955}}
+/* never by scaling: a part that is scaled while the page moves is drawn once at the small size and stays soft */
+@keyframes kit-in{from{opacity:0;translate:0 30px}}@keyframes kit-out{to{opacity:0;translate:0 14px}}
 /* ---- the note that says what is happening while an app downloads ---- */
 .get-n{position:fixed;z-index:120;inset-inline-end:24px;bottom:24px;width:min(340px,calc(100vw - 32px));box-sizing:border-box;padding:20px 22px;border-radius:24px;background:#1a1a1f;color:#f4f4f5;box-shadow:0 0 0 1px #ffffff1f,0 30px 80px -20px #000;animation:get-in .5s cubic-bezier(.16,1,.3,1)}
 @keyframes get-in{from{opacity:0;transform:translateY(24px) scale(.94)}}.get-n b{display:block;padding-inline-end:36px;font-size:17px;line-height:1.5}
@@ -208,3 +209,33 @@ html:not([data-less-motion]) .eds-main :is(.mw,.ap-card,.cr-card,.eds-tile,.fl-c
 .me-btn::after{--dot-ring:var(--bg)}
 html[data-net=off] :is(.edh-avwrap>.edh-av,.me-btn)::after{background:#1a1a1b;border:2px solid #9a9aa2;scale:1.1}
 @media(prefers-reduced-motion:reduce){.edh-avwrap>.edh-av::after,.me-btn::after{transition:none}}
+/* what only a visitor needs (create an account, sign in) and what takes its place for somebody who is signed in */
+html[data-in] [data-guest],html:not([data-in]) [data-member]{display:none!important}
+/* a menu deals out its rows: each a moment after the one above it */
+@media (prefers-reduced-motion:no-preference){@supports (animation-delay:calc(sibling-index()*1ms)){
+html:not([data-less-motion]) :is(.edh-avmenu,.ab-menu,.hd-menu,.hd-notif,.ap-menu,.pn-pop,.ai-upmenu,.me-menu,.st-colmenu):not([hidden])>*{animation:kit-row .34s cubic-bezier(.16,1,.3,1) calc(sibling-index()*20ms) backwards}
+}}@keyframes kit-row{from{opacity:0;translate:0 9px}}
+/* glass sees only as far as the nearest layer with a page-change name of its own, so the header gives its name up while a menu is open */
+:is(.ab,.eds-top,.pd-top,.acx-top,.ft-top,.nav,.eds-rail,.eds-panels):has([aria-expanded=true]){view-transition-name:none}
+/* white and black: the new colours open as a circle from the button that was pressed, and its sign turns over with a small ring of light */
+html.theming *{view-transition-name:none!important}html.theming::view-transition-old(root),html.theming::view-transition-new(root){animation:none;mix-blend-mode:normal}html.theming::view-transition-new(root){z-index:2}
+.theme-btn.turned{animation:th-press .6s cubic-bezier(.3,1.5,.5,1)}@keyframes th-press{0%{scale:1}25%{scale:.8}100%{scale:1}}
+.theme-btn{position:relative}.theme-btn.turned::after{content:"";position:absolute;inset:-1px;border-radius:50%;pointer-events:none;box-shadow:0 0 0 2px #ffd36b;animation:th-ring .7s cubic-bezier(.2,.7,.2,1) forwards}html[data-theme=light] .theme-btn.turned::after{box-shadow:0 0 0 2px #7c8cff}
+@keyframes th-ring{from{scale:.7;opacity:.9}to{scale:1.8;opacity:0}}
+@media (prefers-reduced-motion:reduce){.theme-btn.turned,.theme-btn.turned::after{animation:none;box-shadow:none}}
+
+/* ---- every small menu: the same tinted glass, and a light that glides to the row under the pointer ----
+   The light is one layer behind the rows, cut to the row it stands on. Its two edges move at different speeds, the leading one
+   first, so it stretches on the way and gathers itself when it lands; its colour changes with its place in the menu. */
+@property --gt{syntax:"<length>";inherits:false;initial-value:0px}@property --gb{syntax:"<length>";inherits:false;initial-value:0px}@property --gx{syntax:"<length>";inherits:false;initial-value:6px}@property --gw{syntax:"<length>";inherits:false;initial-value:6px}
+html:not([data-theme=light]) :is(.dd,.cal,.ab-menu,.hd-menu,.hd-notif,.ap-menu,.pn-pop,.ai-upmenu,.st-colmenu,.fl-lpop,.qe-pop,.nv-p,.sort-menu,.ft-menu),html[data-theme-lock] :is(.dd,.cal,.ab-menu,.hd-menu,.hd-notif,.ap-menu,.pn-pop,.ai-upmenu,.st-colmenu,.fl-lpop,.qe-pop,.ft-menu){background:radial-gradient(130% 170px at 20% -50px,#8fb4ff3d,#8fb4ff00),radial-gradient(110% 200px at 100% 110%,#a58bff2e,#a58bff00),linear-gradient(180deg,#2a2f3fe0,#1d1d25e8 50%,#18181eee);backdrop-filter:blur(30px) saturate(1.4);-webkit-backdrop-filter:blur(30px) saturate(1.4);box-shadow:inset 0 0 0 1px #ffffff1a,inset 0 1px 0 #ffffff1f,0 22px 56px -14px #000c;border-radius:18px}
+html[data-theme=light]:not([data-theme-lock]) :is(.dd,.cal,.nv-p,.sort-menu){background:radial-gradient(130% 170px at 20% -50px,#8fb4ff40,#8fb4ff00),radial-gradient(110% 200px at 100% 110%,#a58bff2e,#a58bff00),#fffffff5}
+@media(max-width:900px){.pn-pop{background:none!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
+:is(.ab-menu,.hd-menu,.ap-menu,.pn-pop,.fl-lpop,.qe-pop,.st-colmenu){padding:6px}
+:is(.hd-menu,.ap-menu,.pn-pop,.fl-lpop) a{border-inline-start:0!important;border-radius:12px}
+.glide{position:absolute;z-index:-1;inset:0 0 auto;pointer-events:none;opacity:0;background:linear-gradient(180deg,#8fb4ff52,#9d8cff4d 55%,#5fd0e04a);clip-path:inset(var(--gt) var(--gw) var(--gb) var(--gx) round 12px);transition:opacity .18s,--gt .2s cubic-bezier(.2,.9,.25,1),--gb .4s cubic-bezier(.25,1.35,.4,1),--gx .3s cubic-bezier(.2,.9,.25,1),--gw .3s cubic-bezier(.2,.9,.25,1)}
+.glide.down{transition:opacity .18s,--gt .4s cubic-bezier(.25,1.35,.4,1),--gb .2s cubic-bezier(.2,.9,.25,1),--gx .3s cubic-bezier(.2,.9,.25,1),--gw .3s cubic-bezier(.2,.9,.25,1)}
+.glide.on{opacity:1}.glide.set{transition:opacity .18s}
+.glided{isolation:isolate}.dd-l,.fi-l{position:relative}.glided :is(a,button,.dd-i,[role=option]):not(.edh-am-manage,.edh-btn,.nv-ic){background-color:transparent!important}
+html[data-theme=light]:not([data-theme-lock]) .glide{background:linear-gradient(180deg,#8fb4ff59,#9d8cff4d 55%,#5fd0e052)}
+@media (prefers-reduced-motion:reduce){.glide,.glide.down{transition:none}}
