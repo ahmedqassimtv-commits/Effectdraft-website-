@@ -37,6 +37,7 @@ export function lockedPage(host, pathname) {
   if (top === 'home') return at(['apps', 'files', 'benefits', 'discover'].includes(sub) ? 'home-' + sub : 'home');
   if (top === 'quickdraft') return at(sub === 'editor' ? 'quick-editor' : 'quick');
   if (top === 'fotodraft') return at('foto');
+  if (top === 'assetdraft') return at('assets');
   if (top === 'account' && !(OPEN_ACCOUNT.has(sub) && !third)) return at({ pdfdraft: 'pdf', ai: 'ai', downloads: 'downloads' }[sub] || 'account');
   return null;
 }

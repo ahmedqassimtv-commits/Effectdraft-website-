@@ -25,7 +25,7 @@ from playwright.async_api import async_playwright
 BASE = os.environ.get('SITE', 'http://localhost:8765/')
 CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome')
 PAGES = ['', 'apps/', 'plans/', 'suite/', 'learn/', 'about/', 'contact/', 'help/', 'blog/', 'community/', 'exchange/',
-         'create/', 'quickdraft/', 'quickdraft/editor/', 'fotodraft/', 'fotodraft/?sample=felucca', 'fonts/', 'fonts/#browse', 'fonts/#family-cairo', 'fonts/#packs', 'fonts/#designers', 'fonts/#projects',
+         'create/', 'quickdraft/', 'quickdraft/editor/', 'fotodraft/', 'fotodraft/?sample=felucca', 'fonts/', 'fonts/#browse', 'fonts/#family-cairo', 'fonts/#packs', 'fonts/#share', 'assetdraft/', 'assetdraft/#share', 'assetdraft/#mine', 'fonts/#designers', 'fonts/#projects',
          'account/', 'account/profile/', 'account/security/', 'account/privacy/', 'account/plan/', 'account/preferences/',
          'account/downloads/', 'home/', 'home/apps/', 'home/files/', 'home/benefits/',
          'account/pdfdraft/', 'account/ai/', 'account/signin/', 'account/signup/', 'account/agreement/']

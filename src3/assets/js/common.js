@@ -12,7 +12,7 @@ window.ED.nextUrl = n => {
   const at = (host, path = '') => 'https://' + host + 'effectdraft.com/' + (AR ? 'ar/' : '') + path;
   const to = { home: ['', 'home/'], 'home-apps': ['', 'home/apps/'], 'home-files': ['', 'home/files/'], 'home-benefits': ['', 'home/benefits/'], 'home-discover': ['', 'home/discover/'],
     create: ['', 'create/'], account: ['account.'], fonts: ['fonts.'], downloads: ['get.'],
-    pdf: ['pdf.'], ai: ['ai.'], quick: ['quick.'], 'quick-editor': ['quick.', 'editor'], foto: ['foto.'] };
+    pdf: ['pdf.'], ai: ['ai.'], quick: ['quick.'], 'quick-editor': ['quick.', 'editor'], foto: ['foto.'], assets: ['', 'assetdraft/'] };
   return Object.hasOwn(to, n || '') ? at(...to[n]) : '';
 };
 

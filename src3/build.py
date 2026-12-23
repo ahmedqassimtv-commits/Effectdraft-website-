@@ -46,8 +46,10 @@ class Page:
     def home(s, path=''):
         """Your EffectDraft (effectdraft.com/home/): Home, Apps, Files and Benefits. The account is a place of its own."""
         return f'https://effectdraft.com/{s.root}home/{path}'
-    WEB_APPS = {'pdfdraft': 'pdf', 'draftai': 'ai', 'quickdraft': 'quick', 'fotodraft': 'foto'}
-    def web_app(s, k, path=''): return f'https://{s.WEB_APPS[k]}.effectdraft.com/{s.root}{path}'
+    WEB_APPS = {'pdfdraft': 'pdf', 'draftai': 'ai', 'quickdraft': 'quick', 'fotodraft': 'foto', 'assetdraft': ''}
+    def web_app(s, k, path=''):
+        if k == 'assetdraft': return f'https://effectdraft.com/{s.root}assetdraft/{path}'  # no address of its own yet
+        return f'https://{s.WEB_APPS[k]}.effectdraft.com/{s.root}{path}'
     def fonts(s, hash=''): return 'https://fonts.effectdraft.com/' + s.root + (f'#{hash}' if hash else '')
     def asset(s, p): return f'{s.up}assets/{p}'
     def other(s):
@@ -176,7 +178,7 @@ def on_web(p):
     t = p.t
     return [('draftai', 'Draft AI', p.web_app('draftai'), t('Ask, write and plan', 'اسأل واكتب وخطّط')), ('quickdraft', 'QuickDraft', p.web_app('quickdraft'), t('Posts and quick designs', 'بوستات وتصميمات سريعة')),
             ('fotodraft', 'FotoDraft', p.web_app('fotodraft'), t('Photos with layers', 'تعديل صور بالطبقات')), ('pdfdraft', 'PDFDraft', p.web_app('pdfdraft'), t('Merge, sign and convert', 'ادمج ووقّع وحوّل')),
-            ('draftfonts', t('Draft Fonts', 'الخطوط'), p.fonts(), t('Free Arabic and Latin fonts', 'خطوط عربي ولاتيني مجانية'))]
+            ('draftfonts', t('Draft Fonts', 'الخطوط'), p.fonts(), t('Free Arabic and Latin fonts', 'خطوط عربي ولاتيني مجانية')), ('assetdraft', 'AssetDraft', p.web_app('assetdraft'), t('Patterns, backgrounds and sounds', 'باترن وخلفيات وأصوات'))]
 
 def nav(p, cur):
     """The website's header. Two menus (Apps, Help) and four links; each name leads to one place, on every page:
@@ -641,7 +643,7 @@ def overview(L):
 
 def fonts(L):
     p = Page(L, 'fonts/'); t = p.t
-    links = [('browse', t('Browse all', 'تصفح الكل')), ('packs', t('Font packs', 'باقات الخطوط')), ('foundries', t('Foundries', 'المصممون')), ('web', t('Web projects', 'مشاريع الويب')), ('about', t('About', 'عن المكتبة'))]
+    links = [('browse', t('Browse all', 'تصفح الكل')), ('packs', t('Font packs', 'باقات الخطوط')), ('foundries', t('Foundries', 'المصممون')), ('web', t('Web projects', 'مشاريع الويب')), ('share', t('Share a font', 'شارك خطك')), ('about', t('About', 'عن المكتبة'))]
     body = head(p, t('Draft Fonts — EffectDraft', 'الخطوط — EffectDraft'), t('Draft Fonts: Arabic, Latin and Japanese typefaces for every EffectDraft app and for the web.', 'Draft Fonts: خطوط عربية ولاتينية ويابانية لكل تطبيقات EffectDraft وللويب.'), 'Draft Fonts, the EffectDraft font library: browse typefaces by classification, language, weight and width, try your own text, open a family page, add families or packs, and create web projects with embed code, in English and Arabic.', ['css/fonts.css', 'css/appbar.css'], router=True).replace(f'<link rel="icon" href="{p.asset("brand/favicon.svg")}" type="image/svg+xml">', f'<link rel="icon" href="{p.asset("brand/app-draftfonts.svg")}" type="image/svg+xml">', 1) + f'''<link rel="stylesheet" href="{p.asset("css/openings.css")}">{opening(p, "draftfonts", suite_app_icon("draftfonts", 112))}<script src="{p.asset("js/opening.js")}"></script>{app_bar(p, "draftfonts")}<header class="nav solid" id="nav" data-fixed>
 <div class="wrap">
 <a href="https://effectdraft.com/{p.root}" class="fx-home" aria-label="{t("EffectDraft website", "موقع EffectDraft")}" title="{t("EffectDraft website", "موقع EffectDraft")}">{suite_app_icon("effectdraft-suite", 28)}</a><a href="{p.fonts()}" class="fx-brand" aria-label="{t("Draft Fonts", "الخطوط")}">{suite_app_icon("draftfonts", 28)}<span>{t("Draft Fonts", "الخطوط")}</span></a>
@@ -656,7 +658,7 @@ def fonts(L):
 <main id="main" class="fx-main" tabindex="-1"><section class="fx-hero wrap"><h1>{t("Find the perfect font.", "اعثر على الخط المثالي.")}</h1></section></main>
 <div class="dlg" id="dlg" hidden><div class="dlg-box" role="dialog" aria-modal="true" aria-labelledby="dlgTitle" id="dlgBox"></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-''' + foot(p, ['fonts-data.js', 'fonts.js', 'appbar.js'])
+''' + foot(p, ['fonts-data.js', 'library.js', 'fonts-share.js', 'fonts.js', 'appbar.js'])
     write(p, body)
 
 # ---------------- account: sign in, create an account, forgot password, verify email, new password ----------------
@@ -754,6 +756,7 @@ PRIVACY = [
   ('The agreement: when you first sign in we keep the signature you draw, or the name you type, with the date and the version of the terms. It is included in Download my data and deleted with your account.', 'الاتفاقية: عند أول دخول نحتفظ بالتوقيع اللي بترسمه، أو الاسم اللي بتكتبه، مع التاريخ ونسخة الشروط. بيظهر في "نزّل بياناتي" وبيتحذف مع حسابك.'),
   ('The waitlist: your email address and the language you chose.', 'قائمة الانتظار: بريدك الإلكتروني واللغة التي اخترتها.'),
   ('Sign-in: where your account is signed in now (device, browser and approximate place), and the public half of each passkey you add. Your face, fingerprint and PIN never leave your device. When you choose a password we ask a leak-checking service whether it is known; only the first five characters of its fingerprint are sent, never the password or your name.', 'الدخول: الأماكن اللي حسابك مفتوح فيها دلوقتي (الجهاز والمتصفح والمكان التقريبي)، والنص العام من كل مفتاح مرور تضيفه. وشك وبصمتك والـ PIN ما بيخرجوش من جهازك. ولما تختار كلمة مرور بنسأل خدمة كشف التسريبات إذا كانت معروفة؛ وبنبعت أول خمس حروف بس من بصمتها، مش الكلمة ولا اسمك.'),
+  ('What you share: when you send a font to Draft Fonts or a file to AssetDraft we keep the file, the name you want shown with it and your answers about its licence. After our review they are public. You can delete them at any time, and they are deleted with your account.', 'اللي بتشاركه: لما تبعت خط لـ Draft Fonts أو ملف لـ AssetDraft بنحتفظ بالملف والاسم اللي عايزه يظهر عليه وإجاباتك عن الترخيص. وبعد مراجعتنا بيبقوا متاحين لكل الناس. تقدر تمسحهم في أي وقت، وبيتمسحوا مع حسابك.'),
   ('Downloads: which installer you downloaded and when.', 'التنزيلات: أي ملف تثبيت نزّلته ومتى.'),
   ('Security details: your IP address, browser, device and approximate city/country each time you sign up or sign in. We keep this security log for 90 days, only the site admin can see it, and we use it to spot sign-ins that are not you, warn you and stop abuse. It is included in Download my data and deleted with your account. If an account is banned, we keep the ban reason while the ban lasts so we can show it to the account holder.', 'بيانات الأمان: عنوان IP والمتصفح والجهاز والمدينة/الدولة التقريبية في كل مرة تسجّل حسابًا أو تسجّل الدخول. نحتفظ بسجل الأمان هذا 90 يومًا، ولا يراه إلا مشرف الموقع، ونستخدمه لاكتشاف أي دخول ليس منك وتحذيرك ومنع إساءة الاستخدام. وهو موجود في "نزّل بياناتي" ويُحذف مع حسابك. وإذا حُظر حساب، نحتفظ بسبب الحظر طوال مدة الحظر لعرضه على صاحب الحساب.'),
   ('EffectDraft is free, so we do not process payments and do not collect card or bank details.', 'EffectDraft مجاني، فإحنا ما بنعالجش أي مدفوعات ولا بنجمع بيانات بطاقات أو حسابات بنكية.'),
@@ -872,7 +875,7 @@ def account_page(L, path=''):
     title, lead = titles[cur]
     if cur == 'overview':
         tile = lambda icon, ti, li, href, label: f'<article class="ax-tile">{icon}<b>{ti}</b><p>{li}</p>{go(label, href)}</article>'
-        webs = ''.join(f'<a class="ax-app" href="{h}">{draft_icon(k, 40)}<span>{E(n)}</span></a>' for k, n, h in web_apps(p)[1:6])
+        webs = ''.join(f'<a class="ax-app" href="{h}">{draft_icon(k, 40)}<span>{E(n)}</span></a>' for k, n, h in web_apps(p)[1:7])
         body = f"""<section class="ax-hello">{avatar("xl")}<div><h1 data-me="name">{t("Welcome", "أهلًا")}</h1><p data-me="email" dir="ltr"></p>
 <p class="owner-row" data-owner hidden><span class="owner-badge">{t("Owner", "المالك")}</span><a href="https://effectdraft.com/admin/">{t("Owner console", "لوحة المالك")}</a></p></div>{go(t("Edit profile", "عدّل ملفك"), p.account("profile/"))}</section>
 <div class="ax-two">{card(t("Your plan", "خطتك"), "", f'<div class="ax-plan">{suite_app_icon("effectdraft-suite", 48)}<div><b>{t("Free with your account", "مجاني بحسابك")}</b><span>{t("Every app, every tool. No card and nothing to cancel.", "كل البرامج وكل الأدوات. من غير كارت، ومفيش حاجة تلغيها.")}</span></div></div>' + go(t("View your plan", "شوف خطتك"), p.account("plan/")))}
@@ -931,7 +934,7 @@ def account_page(L, path=''):
     else:
         pick = lambda name, opts: f'<div class="ax-pick" role="radiogroup" data-pref="{name}">' + ''.join(f'<button type="button" role="radio" aria-checked="false" data-val="{v}">{art}<span>{l}</span></button>' for v, l, art in opts) + '</div>'
         shot = lambda c: f'<i class="ax-shot {c}"><u></u><u></u><u></u></i>'
-        apps = ''.join(f'<label class="ax-bapp">{draft_icon(k, 32)}<span>{E(n)}</span><span class="sw"><input type="checkbox" data-bar-app="{k}" checked><span></span></span></label>' for k, n, h in web_apps(p)[1:6])
+        apps = ''.join(f'<label class="ax-bapp">{draft_icon(k, 32)}<span>{E(n)}</span><span class="sw"><input type="checkbox" data-bar-app="{k}" checked><span></span></span></label>' for k, n, h in web_apps(p)[1:7])
         lang = f'<div class="ax-pick two"><a href="{p.account("preferences/") if L == "ar" else p.other()}" aria-current="{"true" if L == "ar" else "false"}"><em>ع</em><span>العربية</span></a><a href="{p.account("preferences/") if L == "en" else p.other()}" aria-current="{"true" if L == "en" else "false"}"><em>A</em><span>English</span></a></div>'
         body = card(t('Theme', 'الثيم'), t('For the website, your account and Draft Fonts. The web apps stay dark.', 'للموقع وحسابك والخطوط. برامج الويب بتفضل غامقة.'), pick('theme', (('dark', t('Dark', 'غامق'), shot('d')), ('light', t('Light', 'فاتح'), shot('l')))))
         body += card(t('Language', 'اللغة'), '', lang)
@@ -1100,7 +1103,7 @@ def draft_icon(k, size):
 def web_apps(p):
     """The apps in the top bar, in order: the web apps first, then the desktop apps people open most."""
     return [('home', 'EffectDraft Suite', p.home()), ('draftai', 'Draft AI', p.web_app('draftai')), ('quickdraft', 'QuickDraft', p.web_app('quickdraft')),
-            ('fotodraft', 'FotoDraft', p.web_app('fotodraft')), ('pdfdraft', 'PDFDraft', p.web_app('pdfdraft')), ('draftfonts', p.t('Draft Fonts', 'الخطوط'), p.fonts()),
+            ('fotodraft', 'FotoDraft', p.web_app('fotodraft')), ('pdfdraft', 'PDFDraft', p.web_app('pdfdraft')), ('draftfonts', p.t('Draft Fonts', 'الخطوط'), p.fonts()), ('assetdraft', 'AssetDraft', p.web_app('assetdraft')),
             ('filmdraft-pro', 'FilmDraft Pro', p.href('apps/filmdraft-pro/')),
             ('motiondraft-pro', 'MotionDraft Pro', p.href('apps/motiondraft-pro/')), ('vectordraft', 'VectorDraft', p.href('apps/vectordraft/'))]
 
@@ -1109,7 +1112,7 @@ def app_bar(p, active):
     web sit in it (owner, 21 Dec 2026). The nine dots fold the strip away and bring it back (owner, 23 Dec 2026);
     ⋯ opens more web services, Customize (take apps off, put them back and drag them into order, in the strip itself) and all apps."""
     t = p.t
-    web = web_apps(p)[:6]
+    web = web_apps(p)[:7]
     items = ''.join(f'<a class="ab-i{" on" if k == active else ""}" href="{h}" data-ab-app="{k}"{" aria-current=page" if k == active else ""}>{draft_icon(k, 24)}<span>{E(n)}</span></a>'
                     for k, n, h in web)
     exch = f'<span class="ab-xi">{suite_icon("market", 18)}</span>'
@@ -1467,7 +1470,7 @@ def suite_files(L):
     pane = lambda k, title, hidden=False: (f'<div class="fl-pane" data-files-pane="{k}"{" hidden" if hidden else ""}><div class="fl-head"><h1 class="eds-h1">{title}</h1>'
         f'<label class="fl-add">{suite_icon("plus", 20)}<span>{t("Add", "أضف")}</span><input type="file" multiple data-cloud-upload hidden></label></div>'
         f'{files_toolbar(p, t("Search…", "دوّر…"))}<div data-cloud-list="{"all" if k == "all" else k}" data-view="list" data-empty-art="1"></div></div>')
-    launch = ''.join(f'<a href="{h}">{draft_icon(k, 22)}<span>{n}</span></a>' for k, n, h in web_apps(p)[1:6])
+    launch = ''.join(f'<a href="{h}">{draft_icon(k, 22)}<span>{n}</span></a>' for k, n, h in web_apps(p)[1:7])
     main = f'''
 <div class="fl" data-cloud><nav class="fl-sub" aria-label="{t("Files", "الملفات")}">
 {sub("all", "files", t("Your files", "ملفاتك"), True)}{sub("shared", "people", t("Shared with you", "متشارك معاك"))}{sub("starred", "star", t("Starred", "المميزة بنجمة"))}
@@ -1661,6 +1664,21 @@ def fotodraft_web(L):
     shell = foto_page.shell(p, lambda s: suite_app_icon('fotodraft', s), opening(p, 'fotodraft', suite_app_icon('fotodraft', 112)), app_bar(p, 'fotodraft'), account_menu(p), help_and_bell(p))
     desc = t('FotoDraft on the web: edit photos with layers, masks, adjustments, selections and text in your browser, free with an EffectDraft account.', 'FotoDraft على الويب: عدّل الصور بالطبقات والماسكات والتعديلات والتحديد والنص في متصفحك، مجانًا بحساب EffectDraft.')
     page_frame(p, 'FotoDraft', desc, shell, ('suite-web.js', 'cloud-files.js', 'foto-icons.js', 'foto-core.js', 'foto-type.js', 'foto-tools.js', 'foto-files.js', 'foto-ui.js'), icon='fotodraft', css=('css/foto.css',))
+
+def assets_web(L):
+    """AssetDraft on the web (effectdraft.com/assetdraft/): a library to search, listen to and take from, and a place to share
+    your own work. Everything in the middle is drawn by assets.js; the first collection is made by src3/stock/make.py."""
+    p = Page(L, 'assetdraft/'); t = p.t
+    nav = ''.join(f'<button type="button" class="pn-i{" on" if k == "browse" else ""}" data-nav="{k}">{n}</button>' for k, n in (('browse', t('Browse', 'تصفّح')), ('mine', t('Your uploads', 'اللي رفعته')), ('share', t('Share your work', 'شارك شغلك'))))
+    shell = f'''<div class="edh eds as" id="main" data-signin="{p.account('signin/')}" data-assets data-foto="{p.web_app('fotodraft')}">
+{opening(p, 'assetdraft', suite_app_icon('assetdraft', 112))}
+{app_bar(p, 'assetdraft')}
+<header class="pd-top"><a class="pd-brand" href="{p.web_app('assetdraft')}">{suite_app_icon("assetdraft", 28)}<span>AssetDraft</span></a>
+<nav class="pd-nav" aria-label="AssetDraft">{nav}</nav><div class="eds-acts" style="margin-inline-start:auto">{help_and_bell(p)}{account_menu(p)}</div></header>
+<main class="edh-main" data-ad></main><dialog class="as-one" data-one></dialog>
+{"".join(f'<template data-icon="{k}">{suite_icon(k, 20)}</template>' for k in ("search", "play", "stop", "close", "trash", "waveAudio"))}<div class="st-toast" data-toast hidden role="status"></div></div>
+'''
+    page_frame(p, 'AssetDraft', t('AssetDraft on the web: patterns, backgrounds, moving backgrounds and sounds, free with an EffectDraft account, and a place to share your own.', 'AssetDraft على الويب: باترن وخلفيات وخلفيات متحركة وأصوات، مجانًا بحساب EffectDraft، ومكان تشارك فيه شغلك.'), shell, ('suite-web.js', 'cloud-files.js', 'library.js', 'assets.js'), icon='assetdraft', css=('css/assets.css',))
 
 def pdf_tool_tile(p, tool):
     """A compact tool card, like the tool grid of a PDF web app: icon and name on one line, one line under it."""
@@ -2136,7 +2154,7 @@ if __name__ == '__main__':
         for k in APP: app_page(L, k)
         for k in ('signin', 'signup', 'forgot', 'verify', 'reset'): auth_page(L, k)
         agreement_page(L)
-        legal(L, 'privacy'); legal(L, 'terms'); legal(L, 'refund'); [account_page(L, x) for x in ACCOUNT_PAGES]; downloads_page(L); suite_web(L); suite_home(L); suite_files(L); pdfdraft_page(L); suite_discover(L); suite_benefits(L); quickdraft_web(L); quickdraft_web(L, 'quickdraft/'); quickdraft_editor(L); fotodraft_web(L); ai_studio(L); checkout_page(L)
+        legal(L, 'privacy'); legal(L, 'terms'); legal(L, 'refund'); [account_page(L, x) for x in ACCOUNT_PAGES]; downloads_page(L); suite_web(L); suite_home(L); suite_files(L); assets_web(L); pdfdraft_page(L); suite_discover(L); suite_benefits(L); quickdraft_web(L); quickdraft_web(L, 'quickdraft/'); quickdraft_editor(L); fotodraft_web(L); ai_studio(L); checkout_page(L)
         help_home(L); blog_home(L); developer(L); learn_home(L); status_page(L); community_page(L)
         community_thread(L)
         exchange_page(L); exchange_listing(L); exchange_submit(L)

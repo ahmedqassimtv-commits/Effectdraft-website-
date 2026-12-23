@@ -61,6 +61,10 @@
 .op-sheet svg{left:44%;bottom:6%;width:46%;fill:none;overflow:visible}.op-sheet svg path{stroke:#1f4bd8;stroke-width:3.500;stroke-linecap:round;stroke-dasharray:1;animation:op-draw .75s 1.05s ease-out both}
 @keyframes op-sheet{from{transform:translate(var(--x),var(--y)) rotate(var(--a))}to{transform:rotate(var(--z))}}
 
+/* AssetDraft */
+.op-assetdraft{--g:#1b1a18;--r:#fff}.op-film .op-wall{inset:-2vmax;display:grid;grid-template:repeat(3,1fr)/repeat(4,1fr);gap:1vmax;transform:rotate(-4deg) scale(1.12)}.op-wall img{position:static;width:100%;height:100%;min-height:0;object-fit:cover;border-radius:1vmax;animation:op-deal .7s calc(.05s + var(--i)*.06s) var(--e) both}
+@keyframes op-deal{from{opacity:0;transform:translateY(34vh) rotate(9deg) scale(.7)}40%{opacity:1}}
+@media (max-aspect-ratio:1/1){.op-film .op-wall{grid-template:repeat(4,1fr)/repeat(3,1fr)}}
 @media (max-width:700px){.edh-splash.op{--s:max(1.85vw,1vh);--z:.8;--wide:52;--tall:29}.op-film .op-curve{right:7%;bottom:9%}}
 /* no motion: the finished picture, still */
 @media (prefers-reduced-motion:reduce){.op *,.op *::before,.op *::after{animation-duration:.001s!important;animation-delay:0s!important;transition:none!important}.op-icon::before{display:none}}

@@ -6,8 +6,8 @@ const AR = document.documentElement.lang === 'ar';
 document.body.dataset.router = '1';
 const $ = s => document.querySelector(s), view = $('#main');
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const slug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 const byName = n => F.find(f => f.n === n);
+const slug = n => { const f = byName(n); return f?.id ? 'by-' + f.id.slice(0, 12) : n.toLowerCase().replace(/[^a-z0-9]+/g, '-'); }; // a family somebody gave can have an Arabic name
 const T = (en, ar) => AR ? ar : en;
 const N = n => n; // Western digits on both languages, like the rest of the site
 const CLS = { 'Sans serif': 'بلا تذييل', 'Serif': 'بتذييل', 'Slab serif': 'تذييل مربع', 'Display': 'للعناوين', 'Script': 'خط يد منساب', 'Handwritten': 'كتابة يدوية', 'Monospaced': 'ثابت العرض', 'Naskh': 'نسخ', 'Kufi': 'كوفي' };
@@ -32,7 +32,7 @@ const toggleAdd = n => { if (isAdded(n)) { added = added.filter(x => x !== n); t
 
 // load a self-hosted preview family the first time it is shown (no Google Fonts at runtime)
 const loaded = new Set();
-const load = f => { if (!f || loaded.has(f.n)) return; loaded.add(f.n); const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = `/assets/css/font-previews/${slug(f.n)}.css`; document.head.appendChild(l); };
+const load = f => { if (!f || loaded.has(f.n)) return; loaded.add(f.n); if (f.id) { host.load(f); return; } const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = `/assets/css/font-previews/${slug(f.n)}.css`; document.head.appendChild(l); };
 const ff = f => `font-family:'${f.n}',${f.cls === 'Serif' || f.cls === 'Naskh' ? 'serif' : 'sans-serif'}`;
 const sampleFor = (f, own) => own || (AR && f.lang.includes('Arabic') ? SAMPLE.Arabic : f.lang[0] === 'Arabic' ? SAMPLE.Arabic : f.lang[0] === 'Japanese' ? SAMPLE.Japanese : SAMPLE.Latin);
 const dirFor = (f, own) => /[\u0600-\u06FF]/.test(sampleFor(f, own)) ? 'rtl' : 'ltr';
@@ -61,6 +61,7 @@ const hashN = s => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 const GLYPH = { Latin: 'Ag', Arabic: 'عـ', Japanese: '永' };
 const LINE = { Latin: 'The quick brown fox jumps over the lazy dog', Arabic: 'نص حكيم له سر قاطع وذو شأن عظيم', Japanese: 'いろはにほへと ちりぬるを' };
 function poster(f) {
+  if (f.cover) return `<div class="poster ps-cover"><img src="${esc(f.cover)}" alt="" loading="lazy"></div>`;
   const script = f.lang[0] === 'Arabic' || (AR && f.lang.includes('Arabic')) ? 'Arabic' : f.lang[0] === 'Japanese' ? 'Japanese' : 'Latin';
   const h = hashN(f.n), v = h % 6, [bg, ink, bg2] = PAL[(h >>> 3) % PAL.length], dir = script === 'Arabic' ? 'rtl' : 'ltr';
   const st = ff(f), name = script === 'Latin' ? f.n : sampleFor(f);
@@ -166,11 +167,11 @@ V.family = name => {
 <div class="tabs" role="tablist"><button role="tab" aria-selected="true" data-tab="styles">${T('Styles', 'الأوزان')}</button><button role="tab" aria-selected="false" data-tab="glyphs">${T('Glyphs', 'الحروف')}</button><button role="tab" aria-selected="false" data-tab="details">${T('Details', 'التفاصيل')}</button></div>
 <section data-pane="styles"><div class="tools" style="position:static"><label class="field" style="flex:1 1 260px"><input id="famText" placeholder="${T('Type your own sample text', 'اكتب جملتك للتجربة')}" aria-label="${T('Sample text', 'نص التجربة')}"></label><label class="range">${T('Size', 'المقاس')}<input id="famSize" type="range" min="18" max="120" value="48" aria-label="${T('Sample size', 'مقاس التجربة')}"><span id="famSizeV" dir="ltr">${N(48)} px</span></label></div>
 <div class="ot" role="group" aria-label="OpenType">${[['liga', T('Ligatures', 'الوصلات'), 1], ['tnum', T('Tabular figures', 'أرقام متساوية'), 0], ['onum', T('Oldstyle figures', 'أرقام قديمة'), 0], ['ss01', T('Stylistic set 1', 'مجموعة أسلوبية 1'), 0]].map(o => `<button class="pill" data-ot="${o[0]}" aria-pressed="${!!o[2]}">${o[1]}</button>`).join('')}</div>
-<div class="styles" id="styles">${f.w.map(w => `<div class="style"><span>${wn(w)} · ${N(w)}</span><div dir="${dir}" style="${ff(f)};font-weight:${w}">${esc(s)}</div></div>`).join('')}</div></section>
+<div class="styles" id="styles">${f.w.map(w => `<div class="style"><span>${wn(w)} · ${N(w)}</span><div dir="${dir}" style="${ff(f)};font-weight:${w}">${esc(s)}</div></div>`).join('')}</div>${f.id ? host.files(f) : ''}</section>
 <section data-pane="glyphs" hidden><div class="glyphs" style="${ff(f)}">${glyphs.map(g => `<span>${esc(g)}</span>`).join('')}</div></section>
-<section data-pane="details" hidden><div class="about"><div><p class="lead" style="margin-top:0">${AR ? `${esc(f.n)} عائلة خطوط ${esc(cl(f.cls))} من تصميم ${esc(f.by)}، فيها ${styles(f.w.length)}${f.vf ? ' ومحور وزن متغير' : ''}، وتدعم ${esc(f.lang.map(lg).join(' و'))}.` : `${esc(f.n)} is a ${esc(f.cls.toLowerCase())} family by ${esc(f.by)}, with ${styles(f.w.length)}${f.vf ? ' and a variable weight axis' : ''}. It covers ${esc(f.lang.join(' and '))}.`}</p>
+<section data-pane="details" hidden><div class="about"><div><p class="lead" style="margin-top:0">${AR ? `${esc(f.n)} عائلة خطوط ${esc(cl(f.cls))} من تصميم ${esc(f.by)}، فيها ${styles(f.w.length)}${f.vf ? ' ومحور وزن متغير' : ''}، وتدعم ${esc(f.lang.map(lg).join(' و'))}.` : `${esc(f.n)} is a ${esc(f.cls.toLowerCase())} family by ${esc(f.by)}, with ${styles(f.w.length)}${f.vf ? ' and a variable weight axis' : ''}. It covers ${esc(f.lang.join(' and '))}.`}</p>${f.about ? `<p class="lead" dir="auto">${esc(f.about)}</p>` : ''}
 <p class="lead">${T('Tags', 'الوسوم')}: ${f.tags.map(t => `<button class="pill" data-q="${esc(t)}">${esc(tg(t))}</button>`).join(' ')}</p>${pack ? `<p class="lead">${T('Part of the', 'ضمن باقة')} <a href="#packs" style="text-decoration:underline">${esc(AR ? pack.ar || pack.n : pack.n)}</a>${T(' pack.', '.')}</p>` : ''}</div>
-<div class="box2"><div class="kv"><span>${T('Designer', 'المصمم')}</span><span>${esc(f.by)}</span></div><div class="kv"><span>${T('Classification', 'التصنيف')}</span><span>${esc(cl(f.cls))}</span></div><div class="kv"><span>${T('Width', 'العرض')}</span><span>${esc(T(f.width, WID[f.width]))}</span></div><div class="kv"><span>${T('Contrast', 'التباين')}</span><span>${esc(T(f.con, CON[f.con]))}</span></div><div class="kv"><span>${T('Licence', 'الترخيص')}</span><span>${T('Personal and commercial', 'شخصي وتجاري')}</span></div><div class="kv"><span>${T('Use', 'الاستخدام')}</span><span>${T('Apps, web, PDF, video', 'التطبيقات والويب وPDF والفيديو')}</span></div></div></div></section></div>`;
+<div class="box2"><div class="kv"><span>${T('Designer', 'المصمم')}</span><span>${esc(f.by)}</span></div><div class="kv"><span>${T('Classification', 'التصنيف')}</span><span>${esc(cl(f.cls))}</span></div>${f.width ? `<div class="kv"><span>${T('Width', 'العرض')}</span><span>${esc(T(f.width, WID[f.width]))}</span></div>` : ''}${f.con ? `<div class="kv"><span>${T('Contrast', 'التباين')}</span><span>${esc(T(f.con, CON[f.con]))}</span></div>` : ''}<div class="kv"><span>${T('Licence', 'الترخيص')}</span><span>${f.id ? host.license(f) : T('Personal and commercial', 'شخصي وتجاري')}</span></div>${f.site ? `<div class="kv"><span>${T('Website', 'الموقع')}</span><a href="${esc(f.site)}" target="_blank" rel="noopener nofollow" dir="ltr">${esc(new URL(f.site).host)}</a></div>` : ''}<div class="kv"><span>${T('Use', 'الاستخدام')}</span><span>${T('Apps, web, PDF, video', 'التطبيقات والويب وPDF والفيديو')}</span></div></div></div></section></div>`;
 };
 
 V.packs = () => `<div class="wrap fam"><h1 class="fx-title">${T('Font packs', 'باقات الخطوط')}</h1><p class="lead">${T('Hand-picked families for one job. Add a whole pack in one click.', 'عائلات مختارة لمهمة واحدة. أضف الباقة كاملة بنقرة.')}</p>
@@ -185,22 +186,23 @@ V.foundries = () => {
 };
 
 const embed = p => {
-  const code = `<link rel="stylesheet" href="https://effectdraft.com/fonts/css/${p.id}.css">`;
+  const code = p.fams.map(x => byName(x.n)).filter(Boolean).map(f => `<link rel="stylesheet" href="https://effectdraft.com/${f.id ? `api/library/${f.id}/font.css` : `assets/css/font-previews/${slug(f.n)}.css`}">`).join('\n');
   const css = p.fams.map(x => `font-family: "${x.n}", ${byName(x.n)?.cls === 'Serif' ? 'serif' : 'sans-serif'};`).join('\n');
   return `<div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:14px;color:var(--sub)">${T('Add this to the &lt;head&gt; of your page', 'أضف هذا داخل &lt;head&gt; في صفحتك')}</span><pre class="code" dir="ltr">${esc(code)}</pre><button class="pill" data-copy="${esc(code)}" style="align-self:flex-start">${I('copy', 16)}${T('Copy', 'نسخ')}</button><span style="font-size:14px;color:var(--sub)">${T('Then use it in your CSS', 'ثم استخدمه في ملف CSS')}</span><pre class="code" dir="ltr">${esc(css)}</pre></div>`;
 };
 const projList = () => projects.length ? projects.map(p => `<article class="proj"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><b style="font:600 19px var(--head)">${esc(p.name)}</b><button class="ib" data-delproj="${esc(p.id)}" aria-label="${T('Delete', 'حذف')} ${esc(p.name)}">${I('trash')}</button></div>
 <span style="color:var(--sub);font-size:14.5px" dir="ltr">${p.fams.map(x => `${esc(x.n)} (${x.w.join(', ')})`).join(' · ')}</span>${embed(p)}</article>`).join('') : `<p class="empty" style="margin-top:24px">${T('No web projects yet. Press the code button on any family to make one.', 'لا توجد مشاريع ويب بعد. اضغط زر الكود على أي عائلة لإنشاء واحد.')}</p>`;
 
-V.web = () => `<div class="wrap fam"><h1 class="fx-title">${T('Web projects', 'مشاريع الويب')}</h1><p class="lead">${T('Use Draft Fonts on your own website. Put families in a project and paste one line into your page.', 'استخدم مكتبة الخطوط على موقعك. ضع العائلات في مشروع والصق سطرًا واحدًا في صفحتك.')}</p>
-<div class="steps3">${[[T('Pick families', 'اختر العائلات'), T('Press the code button on any family and choose its weights.', 'اضغط زر الكود على أي عائلة واختر أوزانها.')], [T('Name the project', 'سمِّ المشروع'), T('One project per website keeps things tidy.', 'مشروع لكل موقع يجعل الأمور مرتبة.')], [T('Paste the code', 'الصق الكود'), T('One link in your page head, then use the family in CSS.', 'رابط واحد في رأس الصفحة، ثم استخدم الخط في CSS.')]].map((s, i) => `<div class="card"><span class="num">${N(i + 1)}</span><b>${s[0]}</b><p>${s[1]}</p></div>`).join('')}</div>
+V.web = () => `<div class="wrap fam"><h1 class="fx-title">${T('Web projects', 'مشاريع الويب')}</h1><p class="lead">${T('Use Draft Fonts on your own website. Put families in a project and paste its code into your page.', 'استخدم مكتبة الخطوط على موقعك. ضع العائلات في مشروع والصق الكود بتاعه في صفحتك.')}</p>
+<div class="steps3">${[[T('Pick families', 'اختر العائلات'), T('Press the code button on any family and choose its weights.', 'اضغط زر الكود على أي عائلة واختر أوزانها.')], [T('Name the project', 'سمِّ المشروع'), T('One project per website keeps things tidy.', 'مشروع لكل موقع يجعل الأمور مرتبة.')], [T('Paste the code', 'الصق الكود'), T('A link for each family in your page head, then use it in CSS.', 'رابط لكل عائلة في رأس الصفحة، ثم استخدم الخط في CSS.')]].map((s, i) => `<div class="card"><span class="num">${N(i + 1)}</span><b>${s[0]}</b><p>${s[1]}</p></div>`).join('')}</div>
 <h2 style="font-size:clamp(26px,3vw,36px);margin-top:56px">${T('Your projects', 'مشاريعك')}</h2>${projList()}
 <p style="margin-top:28px"><a class="btn" href="#browse"><span>${T('Browse fonts', 'تصفح الخطوط')}</span></a></p></div>`;
 
 V.about = () => `<div class="wrap fam" style="max-width:820px"><h1 class="fx-title">${T('About Draft Fonts', 'عن مكتبة الخطوط')}</h1>
 <p class="lead">${T("Draft Fonts is the type library inside every EffectDraft plan. Add a family here and it shows up in FilmDraft Pro, MotionDraft Pro, FotoDraft and every other EffectDraft app on each computer you sign in to.", 'مكتبة الخطوط هي مكتبة الخطوط داخل كل خطة من EffectDraft. أضف عائلة من هنا فتظهر في FilmDraft Pro وMotionDraft Pro وFotoDraft وكل تطبيقات EffectDraft على كل جهاز تسجّل الدخول منه.')}</p>
 <p class="lead">${T("Open a project that uses a font you don't have, and EffectDraft Suite adds it for you. For websites, put families in a web project and paste one line of code into your page.", 'افتح مشروعًا فيه خط ليس عندك، وسيضيفه EffectDraft Suite لك. وللمواقع، ضع العائلات في مشروع ويب والصق سطر كود واحد في صفحتك.')}</p>
-<p class="lead">${T('The families shown here are open-source typefaces, credited to their designers and foundries.', 'العائلات المعروضة هنا خطوط مفتوحة المصدر، منسوبة إلى مصمميها.')}</p></div>`;
+<p class="lead">${T('The families shown here are open-source typefaces, and typefaces that their designers chose to share, each with the designer’s name and licence.', 'العائلات المعروضة هنا خطوط مفتوحة المصدر، وخطوط اختار مصمموها يشاركوها، وكل واحد عليه اسم مصممه وترخيصه.')}</p>
+<p><a class="btn" href="#share"><span>${T('Share your font', 'شارك خطك')}</span></a></p></div>`;
 
 V.manage = () => `<div class="wrap fam"><h1 class="fx-title">${T('Your fonts', 'خطوطك')}</h1>
 ${added.length ? added.map(n => { const f = byName(n); return f ? `<div class="row" data-f="${esc(n)}"><div class="nm"><b>${esc(n)}</b><small><bdi>${esc(f.by)}</bdi> · ${styles(f.w.length)}</small></div><div class="sp" dir="${dirFor(f)}" style="${ff(f)}">${esc(sampleFor(f))}</div><button class="ib" data-add="${esc(n)}" aria-pressed="true" aria-label="${T('Remove', 'إزالة')} ${esc(n)}">${I('trash')}</button></div>` : ''; }).join('') : `<p class="empty" style="margin-top:24px">${T('No fonts added yet. Browse fonts and press + on a family.', 'لم تضف خطوطًا بعد. تصفح الخطوط واضغط + على أي عائلة.')}</p>`}
@@ -230,6 +232,9 @@ box.addEventListener('click', e => {
   box.innerHTML = `<h2 id="dlgTitle">${esc(p.name)} ${T('is ready', 'جاهز')}</h2>${embed(p)}<div class="acts"><a class="btn ghost" href="#web" data-close><span>${T('See all projects', 'كل المشاريع')}</span></a><button class="btn" data-close><span>${T('Done', 'تم')}</span></button></div>`;
 });
 
+// families given by people, and the page where a designer gives one (fonts-share.js)
+const host = { F, V, T, AR, esc, toast, I, cl, lg, wn, slug, byName, view, styles, CLS, go: () => go(), redraw: () => redraw() };
+
 // router
 const go = () => {
   if (!dlg.hidden) dlg.hidden = true;
@@ -240,7 +245,7 @@ const go = () => {
   $('#addedCount').textContent = added.length;
   if (key === 'browse') drawCards();
   watch(); scrollTo(0, 0);
-  const titles = { about: T('About', 'عن المكتبة'), browse: T('Browse all', 'تصفح الكل'), packs: T('Font packs', 'باقات الخطوط'), foundries: T('Foundries', 'المصممون'), web: T('Web projects', 'مشاريع الويب'), manage: T('Your fonts', 'خطوطك') };
+  const titles = { about: T('About', 'عن المكتبة'), browse: T('Browse all', 'تصفح الكل'), packs: T('Font packs', 'باقات الخطوط'), foundries: T('Foundries', 'المصممون'), web: T('Web projects', 'مشاريع الويب'), share: T('Share your font', 'شارك خطك'), manage: T('Your fonts', 'خطوطك') };
   document.title = (name ? (F.find(x => slug(x.n) === name)?.n || '') + ' — ' : titles[key] ? titles[key] + ' — ' : '') + 'Draft Fonts — EffectDraft';
 };
 addEventListener('hashchange', go);
@@ -288,5 +293,6 @@ view.addEventListener('change', e => {
   if (t.id === 'vf') { S.vf = t.checked; drawCards(); }
 });
 view.addEventListener('submit', e => { if (e.target.id === 'homeSearch') { e.preventDefault(); S.q = $('#homeQ').value; location.hash = 'browse'; } });
+window.EDFontsShare?.(host);
 go();
 })();

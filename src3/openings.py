@@ -44,6 +44,12 @@ def _pdfdraft(p):
     return sheet(1) + sheet(2) + sheet(3) + sheet(4, sign)
 
 
+def _assetdraft(p):
+    """The library deals itself out: patterns, skies and stone fall into a wall around the icon."""
+    art = ('khatam-night.svg', 't-dunes-dusk.jpg', 'scallops-coral.svg', 't-mesh-aurora.jpg', 'terrazzo-warm.svg', 'zellige-green.svg', 't-marble-white.jpg', 'weave-olive.svg', 't-night-sky.jpg', 'cut-bars-sky.svg', 't-mesh-sunset.jpg', 'girih-sand.svg')
+    return '<div class="op-wall">' + ''.join(f'<img src="{p.asset("stock/" + a)}" alt="" style="--i:{i}">' for i, a in enumerate(art)) + '</div>'
+
+
 def _draftfonts(p):
     """One letter is drawn, gets its weights and tries on ten typefaces (src3/film/fonts.js)."""
     return _reel(p, 'draft-fonts-1', 10.9, 13)
@@ -54,7 +60,7 @@ def _story(p):
     return _reel(p, f'our-story-1-{p.L}', 26.4, 29.4)
 
 
-FILMS = {'story': _story, 'draftfonts': _draftfonts, 'home': _home, 'draftai': _draftai, 'quickdraft': _quickdraft, 'fotodraft': _fotodraft, 'pdfdraft': _pdfdraft}
+FILMS = {'story': _story, 'draftfonts': _draftfonts, 'home': _home, 'draftai': _draftai, 'quickdraft': _quickdraft, 'fotodraft': _fotodraft, 'pdfdraft': _pdfdraft, 'assetdraft': _assetdraft}
 
 
 def opening(p, app, icon, cls=''):
