@@ -186,6 +186,7 @@ a:focus-visible .roll.ch .c,a.tap .roll.ch .c{transform:translateY(-125%)}
 .foot h4{margin:0 0 12px;color:var(--ink);font:600 14.5px var(--body)}
 .foot ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .foot a:hover{color:var(--ink)}
+.foot .soc{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}.foot .soc a{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;color:var(--sub);background:color-mix(in srgb,var(--ink) 7%,transparent);transition:color .2s,background-color .2s}.foot .soc a:hover{transform:none;color:#0b1830;background:#74AAFF}.foot .soc a:focus-visible{outline:2px solid #74AAFF;outline-offset:2px}.foot .soc svg{width:19px;height:19px;fill:currentColor}
 .foot .base{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:28px;padding-top:18px;border-top:1px solid var(--line);font-size:13.5px;color:var(--dim)}
 @media(max-width:760px){.foot .cols{grid-template-columns:1fr 1fr}.foot .cols>div:first-child{grid-column:1/-1}}
 /* scroll motion (assets/js/smooth.js) */
@@ -908,7 +909,7 @@ html.theme-anim body,html.theme-anim body *,html.theme-anim body *::before,html.
 
 /* from one page of the website to the next: the header stays where it is, the old page steps back and the new one comes up */
 @view-transition{navigation:auto;types:page}
-.nav{view-transition-name:site-nav}
+.vt .nav{view-transition-name:site-nav}
 html:active-view-transition-type(page)::view-transition-old(root){animation:pg-out .18s ease-in both}
 html:active-view-transition-type(page)::view-transition-new(root){animation:pg-in .46s .06s cubic-bezier(.16,1,.3,1) both}
 @keyframes pg-out{to{opacity:0;transform:scale(.985)}}@keyframes pg-in{from{opacity:0;transform:translateY(22px)}}
@@ -1091,10 +1092,9 @@ html[data-theme=light] .avc-row input{background:linear-gradient(90deg,#17171b v
 .nv-b .sr{inset-inline-start:0;top:0}
 .nv-c{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.800;stroke-linecap:round;stroke-linejoin:round;opacity:.7;transition:transform .3s var(--ease)}
 .nv-b[aria-expanded=true] .nv-c{transform:rotate(180deg)}
-.nv-p{--nv:#1a1a1f;--nv2:#ffffff0f;--nv3:#ffffff14;position:absolute;top:calc(100% + 6px);width:348px;box-sizing:border-box;padding:8px;border-radius:24px;background:var(--nv);color:var(--ink);box-shadow:0 0 0 1px var(--nv3),0 2px 6px #0006,0 32px 72px -16px #000d;animation:nv-in .3s cubic-bezier(.16,1,.3,1)}
-.nv-p.swap{animation:nv-sw .16s ease-out}.nv-p[hidden]{display:none}
+.nv-p{--nv:#1a1a1f;--nv2:#ffffff0f;--nv3:#ffffff14;position:absolute;top:calc(100% + 6px);width:348px;box-sizing:border-box;padding:8px;border-radius:24px;background:var(--nv);color:var(--ink);box-shadow:0 0 0 1px var(--nv3),0 2px 6px #0006,0 32px 72px -16px #000d}
+.nv-p[hidden]{display:none}
 .nv-p::before{content:"";position:absolute;inset:-14px 0 auto;height:14px}
-@keyframes nv-in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}@keyframes nv-sw{from{opacity:.4}to{opacity:1}}
 .nv-apps{width:660px}.nv-g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .nv-p h3{margin:0;padding:10px 12px 8px;font:500 13px/1.5 var(--body);color:var(--sub)}
 .nv-i{display:flex;align-items:center;gap:14px;padding:10px 12px;border-radius:16px;color:var(--ink);transition:background-color .15s}
@@ -1185,3 +1185,12 @@ html:not([data-theme=light]) .me-menu{--mm:radial-gradient(120% 200px at 50% -60
 /* until the server has answered, somebody who is signed in sees neither "Sign in" nor "Start free" */
 html[data-in] .nav .signin{visibility:hidden}
 .mm-apps:empty{display:none}
+
+/* the social accounts, before the footer */
+.follow .lead{margin-top:14px}
+.follow .fl{display:flex;flex-wrap:wrap;gap:12px;list-style:none;margin:28px 0 0;padding:0}
+.follow .fl a{display:inline-flex;align-items:center;gap:10px;height:48px;padding:0 20px;border-radius:24px;color:var(--ink);background:color-mix(in srgb,var(--ink) 7%,transparent);font-size:16px;font-weight:600;transition:color .2s,background-color .2s}
+.follow .fl a:hover{color:#101114;background:#74AAFF}.follow .fl a:focus-visible{outline:2px solid #74AAFF;outline-offset:3px}
+.follow .fl svg{width:20px;height:20px;fill:currentColor;flex:none}
+.follow img{display:block;width:100%;height:auto;aspect-ratio:3;object-fit:cover;border-radius:28px;margin-top:40px}
+@media (max-width:700px){.follow img{aspect-ratio:1.5;border-radius:20px;margin-top:28px}.follow .fl{gap:10px}.follow .fl a{height:44px;padding:0 16px;font-size:15px}}

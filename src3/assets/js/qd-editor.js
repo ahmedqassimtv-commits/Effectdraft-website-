@@ -61,6 +61,12 @@ const PATHS = {"star": "M50 3 62 37 98 37 69 59 80 95 50 73 20 95 31 59 2 37 38 
 const GRADS = [["#74AAFF", "#7C6CFF", 135], ["#FF5A4E", "#F0A34A", 135], ["#2FB983", "#39C9D6", 135], ["#D65BFF", "#FF5A4E", 135], ["#101114", "#2e40a8", 160], ["#F8D5CF", "#E4F25A", 135], ["#0B1830", "#74AAFF", 180], ["#F0A34A", "#E4F25A", 90]];
 const TPL_LIST = [['post', T('Coffee post', 'بوست قهوة')], ['sale', T('Sale post', 'بوست تخفيضات')], ['flyer', T('Event flyer', 'فلاير حفلة')],
   ['thumb', T('YouTube thumbnail', 'صورة يوتيوب')], ['story', T('Event story', 'ستوري حدث')], ['quote', T('Quote card', 'كارت اقتباس')]];
+// EffectDraft's own posts, logo and banners (qd-brand.js), piece by piece: every animal, tile and word is an element of its own
+const ART = PH + '../templates/', BRAND_LIST = [];
+for (const [k, b] of Object.entries(window.ED_BRAND || {})) {
+  BRAND_LIST.push([k, T(...b.n)]);
+  TEMPLATES[k] = () => ({ w: b.w, h: b.h, bg: b.bg, els: b.els.map(({ t, src, en, ar, ...o }) => t === 'text' ? text({ ...o, text: T(en, ar) }) : t === 'image' ? photo({ ...o, src: ART + (src.includes('.') ? src : src + '.svg') }) : shape({ ...o, type: t })) });
+}
 
 // ---------- state, history ----------
 const KEY = 'ed-qd-doc';
@@ -78,7 +84,7 @@ const q = new URLSearchParams(location.search);
 function startFrom(tpl, size) {
   if (tpl && TEMPLATES[tpl]) doc = TEMPLATES[tpl]();
   else { const z = SIZES.find(s => s[0] === size) || SIZES[0]; doc = { w: z[2], h: z[3], bg: '#FFFFFF', els: [] }; }
-  name = tpl ? (TPL_LIST.find(t => t[0] === tpl) || [0, name])[1] : name;
+  name = tpl ? ([...TPL_LIST, ...BRAND_LIST].find(t => t[0] === tpl) || [0, name])[1] : name;
 }
 // A design handed over from Draft AI arrives in the hash (#doc=, base64url
 // of UTF-8 JSON) because localStorage does not cross hosts. It is rebuilt
@@ -266,7 +272,7 @@ function add(e) { if (e.type !== 'text' && e.type !== 'line') { e.x = Math.round
 
 // ---------- left panels ----------
 const panels = {
-  templates: () => `<h3>${T('Templates', 'قوالب')}</h3><div class="qp-tpl">${TPL_LIST.map(([k, n]) => `<button type="button" data-tpl="${k}"><img src="${PH}../actions/${k === 'post' ? 'post' : k === 'flyer' ? 'flyer' : k === 'thumb' ? 'ai' : k === 'sale' ? 'crop' : k === 'story' ? 'resize' : 'pdf-text'}.jpg" alt=""><span>${esc(n)}</span></button>`).join('')}</div>
+  templates: () => `${BRAND_LIST.length ? `<h3>${T('EffectDraft posts and logo', 'منشورات ولوجو EffectDraft')}</h3><div class="qp-tpl brand">${BRAND_LIST.map(([k, n]) => `<button type="button" data-tpl="${k}"><img src="${ART}thumb-${k}.jpg" alt="" loading="lazy"><span>${esc(n)}</span></button>`).join('')}</div>` : ''}<h3>${T('Templates', 'قوالب')}</h3><div class="qp-tpl">${TPL_LIST.map(([k, n]) => `<button type="button" data-tpl="${k}"><img src="${PH}../actions/${k === 'post' ? 'post' : k === 'flyer' ? 'flyer' : k === 'thumb' ? 'ai' : k === 'sale' ? 'crop' : k === 'story' ? 'resize' : 'pdf-text'}.jpg" alt=""><span>${esc(n)}</span></button>`).join('')}</div>
     <h3>${T('Blank, by size', 'فاضي، حسب المقاس')}</h3><div class="qp-sizes">${SIZES.map(([k, n, w, h]) => `<button type="button" data-size="${k}"><span class="qs-box" style="aspect-ratio:${w}/${h}"></span><b>${esc(n)}</b><small>${w} × ${h}</small></button>`).join('')}</div>`,
   text: () => `<h3>${T('Text', 'نص')}</h3><button type="button" class="qp-add" data-addtext="h">${T('Add a heading', 'أضف عنوان')}</button>
     <button type="button" class="qp-add sub" data-addtext="s">${T('Add a subheading', 'أضف عنوان فرعي')}</button><button type="button" class="qp-add body" data-addtext="b">${T('Add body text', 'أضف نص عادي')}</button>

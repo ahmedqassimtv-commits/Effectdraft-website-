@@ -64,9 +64,11 @@ if (pill) {
 // arrows and Escape work, and only one is open at a time
 const tops = [...document.querySelectorAll('#nav [data-nv]')];
 if (tops.length) {
-  let wait = 0; const pop = b => document.getElementById('nv-' + b.dataset.nv), shut = () => tops.forEach(b => { b.setAttribute('aria-expanded', 'false'); pop(b).hidden = true; });
-  const show = b => { clearTimeout(wait); if (b.getAttribute('aria-expanded') === 'true') return; const from = tops.some(x => x.getAttribute('aria-expanded') === 'true'); shut(); const p = pop(b); p.classList.toggle('swap', from); p.hidden = false; b.setAttribute('aria-expanded', 'true');
-    const r = b.getBoundingClientRect(), n = nav.getBoundingClientRect(), w = p.offsetWidth, x = document.dir === 'rtl' ? r.right - w + 14 : r.left - 14; p.style.left = Math.max(16, Math.min(n.width - w - 16, x)) + 'px'; };
+  let wait = 0; const pop = b => document.getElementById('nv-' + b.dataset.nv), shut = now => tops.forEach(b => { b.setAttribute('aria-expanded', 'false'); const p = pop(b); if (now === true) { p.classList.remove('ed-out'); p.hidden = true; } else window.EDAnimHide(p, true); });
+  const show = b => { clearTimeout(wait); if (b.getAttribute('aria-expanded') === 'true') return; const last = tops.find(x => x.getAttribute('aria-expanded') === 'true'), was = last && pop(last).getBoundingClientRect(); shut(true); const p = pop(b); p.classList.toggle('swap', !!last); window.EDAnimHide(p, false); b.setAttribute('aria-expanded', 'true');
+    const r = b.getBoundingClientRect(), n = nav.getBoundingClientRect(), w = p.offsetWidth, x = document.dir === 'rtl' ? r.right - w + 14 : r.left - 14; p.style.left = Math.max(16, Math.min(n.width - w - 16, x)) + 'px';
+    if (was && !matchMedia('(prefers-reduced-motion: reduce)').matches && !document.documentElement.hasAttribute('data-less-motion')) { const t = p.getBoundingClientRect(); // from one menu to the other the panel does not close: it takes the place and the size of the next
+      p.animate([{ clipPath: `inset(-20px ${t.right - was.right}px ${t.bottom - was.bottom}px ${was.left - t.left}px round 24px)` }, { clipPath: 'inset(-20px -70px -90px round 24px)' }], { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' }); } };
   tops.forEach(b => { const p = pop(b); let by = 0;
     b.addEventListener('click', () => { if (b.getAttribute('aria-expanded') === 'true' && performance.now() - by > 400) shut(); else show(b); });
     b.addEventListener('pointerenter', e => { if (e.pointerType !== 'mouse') return; clearTimeout(wait); wait = setTimeout(() => { by = performance.now(); show(b); }, tops.some(x => x.getAttribute('aria-expanded') === 'true') ? 60 : 130); });
@@ -76,7 +78,7 @@ if (tops.length) {
     b.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { e.preventDefault(); show(b); p.querySelector('a').focus(); } });
     p.addEventListener('keydown', e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); go(e.key === 'ArrowDown' ? 1 : -1); } });
   });
-  nav.addEventListener('keydown', e => { if (e.key !== 'Escape') return; const b = tops.find(x => x.getAttribute('aria-expanded') === 'true'); if (b) { shut(); b.focus(); } });
+  nav.addEventListener('keydown', e => { if (e.key !== 'Escape') return; const b = tops.find(x => x.getAttribute('aria-expanded') === 'true'); if (b) { shut(true); b.focus(); } });
   document.addEventListener('pointerdown', e => { if (!e.target.closest('.nv-p,[data-nv]')) shut(); }); nav.addEventListener('focusout', e => { if (e.relatedTarget && !e.relatedTarget.closest('.nv-p,[data-nv]')) shut(); });
 }
 let menuCloseTimer;
@@ -382,7 +384,7 @@ const renderMe = u => {
     .map(([ic, href, label]) => `<a href="${href}">${meIcon(ic)}<span>${label}</span></a>`).join('')}</nav>
 <button type="button" data-out>${meIcon('out')}<span>${T('Sign out', 'تسجيل الخروج')}</span></button></div></div>`;
   const me = nav.querySelector('.me'), btn = me.querySelector('.me-btn'), menu = me.querySelector('.me-menu');
-  const open = on => { menu.hidden = !on; btn.setAttribute('aria-expanded', on); };
+  const open = on => { window.EDAnimHide(menu, !on); btn.setAttribute('aria-expanded', on); };
   me.addEventListener('keydown', e => { // Escape closes; the arrows walk the menu
     if (e.key === 'Escape' && !menu.hidden) { open(false); btn.focus(); }
     if (!/^Arrow(Up|Down)$/.test(e.key) || menu.hidden) return; e.preventDefault();

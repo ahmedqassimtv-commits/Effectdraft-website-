@@ -35,10 +35,8 @@ html[lang=ar] .ab{font-family:'Thmanyah Sans',system-ui,sans-serif}
 .ab-i[hidden]{display:none}
 .ab-i:focus-visible{outline:2px solid #A8CBFF;outline-offset:-4px;border-radius:8px}
 
-/* motion for menus and panels (EDAnimHide) */
-@keyframes edIn{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:none}}
+/* motion for menus and panels (EDAnimHide): how they leave. How they open: ui-kit.css, menu-in */
 @keyframes edOut{from{opacity:1;transform:none}to{opacity:0;transform:translateY(4px)}}
-.ab-menu:not([hidden]),.hd-menu:not([hidden]),.hd-notif:not([hidden]),.ap-menu:not([hidden]),.pn-pop:not([hidden]),.fl-lpop:not([hidden]),.ai-pop:not([hidden]),.qe-pop:not([hidden]),.edh-avmenu:not([hidden]),.edh-desk:not([hidden]),.edh-searchpop:not([hidden]),.ai-upmenu:not([hidden]),.st-colmenu:not([hidden]){animation:edIn .2s cubic-bezier(.2,.7,.2,1)}
 .ed-out{animation:edOut .16s ease-in forwards!important;pointer-events:none}
 @media (prefers-reduced-motion:reduce){.ab-menu,.hd-menu,.hd-notif,.ap-menu,.pn-pop,.fl-lpop,.ai-pop,.qe-pop,.edh-avmenu,.edh-desk,.ai-upmenu{animation:none!important}}
 /* sideways shelves: arrows */
@@ -66,10 +64,12 @@ html[lang=ar] .ab{font-family:'Thmanyah Sans',system-ui,sans-serif}
 /* the bar takes the colour of the app that is open */
 .ab-draftai{--ab0:#0a0f26;--ab1:#141f4d;--ab2:#24389a}.ab-quickdraft{--ab0:#10130a;--ab1:#232a10;--ab2:#424d15}
 .ab-fotodraft{--ab0:#06171a;--ab1:#0b2a30;--ab2:#12505a}.ab-pdfdraft{--ab0:#1a0a09;--ab1:#371311;--ab2:#66211d}.ab-draftfonts{--ab0:#100d22;--ab1:#201a48;--ab2:#3a2f86}
-/* going from page to page: the bar, the header and the rail stay still, only the page changes */
+/* going from page to page: the bar, the header and the rail stay still, only the page changes. The parts carry their names only
+   while a page is changing (html.vt, theme.js): a name makes a layer of its own that glass cannot see through, and giving it up
+   when a menu opens redraws the header in front of the reader. */
 @view-transition{navigation:auto}
-.ab{view-transition-name:ed-bar}.eds-top{view-transition-name:ed-top}.eds-rail{view-transition-name:ed-rail}
-.eds-panels{view-transition-name:ed-page}
+.vt .ab{view-transition-name:ed-bar}.vt .eds-top{view-transition-name:ed-top}.vt .eds-rail{view-transition-name:ed-rail}
+.vt .eds-panels{view-transition-name:ed-page}
 /* the old page leaves quickly, the new one rises a little into its place; the frame around them does not move */
 ::view-transition-group(*){animation-duration:.01s}
 ::view-transition-old(root),::view-transition-new(root){animation:none}::view-transition-old(root){display:none}
@@ -86,8 +86,11 @@ html[lang=ar] .ab{font-family:'Thmanyah Sans',system-ui,sans-serif}
 
 
 /* folded: the strip is gone and its nine dots stand at the start of the page's header */
-.ab-back{display:none;color:inherit;margin-inline:-8px 0}.ab-off .ab-back{display:grid}.ab-off .ab{display:none}
-@media(max-width:600px){.ab-off .ab-back+.pd-brand{display:none}}
+.ab-back{display:none;color:inherit;margin-inline:-8px 0}:is(.ab-off,.ab-fold:not(.ab-opening)) .ab-back{display:grid}.ab-off .ab{display:none}
+@media(max-width:600px){:is(.ab-off,.ab-fold:not(.ab-opening)) .ab-back+.pd-brand{display:none}}
+/* while the strip moves, one copy of the nine dots travels between their two places; neither of those shows its own */
+.ab-fold [data-ab-fold]{visibility:hidden}
+.ab-fly{position:fixed;z-index:200;margin:0;display:grid;place-items:center;pointer-events:none}.ab-fly svg{width:20px;height:20px}
 .ab-back svg{width:20px;height:20px}
 .ab-off .nav,.ab-off .ab~.nav,.ab-off .acx-top{top:0}.ab-off .ab~main,.ab-off .ab~.fx-main{margin-top:0}
 html[data-theme=light]:not([data-theme-lock]) .ab-back:hover{background:#09090b12}

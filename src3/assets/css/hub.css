@@ -400,7 +400,7 @@ body.pdf-tool-open .pd-pane{display:none!important}
 .qe-props h4{margin:16px 0 8px;font-size:13px;color:#a9a9a9;font-weight:600}
 .qp-tpl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:22px}
 .qp-tpl button{display:flex;flex-direction:column;gap:6px;padding:0;border:0;background:none;color:#ddd;font:inherit;font-size:12.5px;text-align:start;cursor:pointer}
-.qp-tpl img{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:8px}.qp-tpl button:hover img{outline:2px solid #E4F25A}
+.qp-tpl img{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:8px}.qp-tpl.brand img{aspect-ratio:1;background:#0d0f14;object-fit:contain}.qp-tpl button:hover img{outline:2px solid #E4F25A}
 .qp-sizes{display:flex;flex-direction:column;gap:4px}
 .qp-sizes button{display:grid;grid-template-columns:34px 1fr;grid-template-rows:auto auto;column-gap:12px;align-items:center;padding:8px;border:0;border-radius:8px;background:none;color:#eee;font:inherit;text-align:start;cursor:pointer}
 .qp-sizes button:hover{background:#ffffff0f}.qs-box{grid-row:span 2;max-width:30px;max-height:30px;width:30px;border:1.5px solid #9a9a9a;border-radius:3px;justify-self:center}
@@ -899,7 +899,7 @@ a.cr-card:hover .cr-art{outline:0}
 @media (prefers-reduced-motion:reduce){.eds-searchwrap *,.eds-top::after{transition:none!important}}
 /* ---- the account menu: glass with the Suite's own colours behind it ---- */
 .edh-avmenu{width:320px;padding:8px;border-radius:22px;background:radial-gradient(120% 200px at 50% -60px,#8fb4ff4d,#8fb4ff00),linear-gradient(180deg,#2b3144b8,#1d1d24c9 46%,#17171cd4);backdrop-filter:blur(44px) saturate(1.5);-webkit-backdrop-filter:blur(44px) saturate(1.5);box-shadow:inset 0 0 0 1px #ffffff1c,inset 0 1px 0 #ffffff24,0 24px 64px -16px #000c;overscroll-behavior:contain;transform-origin:calc(100% - 20px) 0;scrollbar-width:none}
-.edh-avmenu::-webkit-scrollbar{display:none}
+.edh-avmenu>*{flex-shrink:0}.edh-avmenu::-webkit-scrollbar{display:none}
 [dir=rtl] .edh-avmenu{transform-origin:20px 0}
 .edh-avmenu .edh-am-head{padding:12px 12px 14px}.edh-am-id b{color:#fff}.edh-am-id>span[dir=ltr]{color:#b9bfcd}.edh-am-plan,.edh-am-id>.edh-am-plan{color:#cfe0ff;background:#8fb4ff24}
 .edh-avmenu a.edh-am-manage{height:40px;margin:0 8px 12px;border-radius:20px;background:#ffffff14;color:#fff!important;box-shadow:inset 0 0 0 1px #ffffff24;transition:background-color .16s}.edh-avmenu a.edh-am-manage:hover{background:#ffffff24;color:#fff!important}
