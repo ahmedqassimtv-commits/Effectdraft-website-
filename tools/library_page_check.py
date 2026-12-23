@@ -67,6 +67,7 @@ async def main():
         g = await page(1366, 860); await g.goto(AT + '/ar/fonts/'); await g.wait_for_selector('.fcard[data-f="Trial Sans"]'); await gone(g); ok(await g.locator('.fcard[data-f="Trial Sans"] .poster img').count() >= 1, 'the family is on the shelf, with its own cover'); await shot(g, 'shelf')
         await g.locator('.fcard[data-f="Trial Sans"]').first.click(); await g.wait_for_selector('.fs-files'); await g.wait_for_timeout(600); ok(await g.locator('.fs-files a').count() == 2 and await g.evaluate('[...document.fonts].some(f => f.family.includes("Trial Sans") && f.status === "loaded")'), 'its page shows the real letters and gives the files'); await shot(g, 'family', True)
         a = await page(1440, 900); await a.goto(AT + '/assetdraft/'); await a.wait_for_selector('.as-card'); await a.click('[data-type=photo]'); ok(await a.locator('.as-card').count() == 1, 'the picture is open to everybody'); await gone(a); await shot(a, 'assets-en')
+        f = await page(1366, 860); await f.goto(AT + '/ar/fotodraft/?asset=khatam-night.svg'); await f.wait_for_function('!document.querySelector("[data-foto]").classList.contains("homing")'); ok(True, 'an asset opens in FotoDraft'); await gone(f); await shot(f, 'foto')
         ok(not errs, 'no errors in the pages', errs); await b.close()
 
 asyncio.run(main())
