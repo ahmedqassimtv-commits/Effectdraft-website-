@@ -1185,3 +1185,12 @@ html:not([data-theme=light]) .me-menu{--mm:radial-gradient(120% 200px at 50% -60
 /* until the server has answered, somebody who is signed in sees neither "Sign in" nor "Start free" */
 html[data-in] .nav .signin{visibility:hidden}
 .mm-apps:empty{display:none}
+
+/* the social accounts, before the footer */
+.follow .lead{margin-top:14px}
+.follow .fl{display:flex;flex-wrap:wrap;gap:12px;list-style:none;margin:28px 0 0;padding:0}
+.follow .fl a{display:inline-flex;align-items:center;gap:10px;height:48px;padding:0 20px;border-radius:24px;color:var(--ink);background:color-mix(in srgb,var(--ink) 7%,transparent);font-size:16px;font-weight:600;transition:color .2s,background-color .2s}
+.follow .fl a:hover{color:#101114;background:#74AAFF}.follow .fl a:focus-visible{outline:2px solid #74AAFF;outline-offset:3px}
+.follow .fl svg{width:20px;height:20px;fill:currentColor;flex:none}
+.follow img{display:block;width:100%;height:auto;aspect-ratio:3;object-fit:cover;border-radius:28px;margin-top:40px}
+@media (max-width:700px){.follow img{aspect-ratio:1.5;border-radius:20px;margin-top:28px}.follow .fl{gap:10px}.follow .fl a{height:44px;padding:0 16px;font-size:15px}}

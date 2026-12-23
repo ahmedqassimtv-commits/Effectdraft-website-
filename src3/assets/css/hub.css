@@ -400,7 +400,7 @@ body.pdf-tool-open .pd-pane{display:none!important}
 .qe-props h4{margin:16px 0 8px;font-size:13px;color:#a9a9a9;font-weight:600}
 .qp-tpl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:22px}
 .qp-tpl button{display:flex;flex-direction:column;gap:6px;padding:0;border:0;background:none;color:#ddd;font:inherit;font-size:12.5px;text-align:start;cursor:pointer}
-.qp-tpl img{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:8px}.qp-tpl button:hover img{outline:2px solid #E4F25A}
+.qp-tpl img{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:8px}.qp-tpl.brand img{aspect-ratio:1;background:#0d0f14;object-fit:contain}.qp-tpl button:hover img{outline:2px solid #E4F25A}
 .qp-sizes{display:flex;flex-direction:column;gap:4px}
 .qp-sizes button{display:grid;grid-template-columns:34px 1fr;grid-template-rows:auto auto;column-gap:12px;align-items:center;padding:8px;border:0;border-radius:8px;background:none;color:#eee;font:inherit;text-align:start;cursor:pointer}
 .qp-sizes button:hover{background:#ffffff0f}.qs-box{grid-row:span 2;max-width:30px;max-height:30px;width:30px;border:1.5px solid #9a9a9a;border-radius:3px;justify-self:center}
