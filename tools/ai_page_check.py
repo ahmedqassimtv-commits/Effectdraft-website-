@@ -24,7 +24,7 @@ def check(name, ok, got=''):
 async def person(b, lang, w, h):
     phone, ar = w < 700, lang == 'ar'
     c = await b.new_context(viewport={'width': w, 'height': h}, has_touch=phone, is_mobile=phone, permissions=['clipboard-read', 'clipboard-write'])
-    await c.add_init_script("localStorage.setItem('ed-wn-draftai-2','1')")
+    await c.add_init_script("for(let v=1;v<30;v++)localStorage.setItem('ed-wn-draftai-'+v,'1')")
     g = await c.new_page(); errors = []
     g.on('pageerror', lambda e: errors.append(str(e)))
     g.on('console', lambda m: errors.append(m.text) if m.type == 'error' and '401' not in m.text and '502' not in m.text else None)
