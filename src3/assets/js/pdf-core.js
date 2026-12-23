@@ -3,10 +3,9 @@
 // streams and compressed object streams are all found by scanning for indirect objects,
 // so the xref itself is never trusted), copies the objects the chosen pages really use
 // into a brand-new file with a fresh xref table, and writes that out. That one move is
-// merge, split, extract, delete, reorder and rotate; text and embedded images are read
-// straight from the content/image streams. Rendering a page to pixels (PDF to image,
-// OCR, editing the text already on a page, Word/Excel conversion, password protection)
-// needs a full renderer and is NOT done here — the UI marks those "coming soon".
+// merge, split, extract, delete, reorder and rotate; Passwords are in pdf-crypt.js, the words of a page
+// with their places in pdf-runs.js, and the tools that need the page drawn (OCR, editing the
+// text, Word, Excel, redact, compare) in pdf-more.js.
 (() => {
 'use strict';
 const enc = new TextEncoder();
@@ -18,8 +17,9 @@ const concat = parts => { const n = parts.reduce((a, p) => a + p.length, 0), out
 async function inflate(b) {
   if (typeof DecompressionStream === 'undefined') throw new Error('inflate-unsupported');
   for (const kind of ['deflate', 'deflate-raw']) {
-    try { return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream(kind))).arrayBuffer()); }
-    catch (e) { if (kind === 'deflate-raw') throw e; }
+    const out = []; try { const r = new Blob([b]).stream().pipeThrough(new DecompressionStream(kind)).getReader();
+      for (;;) { const { done, value } = await r.read(); if (done) break; out.push(value); } return concat(out); }
+    catch (e) { if (out.length) return concat(out); if (kind === 'deflate-raw') throw e; } // a few spare bytes at the end stop some browsers; what came out is whole
   }
 }
 async function deflate(b) {
@@ -62,7 +62,7 @@ function dropKey(dict, key) { const old = valueOf(dict, key); if (old == null) r
 
 // ---------- reading ----------
 let docSeq = 0;
-async function parse(input) {
+async function parse(input, opts = {}) {
   const buf = input instanceof Uint8Array ? input : new Uint8Array(input);
   const text = latin1(buf);
   if (!text.slice(0, 1024).includes('%PDF-')) throw new Error('not-pdf');
@@ -89,8 +89,9 @@ async function parse(input) {
     re.lastIndex = stream ? Math.max(end + 6, text.indexOf('endstream', start) + 9) : end + 6;
   }
   if (!objects.size) throw new Error('not-pdf');
-  const doc = { id: ++docSeq, buf, objects, encrypted: /\/Encrypt\b/.test(text.slice(text.lastIndexOf('trailer'))),
+  const doc = { id: ++docSeq, buf, objects, encrypted: false, may: { print: true, edit: true, copy: true },
     pages: [], info: {}, title: '' };
+  await openLock(doc, text, opts.password);
   // compressed object streams: unpack every object hiding inside one
   for (const o of [...objects.values()]) {
     const d = dictOf(o.body);
@@ -112,12 +113,66 @@ async function parse(input) {
   doc.title = doc.info.Title || '';
   return doc;
 }
-async function decodeStream(o) {
+// ---------- a locked file: find the lock, try the password (or none), and open every string and stream ----------
+const strBytes = v => { if (!v) return new Uint8Array(0); v = v.trim();
+  if (v[0] === '<') { const h = v.replace(/[<>\s]/g, ''); return Uint8Array.from({ length: Math.ceil(h.length / 2) }, (_, i) => parseInt(h.substr(i * 2, 2).padEnd(2, '0'), 16)); }
+  return literalBytes(v, 0)[0]; };
+const hexString = b => { let s = '<'; for (const x of b) s += x.toString(16).padStart(2, '0'); return s + '>'; };
+async function mapStrings(body, fn) { // every string of an object goes through fn(bytes)
+  let out = '', i = 0;
+  while (i < body.length) { const c = body[i];
+    if (c === '%') { const e = /[\r\n]/.exec(body.slice(i)), n = e ? e.index : body.length - i; i += n; continue; }
+    if (c === '(') { const [b, n] = literalBytes(body, i); out += hexString(await fn(b)); i = n; continue; }
+    if (c === '<' && body[i + 1] === '<') { out += '<<'; i += 2; continue; }
+    if (c === '<') { const e = body.indexOf('>', i); if (e < 0) { out += body.slice(i); break; } out += hexString(await fn(strBytes(body.slice(i, e + 1)))); i = e + 1; continue; }
+    out += c; i++; }
+  return out;
+}
+async function openLock(doc, text, password) {
+  let raw = null, id = null, lockRef = null;
+  const look = d => { const e = valueOf(d, 'Encrypt'); if (!e) return; raw = e; const m = /\[\s*(<[^>]*>|\((?:\\[\s\S]|[^\\)])*\))/.exec(d.slice(Math.max(0, d.search(/\/ID\b/)))); if (m) id = m[1]; };
+  for (let i = text.indexOf('trailer'); i >= 0; i = text.indexOf('trailer', i + 7)) look(dictOf(text.slice(i, i + 6000)));
+  for (const o of doc.objects.values()) { const d = dictOf(o.body); if (nameOf(d, 'Type') === 'XRef') look(d); }
+  if (!raw) return; doc.encrypted = true;
+  const r = /^(\d+)\s+(\d+)\s+R$/.exec(raw.trim()); if (r) { lockRef = r[1] + ' ' + r[2]; raw = dictOf(bodyOf(doc, lockRef)); }
+  const C = globalThis.EDPDFCrypt; if (!C || nameOf(raw, 'Filter') !== 'Standard') throw new Error('locked-unknown');
+  const V = numOf(raw, 'V') || 0, kind = key => { if (V < 4) return 'RC4'; const n = nameOf(raw, key); if (!n || n === 'Identity') return '';
+    const m = nameOf(valueOf(valueOf(raw, 'CF') || '', n) || '', 'CFM'); return { V2: 'RC4', AESV2: 'AES', AESV3: 'AES256' }[m] || ''; };
+  const cf = V === 4 ? 128 : numOf(raw, 'Length') || 40, lock = { V, R: numOf(raw, 'R') || 2, bits: cf < 40 ? cf * 8 : cf, P: (numOf(raw, 'P') || 0) | 0, O: strBytes(valueOf(raw, 'O')), U: strBytes(valueOf(raw, 'U')), OE: strBytes(valueOf(raw, 'OE')), UE: strBytes(valueOf(raw, 'UE')),
+    id: strBytes(id), meta: valueOf(raw, 'EncryptMetadata') !== 'false', stm: kind('StmF'), str: kind('StrF') };
+  const got = await C.unlock(lock, password || ''); if (!got) { const e = new Error(password ? 'password-wrong' : 'password'); throw e; }
+  doc.owner = got.owner; doc.lockedOpen = !(await C.unlock(lock, '')); // does it ask for a password to be read?
+  if (!got.owner) doc.may = { print: !!(lock.P & 4), edit: !!(lock.P & 8), copy: !!(lock.P & 16) };
+  for (const [ref, o] of doc.objects) { if (ref === lockRef) continue; const d = dictOf(o.body), type = nameOf(d, 'Type'); if (type === 'XRef') continue;
+    if (/[(<]/.test(o.body.replace(/<<|>>/g, '')) && lock.str) o.body = await mapStrings(o.body, b => C.open(got.key, lock.str, o.num, o.gen, b));
+    if (o.stream && !(type === 'Metadata' && !lock.meta) && !/\/Crypt\b/.test(valueOf(d, 'Filter') || '')) o.stream = await C.open(got.key, lock.stm, o.num, o.gen, o.stream); }
+}
+
+// ---------- streams ----------
+function unpredict(b, d) { // PNG and TIFF row predictors, the way most pictures and tables are packed
+  const p = valueOf(d, 'DecodeParms') || valueOf(d, 'DP') || '', k = numOf(p, 'Predictor') || 1; if (k < 2) return b;
+  const colors = numOf(p, 'Colors') || 1, bits = numOf(p, 'BitsPerComponent') || 8, cols = numOf(p, 'Columns') || 1, bpp = Math.max(1, colors * bits >> 3), row = Math.ceil(colors * bits * cols / 8);
+  if (k === 2) { if (bits !== 8) return b; const o = b.slice(); for (let y = 0; y + row <= o.length; y += row) for (let x = bpp; x < row; x++) o[y + x] = o[y + x] + o[y + x - bpp] & 255; return o; }
+  const rows = Math.ceil(b.length / (row + 1)), o = new Uint8Array(rows * row);
+  for (let y = 0; y < rows; y++) { const f = b[y * (row + 1)], i = y * (row + 1) + 1, at = y * row;
+    for (let x = 0; x < row; x++) { const v = b[i + x] || 0, l = x >= bpp ? o[at + x - bpp] : 0, u = y ? o[at + x - row] : 0, q = y && x >= bpp ? o[at + x - row - bpp] : 0; let g = 0;
+      if (f === 1) g = l; else if (f === 2) g = u; else if (f === 3) g = l + u >> 1; else if (f === 4) { const e = l + u - q, a = Math.abs(e - l), c = Math.abs(e - u), z = Math.abs(e - q); g = a <= c && a <= z ? l : c <= z ? u : q; }
+      o[at + x] = v + g & 255; } }
+  return o;
+}
+function lzw(b) { const out = [], base = Array.from({ length: 258 }, (_, i) => i < 256 ? [i] : []); let t = base.slice(), w = 9, acc = 0, n = 0, prev = null;
+  for (const x of b) { acc = (acc << 8 | x) & 0xffffff; n += 8; while (n >= w) { const c = acc >> n - w & (1 << w) - 1; n -= w; if (c === 256) { t = base.slice(); w = 9; prev = null; continue; } if (c === 257) return Uint8Array.from(out);
+    const e = t[c] || (prev && [...prev, prev[0]]); if (!e) return Uint8Array.from(out); for (const q of e) out.push(q); if (prev) t.push([...prev, e[0]]); prev = e; w = t.length + 1 > 2048 ? 12 : t.length + 1 > 1024 ? 11 : t.length + 1 > 512 ? 10 : 9; } } return Uint8Array.from(out); }
+function a85(b) { const s = latin1(b).replace(/\s|^<~/g, '').split('~>')[0], o = []; for (let i = 0; i < s.length;) { if (s[i] === 'z') { o.push(0, 0, 0, 0); i++; continue; } const g = s.slice(i, i + 5), n = g.length; let v = 0; for (const c of g.padEnd(5, 'u')) v = v * 85 + c.charCodeAt(0) - 33; for (let j = 0; j < n - 1; j++) o.push(Math.floor(v / 256 ** (3 - j)) & 255); i += 5; } return Uint8Array.from(o); }
+const PACKED = /^(DCTDecode|DCT|JPXDecode|JBIG2Decode|CCITTFaxDecode|CCF)$/;
+/** The bytes of a stream, opened as far as this engine can. With { image: true }, a JPEG and its kind come back as { data, kind }. */
+async function decodeStream(o, want = {}) {
   if (!o.stream) return null;
-  const d = dictOf(o.body), f = valueOf(d, 'Filter') || '';
-  if (!f) return o.stream;
-  if (/FlateDecode|\/Fl\b/.test(f)) { try { return await inflate(o.stream); } catch { return null; } }
-  return null; // DCT/JBIG2/JPX/CCITT stay as they are; callers that need pixels say so
+  const d = dictOf(o.body), list = ((valueOf(d, 'Filter') || valueOf(d, 'F') || '').match(/\/[A-Za-z0-9]+/g) || []).map(x => x.slice(1)); let b = o.stream;
+  for (const f of list) { try {
+    if (f === 'FlateDecode' || f === 'Fl') b = unpredict(await inflate(b), d); else if (f === 'LZWDecode' || f === 'LZW') b = unpredict(lzw(b), d); else if (f === 'ASCII85Decode' || f === 'A85') b = a85(b);
+    else if (f === 'ASCIIHexDecode' || f === 'AHx') b = strBytes('<' + latin1(b)); else if (f === 'Crypt') continue; else if (PACKED.test(f) && want.image) return { data: b, kind: f }; else return null; } catch { return null; } }
+  return want.image ? { data: b, kind: 'raw' } : b;
 }
 const bodyOf = (doc, ref) => { const o = doc.objects.get(ref); return o ? o.body : ''; };
 function boxOf(doc, dict, key) {
@@ -140,6 +195,7 @@ function findPages(doc) {
     if (nameOf(d, 'Type') === 'Page' || !kids) {
       const mb = boxOf(doc, d, 'MediaBox') || (next.MediaBox ? boxOf(doc, '<< /MediaBox ' + next.MediaBox + ' >>', 'MediaBox') : null) || [0, 0, 595, 842];
       pages.push({ ref, dict: d, inherited: next, mediaBox: mb,
+        cropBox: (next.CropBox && boxOf(doc, '<< /CropBox ' + next.CropBox + ' >>', 'CropBox')) || mb,
         rotate: ((parseInt(next.Rotate) || 0) % 360 + 360) % 360,
         width: Math.abs(mb[2] - mb[0]), height: Math.abs(mb[3] - mb[1]) });
       return;
@@ -151,6 +207,9 @@ function findPages(doc) {
     if (nameOf(d, 'Type') === 'Page') walk(o.num + ' ' + o.gen, {}); }
   return pages;
 }
+/** The page as it is seen: its width and height, and the matrix that takes (x, y) from its bottom left corner to the page's own space. */
+function frame(page) { const b = page.cropBox || page.mediaBox, x0 = Math.min(b[0], b[2]), x1 = Math.max(b[0], b[2]), y0 = Math.min(b[1], b[3]), y1 = Math.max(b[1], b[3]), w = x1 - x0, h = y1 - y0, r = page.rotate;
+  const m = r === 90 ? [0, 1, -1, 0, x1, y0] : r === 180 ? [-1, 0, 0, -1, x1, y1] : r === 270 ? [0, -1, 1, 0, x0, y1] : [1, 0, 0, 1, x0, y0]; return { w: r % 180 ? h : w, h: r % 180 ? w : h, m, cm: m.join(' ') + ' cm ' }; }
 function pdfString(v) {
   if (!v) return '';
   let b;
@@ -184,26 +243,29 @@ async function build(specs, opts = {}) {
     if (!assigned.has(key)) { assigned.set(key, nextNum++); queue.push([doc, ref]); }
     return assigned.get(key); };
   const remap = (doc, body) => body.replace(refRe, (s, n, g) => assign(doc, n + ' ' + g) + ' 0 R');
-  const pageNums = [];
+  const pageNums = [], sharedNums = (opts.shared || []).map(() => nextNum++);
+  const share = s => (s || '').replace(/__SHARED(\d+)__/g, (m, i) => sharedNums[+i] + ' 0 R');
+  (opts.shared || []).forEach((e, i) => out.set(sharedNums[i], { body: share(e.body), stream: e.stream || null }));
   for (const spec of specs) {
     const extraNums = (spec.extra || []).map(() => nextNum++);
-    const fill = s => (s || '').replace(/__REF(\d+)__/g, (m, i) => extraNums[+i] + ' 0 R');
-    const newRefs = s => (s || '').replace(/__REF(\d+)__/g, (m, i) => '__NEWOBJ' + extraNums[+i] + '__');
+    const fill = s => share(s).replace(/__REF(\d+)__/g, (m, i) => extraNums[+i] + ' 0 R');
+    const newRefs = s => (s || '').replace(/__REF(\d+)__/g, (m, i) => '__NEWOBJ' + extraNums[+i] + '__').replace(/__SHARED(\d+)__/g, (m, i) => '__NEWOBJ' + sharedNums[+i] + '__');
+    const put = async (b) => { const n = nextNum++, z = b.length > 200 ? await deflate(b) : null; out.set(n, z && z.length < b.length ? { body: '<< /Filter /FlateDecode >>', stream: z } : { body: '<< >>', stream: b }); return '__NEWOBJ' + n + '__'; };
     (spec.extra || []).forEach((e, i) => out.set(extraNums[i], { body: fill(e.body), stream: e.stream || null }));
     let dict;
     if (spec.doc) {
       const { doc, page } = spec; dict = page.dict;
       for (const k of ['MediaBox', 'CropBox', 'Resources', 'Rotate'])
         if (!valueOf(dict, k) && page.inherited[k]) dict = setValue(dict, k, page.inherited[k]);
-      dict = dropKey(dict, 'Parent');
+      dict = dropKey(dict, 'Parent'); for (const k of spec.drop || []) dict = dropKey(dict, k);
       const rot = (((parseInt(valueOf(dict, 'Rotate')) || 0) + (spec.rotateAdd || 0)) % 360 + 360) % 360;
       dict = setValue(dict, 'Rotate', String(rot));
       if (spec.cropBox) dict = setValue(dict, 'CropBox', '[' + spec.cropBox.map(n => Math.round(n * 100) / 100).join(' ') + ']');
       if (spec.appendContent != null) {
-        const cNum = nextNum++;
-        out.set(cNum, { body: '<< /Length ' + enc.encode(spec.appendContent).length + ' >>', stream: enc.encode(fill(spec.appendContent)) });
-        const old = valueOf(dict, 'Contents');
-        dict = setValue(dict, 'Contents', old ? '[' + old + ' __NEWOBJ' + cNum + '__]' : '__NEWOBJ' + cNum + '__');
+        // the page's own drawing is closed in q … Q, so a scale or flip it left on never moves what is added
+        let old = valueOf(dict, 'Contents'); const one = old && /^(\d+\s+\d+)\s+R$/.exec(old.trim()); if (one && /^\s*\[/.test(bodyOf(doc, one[1].replace(/\s+/, ' ')))) old = bodyOf(doc, one[1].replace(/\s+/, ' '));
+        const own = spec.replaceContent ? await put(spec.replaceContent) : old ? old.trim().replace(/^\[|\]$/g, '') : '';
+        dict = setValue(dict, 'Contents', '[' + await put(enc.encode('q\n')) + ' ' + own + ' ' + await put(bytesOf('\nQ\n' + fill(spec.appendContent))) + ']');
       }
       if (spec.extraResources) { // merge /Font or /XObject entries into the page resources
         let res = valueOf(dict, 'Resources');
@@ -222,9 +284,7 @@ async function build(specs, opts = {}) {
       // done the other way round, a new object's number was taken for a source reference and the page broke
       dict = remap(doc, dict).replace(/__NEWOBJ(\d+)__/g, '$1 0 R');
     } else {
-      const cNum = nextNum++;
-      out.set(cNum, { body: '<< /Length ' + enc.encode(spec.content || '').length + ' >>', stream: enc.encode(fill(spec.content || '')) });
-      dict = '<< /Type /Page /MediaBox [0 0 ' + spec.width + ' ' + spec.height + '] /Contents ' + cNum + ' 0 R' +
+      dict = '<< /Type /Page /MediaBox [0 0 ' + spec.width + ' ' + spec.height + '] /Contents ' + (await put(bytesOf(fill(spec.content || '')))).replace(/__NEWOBJ(\d+)__/, '$1 0 R') +
         (spec.resources ? ' /Resources ' + fill(spec.resources) : '') + ' >>';
     }
     const pNum = nextNum++;
@@ -234,7 +294,7 @@ async function build(specs, opts = {}) {
   while (queue.length) { // copy the closure of everything the pages reference
     const [doc, ref] = queue.shift(), num = assigned.get(doc.id + ':' + ref);
     if (out.has(num)) continue;
-    const o = doc.objects.get(ref);
+    const o = opts.swap?.get(doc.id + ':' + ref) || doc.objects.get(ref);
     if (!o) { out.set(num, { body: 'null', stream: null }); continue; }
     let body = o.body, stream = o.stream;
     if (stream && opts.compress) { // re-pack plain streams; already-compressed ones stay byte for byte
@@ -248,20 +308,21 @@ async function build(specs, opts = {}) {
   let infoNum = null;
   if (opts.info && Object.values(opts.info).some(v => v)) {
     infoNum = nextNum++;
-    const esc = s => '(' + String(s).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)')
-      .replace(/[^\x20-\x7E]/g, c => '\\' + (c.charCodeAt(0) & 255).toString(8).padStart(3, '0')) + ')';
+    const esc = s => { s = String(s); if (!/[^\x20-\x7E]/.test(s)) return '(' + s.replace(/[\\()]/g, '\\$&') + ')';
+      let h = '<FEFF'; for (let i = 0; i < s.length; i++) h += s.charCodeAt(i).toString(16).padStart(4, '0'); return h + '>'; }; // any language: UTF-16
     out.set(infoNum, { body: '<< ' + Object.entries(opts.info).filter(([, v]) => v)
       .map(([k, v]) => '/' + k + ' ' + esc(v)).join(' ') + ' /Producer (EffectDraft PDFDraft) >>', stream: null });
   }
   out.set(2, { body: '<< /Type /Pages /Count ' + pageNums.length + ' /Kids [' + pageNums.map(n => n + ' 0 R').join(' ') + '] >>', stream: null });
   out.set(1, { body: '<< /Type /Catalog /Pages 2 0 R >>', stream: null });
-  const parts = [enc.encode('%PDF-1.7\n%\xE2\xE3\xCF\xD3\n')], offsets = new Map(); let pos = parts[0].length;
+  const lock = opts.lock ? await globalThis.EDPDFCrypt.lock(opts.lock) : null; let lockNum = null;
+  if (lock) { for (const o of out.values()) { if (o.stream) o.stream = await lock.seal(o.stream); o.body = await mapStrings(o.body, lock.seal); } lockNum = nextNum++; out.set(lockNum, { body: lock.dict, stream: null }); }
+  const parts = [bytesOf('%PDF-1.7\n%\xE2\xE3\xCF\xD3\n')], offsets = new Map(); let pos = parts[0].length;
   for (const num of [...out.keys()].sort((a, b) => a - b)) {
     const o = out.get(num); offsets.set(num, pos);
     let body = o.body;
-    if (o.stream) body = setValue(dictOf(body) || '<< >>', 'Length', String(o.stream.length)) +
-      (body.includes('<<') ? body.slice(body.indexOf('>>') + 2) : '');
-    const head = enc.encode(num + ' 0 obj\n' + body + '\n' + (o.stream ? 'stream\n' : ''));
+    if (o.stream) body = setValue(dictOf(body) || '<< >>', 'Length', String(o.stream.length));
+    const head = bytesOf(num + ' 0 obj\n' + body + '\n' + (o.stream ? 'stream\n' : ''));
     parts.push(head); pos += head.length;
     if (o.stream) { parts.push(o.stream, enc.encode('\nendstream\n')); pos += o.stream.length + 11; }
     const tail = enc.encode('endobj\n'); parts.push(tail); pos += tail.length;
@@ -270,6 +331,7 @@ async function build(specs, opts = {}) {
   let xref = 'xref\n0 ' + size + '\n0000000000 65535 f \n';
   for (let i = 1; i < size; i++) xref += String(offsets.get(i) || 0).padStart(10, '0') + ' 00000 n \n';
   xref += 'trailer\n<< /Size ' + size + ' /Root 1 0 R' + (infoNum ? ' /Info ' + infoNum + ' 0 R' : '') +
+    (lock ? ' /Encrypt ' + lockNum + ' 0 R /ID [' + lock.id + ' ' + lock.id + ']' : '') +
     ' >>\nstartxref\n' + xrefAt + '\n%%EOF\n';
   parts.push(enc.encode(xref));
   return concat(parts);
@@ -295,42 +357,10 @@ function parseCMap(s) {
   }
   return map;
 }
-async function fontMaps(doc, page) {
-  const maps = {}; let res = valueOf(page.dict, 'Resources') || page.inherited.Resources;
-  const rr = res && /^(\d+)\s+(\d+)\s+R$/.exec(res.trim());
-  if (rr) res = dictOf(bodyOf(doc, rr[1] + ' ' + rr[2]));
-  let fonts = res ? valueOf(res, 'Font') : null;
-  const fr = fonts && /^(\d+)\s+(\d+)\s+R$/.exec(fonts.trim());
-  if (fr) fonts = dictOf(bodyOf(doc, fr[1] + ' ' + fr[2]));
-  if (!fonts) return maps;
-  for (const m of fonts.matchAll(/\/([^\s<>\[\]()/%]+)\s+(\d+)\s+(\d+)\s+R/g)) {
-    const fd = dictOf(bodyOf(doc, m[2] + ' ' + m[3]));
-    const tu = refOf(fd, 'ToUnicode');
-    if (tu && doc.objects.get(tu)) { const raw = await decodeStream(doc.objects.get(tu));
-      if (raw) maps[m[1]] = parseCMap(latin1(raw)); }
-  }
-  return maps;
-}
 const WINANSI = { 0x80: '€', 0x82: '‚', 0x83: 'ƒ', 0x84: '„', 0x85: '…', 0x86: '†', 0x87: '‡',
   0x88: 'ˆ', 0x89: '‰', 0x8A: 'Š', 0x8B: '‹', 0x8C: 'Œ', 0x8E: 'Ž', 0x91: '‘', 0x92: '’',
   0x93: '“', 0x94: '”', 0x95: '•', 0x96: '–', 0x97: '—', 0x98: '˜', 0x99: '™', 0x9A: 'š',
   0x9B: '›', 0x9C: 'œ', 0x9E: 'ž', 0x9F: 'Ÿ' };
-function decodeShown(bytes, cmap) {
-  if (cmap && cmap.size) { // two-byte codes first, then one-byte
-    let out = '', i = 0;
-    while (i < bytes.length) {
-      const two = i + 1 < bytes.length ? ((bytes[i] << 8) | bytes[i + 1]).toString(16).toUpperCase().padStart(4, '0') : '';
-      const one = bytes[i].toString(16).toUpperCase().padStart(2, '0');
-      if (two && cmap.has(two)) { out += cmap.get(two); i += 2; }
-      else if (cmap.has(one)) { out += cmap.get(one); i++; }
-      else { out += WINANSI[bytes[i]] || String.fromCharCode(bytes[i]); i++; }
-    }
-    return out;
-  }
-  if (bytes[0] === 254 && bytes[1] === 255) { let s = '';
-    for (let i = 2; i + 1 < bytes.length; i += 2) s += String.fromCharCode(bytes[i] * 256 + bytes[i + 1]); return s; }
-  return [...bytes].map(b => WINANSI[b] || String.fromCharCode(b)).join('');
-}
 function literalBytes(s, i) { // s[i] === '(' -> [bytes, nextIndex]
   const out = []; let d = 1; i++;
   while (i < s.length && d) { const c = s[i];
@@ -343,78 +373,13 @@ function literalBytes(s, i) { // s[i] === '(' -> [bytes, nextIndex]
     out.push(c.charCodeAt(0) & 255); i++; }
   return [new Uint8Array(out), i];
 }
-async function extractText(doc) {
-  const pages = [];
-  for (const page of doc.pages) {
-    const maps = await fontMaps(doc, page);
-    let contents = valueOf(page.dict, 'Contents'), refs = [];
-    if (contents) { const ms = [...contents.matchAll(refRe)];
-      refs = ms.length ? ms.map(m => m[1] + ' ' + m[2]) : []; }
-    let out = '', font = null;
-    for (const ref of refs) {
-      const o = doc.objects.get(ref); if (!o) continue;
-      const raw = await decodeStream(o); if (!raw) continue;
-      const s = latin1(raw); let i = 0, lastStr = null;
-      while (i < s.length) {
-        const c = s[i];
-        if (c === '(') { const [b, ni] = literalBytes(s, i); lastStr = b; i = ni; continue; }
-        if (c === '<' && s[i + 1] !== '<') { const e = s.indexOf('>', i); if (e < 0) break;
-          const hex = s.slice(i + 1, e).replace(/\s/g, '');
-          const b = new Uint8Array(Math.ceil(hex.length / 2));
-          for (let j = 0; j < b.length; j++) b[j] = parseInt(hex.substr(j * 2, 2).padEnd(2, '0'), 16);
-          lastStr = b; i = e + 1; continue; }
-        const word = /^[^\s<>\[\]()/%]+/.exec(s.slice(i));
-        if (word) { const w = word[0];
-          if (w === 'Tf') { const before = s.slice(Math.max(0, i - 40), i);
-            const fm = /\/([^\s<>\[\]()/%]+)\s+[\d.]+\s*$/.exec(before); if (fm) font = fm[1]; }
-          else if ((w === 'Tj' || w === "'" || w === '"') && lastStr) {
-            if (w !== 'Tj' && out && !out.endsWith('\n')) out += '\n';
-            out += decodeShown(lastStr, maps[font]); lastStr = null; }
-          else if (w === 'TJ') { /* strings were collected below via lastStr chain */ }
-          else if (w === 'Td' || w === 'TD' || w === 'T*' || w === 'ET') { if (out && !out.endsWith('\n')) out += '\n'; }
-          i += w.length; continue; }
-        if (c === '[') { // TJ array: strings and kerning numbers
-          let j = i + 1, depth = 1, text = '';
-          while (j < s.length && depth) {
-            if (s[j] === '(') { const [b, ni] = literalBytes(s, j); text += decodeShown(b, maps[font]); j = ni; continue; }
-            if (s[j] === '<' && s[j + 1] !== '<') { const e = s.indexOf('>', j); if (e < 0) break;
-              const hex = s.slice(j + 1, e).replace(/\s/g, '');
-              const b = new Uint8Array(Math.ceil(hex.length / 2));
-              for (let k = 0; k < b.length; k++) b[k] = parseInt(hex.substr(k * 2, 2).padEnd(2, '0'), 16);
-              text += decodeShown(b, maps[font]); j = e + 1; continue; }
-            const num = /^-?\d+(?:\.\d+)?/.exec(s.slice(j));
-            if (num) { if (parseFloat(num[0]) < -180 && text && !text.endsWith(' ')) text += ' '; j += num[0].length; continue; }
-            if (s[j] === '[') depth++; else if (s[j] === ']' && !--depth) { j++; break; }
-            j++; }
-          lastStr = null; out += text; i = j; continue; }
-        i++;
-      }
-    }
-    pages.push(out.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim());
-  }
-  return pages;
-}
-
 // ---------- embedded images ----------
-async function extractImages(doc) {
-  const imgs = [];
-  for (const o of doc.objects.values()) {
-    const d = dictOf(o.body);
-    if (nameOf(d, 'Subtype') !== 'Image' || !o.stream) continue;
-    const w = numOf(d, 'Width') || 0, h = numOf(d, 'Height') || 0, filter = valueOf(d, 'Filter') || '';
-    if (/DCTDecode/.test(filter)) imgs.push({ width: w, height: h, ext: 'jpg', type: 'image/jpeg', data: o.stream });
-    else if (/FlateDecode/.test(filter) && (numOf(d, 'BitsPerComponent') || 8) === 8 &&
-             /DeviceRGB/.test(valueOf(d, 'ColorSpace') || '') && typeof document !== 'undefined') {
-      const raw = await decodeStream(o); if (!raw || raw.length < w * h * 3) continue;
-      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-      const ctx = cv.getContext('2d'), id = ctx.createImageData(w, h);
-      for (let i = 0, j = 0; i < w * h; i++, j += 3) { id.data[i * 4] = raw[j]; id.data[i * 4 + 1] = raw[j + 1];
-        id.data[i * 4 + 2] = raw[j + 2]; id.data[i * 4 + 3] = 255; }
-      ctx.putImageData(id, 0, 0);
-      const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
-      if (blob) imgs.push({ width: w, height: h, ext: 'png', type: 'image/png', data: new Uint8Array(await blob.arrayBuffer()) });
-    }
-  }
+async function extractImages(doc) { // every picture once, not counting the masks other pictures use
+  const imgs = [], masks = new Set(); for (const o of doc.objects.values()) { const m = refOf(dictOf(o.body), 'SMask'); if (m) masks.add(m); }
+  for (const [ref, o] of doc.objects) { if (masks.has(ref) || nameOf(dictOf(o.body), 'Subtype') !== 'Image' || !o.stream) continue; const im = await api.picture(doc, ref);
+    if (im.kind === 'jpeg') imgs.push({ width: im.w, height: im.h, ext: 'jpg', type: 'image/jpeg', data: im.data });
+    else if (im.kind === 'rgba') { const cv = document.createElement('canvas'); cv.width = im.w; cv.height = im.h; cv.getContext('2d').putImageData(new ImageData(im.data, im.w, im.h), 0, 0);
+      const blob = await new Promise(r => cv.toBlob(r, 'image/png')); if (blob) imgs.push({ width: im.w, height: im.h, ext: 'png', type: 'image/png', data: new Uint8Array(await blob.arrayBuffer()) }); } }
   return imgs;
 }
 
@@ -428,26 +393,6 @@ function imagePage(jpeg, iw, ih, pageW, pageH, margin) {
     resources: '<< /XObject << /Im0 __REF0__ >> >>',
     extra: [{ body: '<< /Type /XObject /Subtype /Image /Width ' + iw + ' /Height ' + ih +
       ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode >>', stream: jpeg }] };
-}
-function textPages(text, title) {
-  const esc = s => s.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)')
-    .replace(/[^\x20-\x7E]/g, '?');
-  const lines = [];
-  for (const para of String(text).split(/\r?\n/)) {
-    if (!para.trim()) { lines.push(''); continue; }
-    let line = '';
-    for (const word of para.split(/\s+/)) { if ((line + ' ' + word).trim().length > 92) { lines.push(line.trim()); line = word; }
-      else line += ' ' + word; }
-    lines.push(line.trim());
-  }
-  const specs = [];
-  for (let i = 0; i < Math.max(1, lines.length); i += 46) {
-    const chunk = lines.slice(i, i + 46);
-    specs.push({ width: 595, height: 842,
-      content: 'BT /F1 11 Tf 14.5 TL 56 786 Td ' + chunk.map(l => '(' + esc(l) + ') Tj T*').join(' ') + ' ET',
-      resources: '<< /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >> >> >>' });
-  }
-  return specs;
 }
 
 // ---------- a stored (uncompressed) ZIP, for split pages and extracted images ----------
@@ -473,7 +418,8 @@ function zip(files) { // [{name, data:Uint8Array}]
     u32(cd.length), u32(pos), u16(0)]);
 }
 
-const api = { parse, build, pagesOf, extractText, extractImages, imagePage, textPages, zip, decodeStream };
+const api = { concat, latin1, bytesOf, inflate, deflate, dictOf, valueOf, refOf, nameOf, numOf, setValue, dropKey, bodyOf, literalBytes, parseCMap, WINANSI, frame, pdfString,
+  parse, build, pagesOf, extractImages, imagePage, zip, decodeStream };
 if (typeof window !== 'undefined') window.EDPDF = api;
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

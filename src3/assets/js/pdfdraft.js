@@ -1,8 +1,8 @@
 // EffectDraft PDFDraft on the web — the workspace. Every tool runs here, in the browser,
 // on pdf-core.js (our own engine, no library, no CDN): the file is read from the computer,
 // changed, and saved back to it or to the account's 500 MB through /api/cloud/files.
-// Tools that need a page renderer or a document converter are cards marked "coming soon"
-// in build.py and never open this workspace.
+// Tools that need the page drawn or recognised are in pdf-more.js and join through EDPdfHost.
+// Words written on a page go through pdf-ink.js: real, selectable text in Arabic and English.
 (() => {
 'use strict';
 const work = document.querySelector('[data-pdf-work]'); if (!work || !window.EDPDF) return;
@@ -26,15 +26,15 @@ const TOOLS = {
   'extract-pages': { t: T('Extract pages', 'استخرج صفحات'), d: T('Save only the pages you name, like 1, 3-5, as a new PDF.', 'احفظ الصفحات اللي تسميها بس، زي 1, 3-5، كـ PDF جديد.'), accept: 'pdf' },
   'crop': { t: T('Crop pages', 'قص الصفحات'), d: T('Trim the same margin from every page. The content stays; the page box shrinks.', 'قلّل نفس الهامش من كل صفحة. المحتوى زي ما هو، وإطار الصفحة بيصغر.'), accept: 'pdf' },
   'page-numbers': { t: T('Page numbers', 'أرقام الصفحات'), d: T('Stamp a number on every page, where you choose.', 'حط رقم على كل صفحة، في المكان اللي تختاره.'), accept: 'pdf' },
-  'watermark': { t: T('Watermark', 'علامة مائية'), d: T('A word across every page. Latin letters for now.', 'كلمة على كل صفحة. حروف لاتينية حاليًا.'), accept: 'pdf' },
+  'watermark': { t: T('Watermark', 'علامة مائية'), d: T('A word or a line across every page, in Arabic or English.', 'كلمة أو سطر على كل صفحة، بالعربي أو الإنجليزي.'), accept: 'pdf' },
   'sign': { t: T('Sign', 'وقّع'), d: T('Draw your signature, pick the page and corner, and place it.', 'ارسم توقيعك، واختار الصفحة والركن، وحطه.'), accept: 'pdf' },
-  'stamp': { t: T('Add text', 'أضف نص'), d: T('Stamp a line of text on a page. Latin letters for now.', 'حط سطر نص على صفحة. حروف لاتينية حاليًا.'), accept: 'pdf' },
+  'stamp': { t: T('Add text', 'أضف نص'), d: T('Put a line of text on a page, in Arabic or English. It stays text: people can select and copy it.', 'حط سطر نص على صفحة، بالعربي أو الإنجليزي. بيفضل نص يتحدد ويتنسخ.'), accept: 'pdf' },
   'metadata': { t: T('Title and author', 'العنوان والمؤلف'), d: T('Read the file information and change it.', 'اقرأ بيانات الملف وغيّرها.'), accept: 'pdf' },
-  'compress': { t: T('Make it smaller', 'صغّر الحجم'), d: T('Drops objects the pages do not use and re-packs plain streams. Scanned image PDFs barely shrink — that needs image recompression, which is coming.', 'بيشيل العناصر اللي الصفحات مش بتستخدمها وبيعبد ضغط اللي ينفع. ملفات الصور الممسوحة مش هتصغر كتير — دي محتاجة إعادة ضغط صور، وهي جاية.'), accept: 'pdf' },
-  'extract-text': { t: T('PDF to text', 'PDF لنص'), d: T('Pulls the words out, page by page. Scanned pages have no words to pull — OCR is coming. Arabic may come out in visual order.', 'بيطلّع الكلام صفحة صفحة. الصفحات الممسوحة مفيهاش كلام يطلع — OCR جاي. العربي ممكن يطلع بترتيب العرض.'), accept: 'pdf' },
-  'extract-images': { t: T('Extract images', 'استخرج الصور'), d: T('Saves the pictures embedded in the PDF. Rendering whole pages as pictures is coming.', 'بيحفظ الصور المضمّنة في الـ PDF. تحويل الصفحات كلها لصور جاي.'), accept: 'pdf' },
+  'compress': { t: T('Make it smaller', 'صغّر الحجم'), d: T('Brings pictures down to the sharpness you pick and drops what the pages do not use. Text stays sharp.', 'بينزّل الصور للوضوح اللي تختاره، وبيشيل اللي الصفحات مش بتستخدمه. النص بيفضل واضح.'), accept: 'pdf' },
+  'extract-text': { t: T('PDF to text', 'PDF لنص'), read: true, d: T('Pulls the words out, page by page. For scanned pages, use “Read scans” first.', 'بيطلّع الكلام صفحة صفحة. لو الصفحات ممسوحة، استخدم «اقرأ الممسوح» الأول.'), accept: 'pdf' },
+  'extract-images': { t: T('Extract images', 'استخرج الصور'), read: true, d: T('Saves the pictures that are inside the PDF. To save whole pages as pictures, use “PDF to images”.', 'بيحفظ الصور اللي جوه الـ PDF. لو عايز الصفحات نفسها كصور، استخدم «PDF لصور».'), accept: 'pdf' },
   'images-to-pdf': { t: T('Images to PDF', 'صور إلى PDF'), d: T('JPG, PNG and WebP pictures into one PDF, in the order listed.', 'صور JPG وPNG وWebP في PDF واحد، بالترتيب المعروض.'), accept: 'image', multiple: true },
-  'text-to-pdf': { t: T('Text to PDF', 'نص إلى PDF'), d: T('Plain text into a clean A4 PDF. Latin letters for now.', 'نص عادي لـ PDF A4 نضيف. حروف لاتينية حاليًا.'), accept: 'text' },
+  'text-to-pdf': { t: T('Text to PDF', 'نص إلى PDF'), d: T('Plain text into a clean A4 PDF, in Arabic or English.', 'نص عادي لـ PDF مقاس A4 نضيف، بالعربي أو الإنجليزي.'), accept: 'text' },
 };
 
 function status(msg, bad) { statusEl.textContent = msg || ''; statusEl.classList.toggle('bad', !!bad); }
@@ -64,17 +64,37 @@ async function addFiles(list) {
     } else {
       if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)) { status(T('That is not a PDF: ', 'ده مش PDF: ') + f.name, true); continue; }
       try {
-        const doc = await P.parse(new Uint8Array(await f.arrayBuffer()));
-        if (!doc.pages.length) throw new Error('nopages');
+        const got = await openFile(f, cfg.any ? '' : cfg.read ? 'copy' : 'edit'); if (!got) continue;
+        if (!got.doc.pages.length) throw new Error('nopages');
         if (!cfg.multiple) files = [];
-        files.push({ file: f, doc });
-        if (doc.encrypted) status(T('This PDF is protected. Tools may refuse it until password support arrives.', 'الـ PDF ده محمي. الأدوات ممكن ترفضه لحد ما دعم كلمة المرور يوصل.'), true);
-      } catch (e) { status(T('Could not read ', 'ما قدرناش نقرأ ') + f.name + T(' — it may be damaged or protected.', ' — ممكن يكون تالف أو محمي.'), true); }
+        files.push(got);
+      } catch (e) { status(T('Could not read ', 'ما قدرناش نقرأ ') + f.name + (e.message === 'locked-unknown' ? T(' — it is locked in a way browsers cannot open.', ' — مقفول بطريقة المتصفحات ما بتفتحهاش.') : T(' — it may be damaged.', ' — ممكن يكون تالف.')), true); }
     }
   }
   renderBody();
 }
 
+/** The password of a locked file, asked for in a window. Gives null when the person changes their mind. */
+function askPassword(name, why) {
+  return new Promise(done => { let d = $('[data-pwdlg]'); if (!d) { d = document.createElement('dialog'); d.className = 'ac-dlg pd-pw'; d.dataset.pwdlg = ''; document.body.appendChild(d); }
+    d.innerHTML = '<form method="dialog"><h3>' + T('This PDF is locked', 'الـ PDF ده مقفول') + '</h3><p class="edh-muted" dir="auto">' + esc(name) + '</p><p data-pw-why>' + why + '</p>' +
+      '<label class="qd-l">' + T('Password', 'كلمة السر') + '<input class="qd-in" type="password" autocomplete="off" data-pw dir="auto"></label><small class="edh-muted">' + T('It is used here in your browser and never sent.', 'بتتستخدم هنا في متصفحك ومش بتتبعت لحد.') + '</small>' +
+      '<div class="row"><button type="button" class="eds-pill line sm" data-pw-no>' + T('Cancel', 'إلغاء') + '</button><button class="eds-pill blue sm" value="ok">' + T('Open', 'افتح') + '</button></div></form>';
+    let v = null; $('[data-pw-no]', d).onclick = () => d.close(); $('form', d).onsubmit = () => { v = $('[data-pw]', d).value; }; d.onclose = () => done(v); d.showModal(); $('[data-pw]', d).focus(); });
+}
+/** Reads a PDF, asking for its password when it has one. need: '' | 'copy' | 'edit' — what the tool will do with it. */
+async function openFile(f, need) {
+  const buf = new Uint8Array(await f.arrayBuffer()); let doc = null, pw = '';
+  for (let why = T('Type its password to open it.', 'اكتب كلمة السر عشان يتفتح.'); !doc;) {
+    try { doc = await P.parse(buf, { password: pw }); } catch (e) { if (!/^password/.test(e.message)) throw e; if (e.message === 'password-wrong') why = T('That password does not open it. Try again.', 'كلمة السر دي ما فتحتوش. جرّب تاني.');
+      pw = await askPassword(f.name, why); if (pw === null) return null; continue; }
+    if (need && !doc.may[need]) { why = need === 'copy' ? T('It opens, but its owner does not let its words be copied. Type the owner’s password to go on.', 'الملف بيتفتح، بس صاحبه مش سامح بنسخ كلامه. اكتب كلمة سر صاحبه عشان تكمّل.')
+      : T('It opens, but its owner does not let it be changed. Type the owner’s password to go on.', 'الملف بيتفتح، بس صاحبه مش سامح بتعديله. اكتب كلمة سر صاحبه عشان تكمّل.'); doc = null; pw = await askPassword(f.name, why); if (pw === null) return null; if (!pw) pw = ' '; } }
+  if (!doc.encrypted) return { file: f, doc };
+  // from here on work with an open copy, kept in this page only
+  const was = { locked: true, asks: doc.lockedOpen, owner: doc.owner, may: doc.may }, open = await P.build(P.pagesOf(doc, doc.pages.map((_, i) => i)), { info: doc.info });
+  return { file: new File([open], f.name, { type: 'application/pdf' }), doc: await P.parse(open), was };
+}
 function dropzone() {
   const cfg = TOOLS[tool];
   const accept = cfg.accept === 'image' ? 'image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif'
@@ -100,8 +120,8 @@ function fileList() {
   if (!files.length) return '';
   return '<div class="edh-pdffiles">' + files.map((f, i) =>
     '<article class="edh-pdffile"><span class="edh-fileic pdf">PDF</span><div><b>' + esc(f.file.name) + '</b>' +
-    '<span>' + f.doc.pages.length + ' ' + T('pages', 'صفحة') + ' · ' + fmt(f.file.size) +
-    (f.doc.title ? ' · ' + esc(f.doc.title) : '') + '</span></div>' +
+    '<span><bdi>' + f.doc.pages.length + ' ' + T('pages', 'صفحة') + '</bdi> · <bdi dir="ltr">' + fmt(f.file.size) + '</bdi>' +
+    (f.doc.title ? ' · <bdi>' + esc(f.doc.title) + '</bdi>' : '') + '</span></div>' +
     (files.length > 1 ? '<button type="button" class="edh-ib" data-move="-1" data-i="' + i + '" aria-label="↑">↑</button>' +
       '<button type="button" class="edh-ib" data-move="1" data-i="' + i + '" aria-label="↓">↓</button>' : '') +
     '<button type="button" class="edh-btn ghost sm" data-preview="' + i + '">' + T('Preview', 'معاينة') + '</button>' +
@@ -114,6 +134,7 @@ const select = (attr, opts, val) => '<select class="qd-in" ' + attr + '>' + opts
   '<option value="' + v + '"' + (v === val ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>';
 
 function options() {
+  if (TOOLS[tool].options) return TOOLS[tool].options(host);
   const n = files[0] ? files[0].doc.pages.length : 0;
   switch (tool) {
     case 'split': return '<div class="qd-opts edh-pdfopts">' +
@@ -159,6 +180,7 @@ function options() {
     case 'text-to-pdf': return '<div class="qd-opts edh-pdfopts">' +
       field(T('Title', 'العنوان'), input('data-opt-title', '')) +
       '<label class="qd-l">' + T('Text', 'النص') + '<textarea class="qd-in edh-textarea" data-opt-text rows="10"></textarea></label></div>';
+    case 'compress': return '<div class="qd-opts edh-pdfopts">' + field(T('Pictures', 'الصور'), select('data-opt-level', [['mid', T('Balanced — good on screens and in print', 'متوازن — كويس للشاشة والطباعة')], ['small', T('Smallest — for sending', 'أصغر حجم — للإرسال')], ['high', T('High — for good printing', 'جودة عالية — لطباعة ممتازة')], ['keep', T('Leave pictures as they are', 'سيب الصور زي ما هي')]])) + '</div>';
     case 'organize': return '<div data-organize></div>';
     default: return '';
   }
@@ -166,7 +188,7 @@ function options() {
 const runLabel = () => ({ 'merge': T('Merge', 'ادمج'), 'split': T('Split', 'قسّم'),
   'extract-text': T('Get the text', 'طلّع النص'), 'extract-images': T('Get the images', 'طلّع الصور'),
   'images-to-pdf': T('Make the PDF', 'اعمل الـ PDF'), 'text-to-pdf': T('Make the PDF', 'اعمل الـ PDF'),
-  'organize': T('Save this order', 'احفظ الترتيب ده') }[tool] || T('Save the PDF', 'احفظ الـ PDF'));
+  'organize': T('Save this order', 'احفظ الترتيب ده') }[tool] || TOOLS[tool].go || T('Save the PDF', 'احفظ الـ PDF'));
 
 function renderBody() {
   bodyEl.innerHTML = dropzone() + fileList() + options() +
@@ -193,6 +215,7 @@ function renderBody() {
     } catch { box.innerHTML = '<p class="edh-muted">' + T('No preview for this file.', 'مفيش معاينة للملف ده.') + '</p>'; }
   }));
   $('[data-pdf-run]', bodyEl).addEventListener('click', run);
+  if (TOOLS[tool].ready) TOOLS[tool].ready(host);
   if (tool === 'sign') initSignPad();
   if (tool === 'organize' && files.length) initOrganize();
 }
@@ -226,7 +249,7 @@ async function initOrganize() {
       '<button type="button" class="edh-ib" data-pdelete="' + i + '" aria-label="' + T('Delete', 'احذف') + '">' + (s.deleted ? '↩' : '✕') + '</button>' +
       '</span></article>').join('') + '</div>' +
       '<p class="edh-muted">' + T('Previews are the real pages, shown by your browser. Large files show the first 200 pages.',
-        'المعاينات هي الصفحات الحقيقية، والمتصفح بيعرضها. الملفات الكبيرة بتعاين أول 48 صفحة.') + '</p>';
+        'المعاينات هي الصفحات الحقيقية، والمتصفح بيعرضها. الملفات الكبيرة بتعاين أول 200 صفحة.') + '</p>';
     $$('[data-pmove]', box).forEach(b => b.addEventListener('click', () => {
       const i = +b.dataset.i, j = i + (+b.dataset.pmove);
       if (j < 0 || j >= organizeState.length) return;
@@ -281,12 +304,28 @@ function showResult(blob, name, note, previewPdf) {
 }
 const val = sel => { const el = $(sel, bodyEl); return el ? el.value : ''; };
 const pdfBlob = bytes => new Blob([bytes], { type: 'application/pdf' });
-const escText = s => String(s).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)')
-  .replace(/[^\x20-\x7E]/g, '?');
-const HELV = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
-function stampSpec(doc, i, content, extraRes) {
-  return Object.assign({ doc, page: doc.pages[i], appendContent: content,
-    extraResources: Object.assign({ Font: { FED: HELV } }, extraRes || {}) });
+/** A page with orders added on top, written as the page is seen (0,0 is its bottom left corner), whatever its turn or scale. */
+const over = (doc, i, content, fonts, extra) => Object.assign({ doc, page: doc.pages[i], appendContent: 'q ' + P.frame(doc.pages[i]).cm + content + ' Q', extraResources: Object.assign({ Font: fonts }, extra || {}) });
+/** The A4 pages of a plain text. */
+async function writeText(text, title) {
+  const ink = await window.EDPdfInk.pen(), W = 595, H = 842, M = 64, size = 12, step = 21, pages = []; let body = '', y = H - M - 14;
+  const turn = () => { pages.push(body); body = ''; y = H - M - 14; };
+  const put = async (line, rtl, fs, font) => { if (y < M) turn(); if (line.trim()) body += await ink.text(line, rtl ? W - M - await ink.width(line, fs, font) : M, y, fs, { font }); y -= step * fs / size; };
+  if (title) { const font = window.EDPdfInk.nameFor({ bold: true }), rtl = window.EDPdfInk.rtlOf(title); for (const l of await ink.wrap(title, 20, W - M * 2, font)) await put(l, rtl, 20, font); y -= 8; }
+  let rtl = window.EDPdfInk.rtlOf(text); for (const para of text.split(/\r?\n/)) { if (!para.trim()) { y -= step * .7; continue; } if (/[A-Za-z\u0590-\u08FF]/.test(para)) rtl = window.EDPdfInk.rtlOf(para); for (const l of await ink.wrap(para, size, W - M * 2)) await put(l, rtl, size, undefined); }
+  if (body || !pages.length) pages.push(body); const { shared, fonts } = await ink.done(), res = '<< /Font << ' + Object.entries(fonts).map(([k, v]) => '/' + k + ' ' + v).join(' ') + ' >> >>';
+  return P.build(pages.map(content => ({ width: W, height: H, content, resources: res })), { shared, info: { Title: title } });
+}
+/** Pictures brought down to the sharpness they are shown at. */
+async function shrink(doc, level) {
+  const [ppi, q] = { high: [220, .85], mid: [150, .74], small: [96, .58] }[level], show = new Map(), swap = new Map();
+  for (const page of doc.pages) for (const im of (await P.read(doc, page)).images) { const a = show.get(im.ref) || [0, 0]; show.set(im.ref, [Math.max(a[0], im.w), Math.max(a[1], im.h)]); }
+  let k = 0; for (const [ref, [w, h]] of show) { status(T(`Picture ${++k} of ${show.size}…`, `صورة ${k} من ${show.size}…`)); const im = await P.picture(doc, ref); if (!im.kind) continue;
+    const o = doc.objects.get(ref), d = P.dictOf(o.body), f = Math.min(1, Math.max(w * ppi / 72 / im.w, h * ppi / 72 / im.h)), W = Math.max(1, Math.round(im.w * f)), H = Math.max(1, Math.round(im.h * f)), c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
+    try { x.drawImage(im.kind === 'jpeg' ? await createImageBitmap(new Blob([im.data], { type: 'image/jpeg' })) : await createImageBitmap(new ImageData(im.data, im.w, im.h)), 0, 0, W, H); } catch { continue; }
+    const out = new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/jpeg', q))).arrayBuffer()); if (out.length > im.bytes * .92) continue; const mask = P.valueOf(d, 'Mask'); if (mask) continue;
+    swap.set(doc.id + ':' + ref, { num: o.num, gen: o.gen, stream: out, body: '<< /Type /XObject /Subtype /Image /Width ' + W + ' /Height ' + H + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode' + (im.alpha ? ' /SMask ' + im.alpha + ' R' : '') + ' >>' }); }
+  return swap;
 }
 async function run() {
   status(''); resultEl.innerHTML = '';
@@ -340,45 +379,34 @@ async function run() {
         outName = name0 + '-pages.pdf'; note = sel.length + ' ' + T('pages', 'صفحة'); break; }
       case 'crop': {
         const m = Math.max(0, +val('[data-opt-margin]') || 0);
-        bytes = await P.build(P.pagesOf(doc, all, i => { const b = doc.pages[i].mediaBox;
+        bytes = await P.build(P.pagesOf(doc, all, i => { const b = doc.pages[i].cropBox; if (b[2] - b[0] <= m * 2 || b[3] - b[1] <= m * 2) throw new Error(T('That trims the whole page away.', 'كده هتقص الصفحة كلها.'));
           return { cropBox: [b[0] + m, b[1] + m, b[2] - m, b[3] - m] }; }), { info });
         outName = name0 + '-cropped.pdf'; break; }
       case 'page-numbers': {
         const pos = val('[data-opt-pos]'), start = +val('[data-opt-start]') || 0, size = +val('[data-opt-size]') || 11;
-        bytes = await P.build(all.map(i => { const pg = doc.pages[i], label = String(start + i);
-          const w = label.length * size * 0.55;
-          const x = pos === 'br' ? pg.width - 42 - w : (pg.width - w) / 2;
-          const y = pos === 'tc' ? pg.height - 36 : 30;
-          return stampSpec(doc, i, 'BT /FED ' + size + ' Tf 0.35 g ' + x.toFixed(1) + ' ' + y + ' Td (' + label + ') Tj ET'); }), { info });
+        const ink = await window.EDPdfInk.pen(), parts = [];
+        for (const i of all) { const pg = P.frame(doc.pages[i]), label = String(start + i), w = await ink.width(label, size), x = pos === 'br' ? pg.w - 42 - w : (pg.w - w) / 2;
+          parts.push(await ink.text(label, x, pos === 'tc' ? pg.h - 36 : 30, size, { color: '#4a4a4a' })); }
+        const { shared, fonts } = await ink.done(); bytes = await P.build(all.map(i => over(doc, i, parts[i], fonts)), { info, shared });
         outName = name0 + '-numbered.pdf'; break; }
       case 'watermark': {
-        const word = val('[data-opt-text]').trim() || 'DRAFT', alpha = val('[data-opt-alpha]');
-        bytes = await P.build(all.map(i => { const pg = doc.pages[i];
-          const size = Math.max(28, Math.min(96, pg.width / Math.max(4, word.length) * 1.5));
-          const w = word.length * size * 0.58, cos = Math.cos(0.6), sin = Math.sin(0.6);
-          const x = pg.width / 2 - w / 2 * cos, y = pg.height / 2 - w / 2 * sin;
-          return stampSpec(doc, i,
-            'q /GS0 gs BT /FED ' + size.toFixed(0) + ' Tf 0.55 g ' +
-            cos.toFixed(3) + ' ' + sin.toFixed(3) + ' ' + (-sin).toFixed(3) + ' ' + cos.toFixed(3) + ' ' +
-            x.toFixed(1) + ' ' + y.toFixed(1) + ' Tm (' + escText(word) + ') Tj ET Q',
-            { ExtGState: { GS0: '<< /Type /ExtGState /ca ' + alpha + ' /CA ' + alpha + ' >>' } }); }), { info });
+        const word = val('[data-opt-text]').trim() || 'DRAFT', alpha = val('[data-opt-alpha]'), ink = await window.EDPdfInk.pen(), font = window.EDPdfInk.nameFor({ bold: true }), unit = await ink.width(word, 1, font), parts = [];
+        for (const i of all) { const pg = P.frame(doc.pages[i]), turn = Math.atan2(pg.h, pg.w), long = Math.hypot(pg.w, pg.h) * .72, size = Math.min(pg.w / 4, long / unit), w = unit * size, c = Math.cos(turn), n = Math.sin(turn);
+          parts.push('/EDGS gs ' + await ink.text(word, pg.w / 2 - w / 2 * c + size * .3 * n, pg.h / 2 - w / 2 * n - size * .3 * c, size, { font, color: '#7a7a7a', turn })); }
+        const { shared, fonts } = await ink.done(); bytes = await P.build(all.map(i => over(doc, i, parts[i], fonts, { ExtGState: { EDGS: '<< /Type /ExtGState /ca ' + alpha + ' /CA ' + alpha + ' >>' } })), { info, shared });
         outName = name0 + '-watermarked.pdf'; break; }
       case 'stamp': {
         const text = val('[data-opt-text]').trim();
         if (!text) throw new Error(T('Write the text first.', 'اكتب النص الأول.'));
         const page = Math.min(doc.pages.length, Math.max(1, +val('[data-opt-page]') || 1)) - 1;
-        const pos = val('[data-opt-pos]'), size = +val('[data-opt-size]') || 14, pg = doc.pages[page];
-        const w = text.length * size * 0.55;
-        const x = pos.endsWith('c') ? (pg.width - w) / 2 : 48;
-        const y = pos.startsWith('t') ? pg.height - 48 : 42;
-        bytes = await P.build(all.map(i => i === page
-          ? stampSpec(doc, i, 'BT /FED ' + size + ' Tf 0.1 g ' + x.toFixed(1) + ' ' + y + ' Td (' + escText(text) + ') Tj ET')
-          : { doc, page: doc.pages[i] }), { info });
+        const pos = val('[data-opt-pos]'), size = +val('[data-opt-size]') || 14, pg = P.frame(doc.pages[page]), ink = await window.EDPdfInk.pen(), w = await ink.width(text, size), rtl = window.EDPdfInk.rtlOf(text);
+        const part = await ink.text(text, pos.endsWith('c') ? (pg.w - w) / 2 : rtl ? pg.w - 48 - w : 48, pos.startsWith('t') ? pg.h - 48 : 42, size, { color: '#1a1a1a' }), { shared, fonts } = await ink.done();
+        bytes = await P.build(all.map(i => i === page ? over(doc, i, part, fonts) : { doc, page: doc.pages[i] }), { info, shared });
         outName = name0 + '-stamped.pdf'; break; }
       case 'sign': {
         if (!signDrawn) throw new Error(T('Draw your signature first.', 'ارسم توقيعك الأول.'));
         const cv = $('[data-signpad]', bodyEl), page = Math.min(doc.pages.length, Math.max(1, +val('[data-opt-page]') || 1)) - 1;
-        const pos = val('[data-opt-pos]'), wPt = +val('[data-opt-width]') || 170, pg = doc.pages[page];
+        const pos = val('[data-opt-pos]'), wPt = +val('[data-opt-width]') || 170, pg = { width: P.frame(doc.pages[page]).w };
         const hPt = wPt * cv.height / cv.width;
         const x = pos === 'br' ? pg.width - 48 - wPt : pos === 'bc' ? (pg.width - wPt) / 2 : 48;
         const spec = await signSpec(doc, page, cv, x, 42, wPt, hPt);
@@ -390,15 +418,16 @@ async function run() {
           Subject: val('[data-opt-subject]'), Keywords: val('[data-opt-keywords]') } });
         outName = name0 + '.pdf'; break; }
       case 'compress': {
-        bytes = await P.build(P.pagesOf(doc, all), { info, compress: true });
+        const level = val('[data-opt-level]') || 'mid', swap = level === 'keep' ? null : await shrink(doc, level);
+        bytes = await P.build(P.pagesOf(doc, all), { info, compress: true, swap }); if (bytes.length >= f0.file.size) bytes = new Uint8Array(await f0.file.arrayBuffer());
         outName = name0 + '-smaller.pdf';
         note = fmt(f0.file.size) + ' → ' + fmt(bytes.length) +
           (bytes.length >= f0.file.size ? ' · ' + T('already tight', 'مضغوط أصلًا') : ''); break; }
       case 'extract-text': {
-        const pages = await P.extractText(doc);
+        const pages = []; for (const pg of doc.pages) pages.push(textOf(await P.read(doc, pg)));
         const text = pages.map((p, i) => '--- ' + T('Page ', 'صفحة ') + (i + 1) + ' ---\n' + p).join('\n\n');
-        if (!pages.some(p => p.trim())) throw new Error(T('No readable text in this file — it is probably scanned images. OCR is coming.',
-          'مفيش نص مقروء في الملف ده — غالبًا صور ممسوحة. OCR جاي.'));
+        if (!pages.some(p => p.trim())) throw new Error(T('No readable text in this file — it is probably scanned. Use “Read scans” first.',
+          'مفيش نص مقروء في الملف ده — غالبًا ممسوح. استخدم «اقرأ الممسوح» الأول.'));
         showResult(new Blob([text], { type: 'text/plain;charset=utf-8' }), name0 + '.txt',
           pages.length + ' ' + T('pages', 'صفحة'));
         resultEl.insertAdjacentHTML('afterbegin', '<label class="qd-l">' + T('The text', 'النص') +
@@ -407,8 +436,7 @@ async function run() {
         status(''); return; }
       case 'extract-images': {
         const imgs = await P.extractImages(doc);
-        if (!imgs.length) throw new Error(T('No embedded JPG/PNG pictures in this file. Rendering pages as pictures is coming.',
-          'مفيش صور JPG/PNG مضمّنة في الملف ده. تحويل الصفحات لصور جاي.'));
+        if (!imgs.length) throw new Error(T('There are no pictures inside this file.', 'مفيش صور جوه الملف ده.'));
         const parts = imgs.map((im, i) => ({ name: name0 + '-image-' + (i + 1) + '.' + im.ext, data: im.data }));
         showResult(new Blob([P.zip(parts)], { type: 'application/zip' }), name0 + '-images.zip',
           imgs.length + ' ' + T('images', 'صورة'));
@@ -436,9 +464,9 @@ async function run() {
       case 'text-to-pdf': {
         const text = val('[data-opt-text]');
         if (!text.trim()) throw new Error(T('Write or drop some text first.', 'اكتب أو اسحب نص الأول.'));
-        bytes = await P.build(P.textPages(text), { info: { Title: val('[data-opt-title]') } });
-        outName = (base(val('[data-opt-title]')) || 'document') + '.pdf'; break; }
-      default: throw new Error(T('That tool is coming soon.', 'الأداة دي قادمة قريبًا.'));
+        bytes = await writeText(text, val('[data-opt-title]').trim());
+        outName = (val('[data-opt-title]').trim().replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'document') + '.pdf'; break; }
+      default: { const r = await TOOLS[tool].run(host); if (!r) { return; } if (r.blob) { showResult(r.blob, r.name, r.note, false); if (r.after) r.after(resultEl); status(r.say || ''); return; } bytes = r.bytes; outName = r.name; note = r.note || ''; }
     }
     showResult(pdfBlob(bytes), outName, note, true);
     status(T('Done — check the preview, then download or save it.', 'خلصنا — راجع المعاينة، وبعدين نزّله أو احفظه.'));
@@ -446,6 +474,9 @@ async function run() {
     status(e.message === 'range' ? T('Those page numbers do not fit this file.', 'أرقام الصفحات دي مش مناسبة للملف ده.') : e.message, true);
   }
 }
+/** The words of a page in reading order: top to bottom, and each row from its own side. */
+function textOf(r) { const l = P.lines(r.runs.filter(q => q.text)).filter(q => Math.abs(q.angle) < .1).sort((a, b) => b.y - a.y), rows = []; for (const q of l) { const o = rows.at(-1); if (o && Math.abs(o.y - q.y) < q.size * .5) o.l.push(q); else rows.push({ y: q.y, size: q.size, l: [q] }); }
+  return rows.map((o, i) => { const rtl = /[\u0590-\u08FF]/.test(o.l.map(q => q.text).join('')); o.l.sort((a, b) => rtl ? b.x - a.x : a.x - b.x); return (i && rows[i - 1].y - o.y > o.size * 2 ? '\n' : '') + o.l.map(q => q.text).join('\t'); }).join('\n'); }
 async function deflateRaw(b) {
   if (typeof CompressionStream === 'undefined') return null;
   try { return new Uint8Array(await new Response(new Blob([b]).stream()
@@ -460,7 +491,7 @@ async function signSpec(doc, page, cv, x, y, wPt, hPt) {
   }
   const rgbZ = await deflateRaw(rgb), alphaZ = await deflateRaw(alpha);
   return { doc, page: doc.pages[page],
-    appendContent: 'q ' + wPt.toFixed(1) + ' 0 0 ' + hPt.toFixed(1) + ' ' + x.toFixed(1) + ' ' + y + ' cm /Sig0 Do Q',
+    appendContent: 'q ' + P.frame(doc.pages[page]).cm + wPt.toFixed(1) + ' 0 0 ' + hPt.toFixed(1) + ' ' + x.toFixed(1) + ' ' + y + ' cm /Sig0 Do Q',
     extraResources: { XObject: { Sig0: '__REF0__' } },
     extra: [
       { body: '<< /Type /XObject /Subtype /Image /Width ' + cv.width + ' /Height ' + cv.height +
@@ -471,6 +502,11 @@ async function signSpec(doc, page, cv, x, y, wPt, hPt) {
         stream: alphaZ || alpha } ] };
 }
 
+// what the tools of pdf-more.js work with
+const host = { T, AR, esc, field, input, select, val, status, get files() { return files; }, get doc() { return files[0]?.doc; }, get file() { return files[0]?.file; }, get was() { return files[0]?.was; }, get name() { return files[0] ? base(files[0].file.name) : 'document'; }, get info() { return files[0]?.doc.info || {}; },
+  body: bodyEl, over, parseRanges, $: s => $(s, bodyEl), $$: s => $$(s, bodyEl), redraw: () => renderBody(), run: () => run() };
+window.EDPdfAsk = askPassword;
+window.EDPdfRegister = more => { Object.assign(TOOLS, more); const h = location.hash.slice(1); if (more[h] && work.hidden) open(h); };
 function open(key, keepFiles) {
   if (!TOOLS[key]) return;
   tool = key; if (!keepFiles) { files = []; images = []; }
