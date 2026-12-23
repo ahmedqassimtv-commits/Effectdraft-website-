@@ -4,6 +4,10 @@
 // localStorage. This file loads in <head> (CSP forbids inline scripts) so
 // the saved theme applies before first paint.
 (function () {
+  // a page change the browser skips (a redirect, a fast second click) is not a fault: the page just opens without the motion
+  var quiet = function (v) { if (v) [v.ready, v.finished, v.updateCallbackDone].forEach(function (p) { if (p) p.catch(function () {}); }); };
+  ['pageswap', 'pagereveal'].forEach(function (n) { addEventListener(n, function (e) { quiet(e.viewTransition); }); });
+  addEventListener('unhandledrejection', function (e) { if (e.reason instanceof DOMException && /transition/i.test(e.reason.message)) e.preventDefault(); });
   'use strict';
   var KEY = 'ed_theme';
   var read = function () {
@@ -54,7 +58,7 @@
         var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         var swap = function () { save(next); apply(next); };
         if (!reduced && document.startViewTransition) {
-          document.startViewTransition(swap);
+          quiet(document.startViewTransition(swap));
         } else if (!reduced) {
           document.documentElement.classList.add('theme-anim');
           swap();
