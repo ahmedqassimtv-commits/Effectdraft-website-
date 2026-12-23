@@ -87,6 +87,7 @@ html[lang=ar] .ab{font-family:'Thmanyah Sans',system-ui,sans-serif}
 
 /* folded: the strip is gone and its nine dots stand at the start of the page's header */
 .ab-back{display:none;color:inherit;margin-inline:-8px 0}.ab-off .ab-back{display:grid}.ab-off .ab{display:none}
+@media(max-width:600px){.ab-off .ab-back+.pd-brand{display:none}}
 .ab-back svg{width:20px;height:20px}
 .ab-off .nav,.ab-off .ab~.nav{top:0}.ab-off .ab~main,.ab-off .ab~.fx-main{margin-top:0}
 html[data-theme=light]:not([data-theme-lock]) .ab-back:hover{background:#09090b12}

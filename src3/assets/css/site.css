@@ -1134,12 +1134,13 @@ html[data-theme="light"] .fi{background:#fff;color:#131316;box-shadow:0 0 0 1px 
 /* header: words and menu names on one line, whatever they are made of */
 @media(min-width:901px){.nav ul:not(.x){align-items:stretch}.nav ul:not(.x)>li:not(.pill):not(.m-only){display:flex;align-items:center}.nav ul:not(.x)>li>a,.nav ul:not(.x)>li>.nv-b{display:flex;align-items:center;min-height:40px;padding-block:0;line-height:1.5}.nv-b .roll,.nav ul>li>a .roll{line-height:1.5}.nv-c{margin-inline:-1px -3px}}
 /* the language: a small capsule; pointing at it fills it from below, leans it toward the pointer and rolls its letters */
-.nav .lang,.auth-top .lang{position:relative;isolation:isolate;overflow:hidden;box-sizing:border-box;min-width:40px;width:40px;height:30px;padding:0;letter-spacing:0;font-size:12px;line-height:1;text-align:center;transition:color .25s,box-shadow .25s,scale .45s cubic-bezier(.3,1.5,.5,1),translate .3s cubic-bezier(.2,.8,.2,1)}
+.nav .lang,.auth-top .lang{position:relative;isolation:isolate;overflow:hidden;box-sizing:border-box;min-width:36px;width:36px;height:36px;padding:0;letter-spacing:0;font-size:12px;line-height:1;text-align:center;transition:color .25s,box-shadow .25s,scale .45s cubic-bezier(.3,1.5,.5,1),translate .3s cubic-bezier(.2,.8,.2,1)}
 .nav .lang::before,.auth-top .lang::before{content:"";position:absolute;z-index:-1;left:-10%;right:-10%;top:100%;height:190%;border-radius:50% 50% 0 0/26% 26% 0 0;background:var(--ink);transition:transform .5s cubic-bezier(.2,.8,.2,1)}
 @media(hover:hover){.nav .lang:hover,.auth-top .lang:hover,html[data-theme="light"] .nav .lang:hover{color:var(--bg);background:none;scale:1.1 1.06}.nav .lang:hover::before,.auth-top .lang:hover::before{transform:translateY(-72%)}}
 .nav .lang:active,.auth-top .lang:active{scale:.94}
-@media(max-width:900px){.nav .lang{width:44px;min-width:44px;height:32px;margin-block:6px}.nav .lang::after{content:"";position:absolute;inset:-6px}}
-.nav .theme-btn{width:36px;height:36px}@media(max-width:900px){.nav .theme-btn{width:40px;height:40px}}
+@media(max-width:900px){.nav .lang{width:36px;min-width:36px;height:36px}.nav .lang::after{content:"";position:absolute;inset:-4px}}
+.nav .theme-btn,.auth-top .theme-btn{width:36px;height:36px}@media(min-width:901px){.nav>.wrap>.btn{min-height:36px;height:36px;padding-block:0}}
+@media(max-width:360px){.nav .wrap{gap:4px}.nav .logo{margin-inline-end:0}.nav .nv-find{margin-inline:0;width:36px}.nav .lang+.theme-btn{margin-inline-start:4px}}
 /* sign-in: what scrolls passes under the header, not through it; the check stands on its own line above the button */
 .auth-top{background:linear-gradient(var(--bg) 70%,transparent);padding-bottom:30px}
 .ed-ts{width:100%;line-height:0;border-radius:14px;overflow:hidden}.ed-ts.on{margin:2px 0 4px}.ed-ts:not(.on){height:0}.ed-ts iframe{display:block;width:100%!important;max-width:100%}
