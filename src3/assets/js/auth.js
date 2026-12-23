@@ -39,6 +39,9 @@ const nextDest = () => {
   if (n === 'exchange') return 'https://exchange.effectdraft.com/' + (AR ? 'ar/' : '');
   return window.ED.nextUrl(n || 'home');
 };
+// already signed in: the sign-in and sign-up pages have nothing to ask, so they go straight on (a session that ended answers 401 and stays)
+if (/\/sign(in|up)\/?(index\.html)?$/.test(location.pathname) && !/[?&](oauth|verified|reset)=/.test(location.search) && document.documentElement.dataset.in)
+  fetch('/api/me', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(j => { if (j?.user) location.replace(j.user.mustSign ? window.ED.nextUrl('home') : nextDest()); }).catch(() => {});
 
 // "Continue with Google" (the OAuth callback only accepts local paths, so
 // community goes via its handoff path and exchange via an exact sentinel

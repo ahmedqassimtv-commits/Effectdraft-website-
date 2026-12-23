@@ -27,6 +27,8 @@
     });
   };
   document.documentElement.classList.add('js');
+  // signed in or not, known before the first paint (ed_in is a readable flag beside the real session): see [data-guest], [data-member]
+  if (/(?:^|;\s*)ed_in=1/.test(document.cookie)) document.documentElement.dataset.in = '1';
   // Preferences > Motion, kept in the same kind of cookie so it holds on every EffectDraft address
   var motion = function () { document.documentElement.toggleAttribute('data-less-motion', /(?:^|;\s*)ed_motion=less(?:;|$)/.test(document.cookie)); };
   motion();
@@ -58,7 +60,10 @@
         var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         var swap = function () { save(next); apply(next); };
         if (!reduced && document.startViewTransition) {
-          quiet(document.startViewTransition(swap));
+          var r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)), root = document.documentElement;
+          root.classList.add('theming'); b.classList.remove('turned'); void b.offsetWidth; b.classList.add('turned');
+          var v = document.startViewTransition(swap); quiet(v); var end = function () { root.classList.remove('theming'); }; v.finished.then(end, end);
+          v.ready.then(function () { root.animate({ clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + far + 'px at ' + x + 'px ' + y + 'px)'] }, { duration: 620, easing: 'cubic-bezier(.3,.7,.1,1)', pseudoElement: '::view-transition-new(root)' }); }, function () {});
         } else if (!reduced) {
           document.documentElement.classList.add('theme-anim');
           swap();

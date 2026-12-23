@@ -42,7 +42,7 @@ export function lockedPage(host, pathname) {
 }
 
 /** null: go on. A Response: the visitor is sent to sign in, or to sign the agreement first. */
-export async function gate(req, env, url, { currentUser, mustSign, isOwner }) {
+export async function gate(req, env, url, { currentUser, mustSign }) {
   const lock = lockedPage(url.host, url.pathname);
   if (!lock) return null;
   const go = page => new Response(null, { status: 302, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex',
@@ -50,7 +50,7 @@ export async function gate(req, env, url, { currentUser, mustSign, isOwner }) {
   try {
     const u = await currentUser(req, env);
     if (!u) return go('signin');
-    return await mustSign(env, u) && !await isOwner(env, u) ? go('agreement') : null;
+    return await mustSign(env, u) ? go('agreement') : null; // the owner signs too
   } catch (e) { console.error('gate', e && e.message); return go('signin'); } // when it cannot be checked, it stays shut
 }
 

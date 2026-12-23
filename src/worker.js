@@ -1727,7 +1727,7 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
       if (path === '/api/cloud' || path.startsWith('/api/cloud/') ||
           path === '/api/pdf' || path.startsWith('/api/pdf/'))
         return await handleCloud(req, env, url, path, body);
-      if (path === '/api/ai/models' || path === '/api/ai/chat')
+      if (path === '/api/ai/models' || path === '/api/ai/chat' || path === '/api/ai/voice')
         return await draftAi(req, env, ctx, url, path, body);
       if (path === '/api/help/feedback' && req.method === 'POST') {
         if (!await verifyTurnstile(env, body.turnstileToken, ip)) return json({ error: 'captcha' }, 403);
@@ -2037,7 +2037,7 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
           env.DB.prepare('SELECT created_at FROM waitlist WHERE email = ?').bind(u.email.toLowerCase()).first().catch(() => null),
           // cloud usage is null until migration 0018 is applied
           env.DB.prepare('SELECT COALESCE(SUM(size),0) AS used, COUNT(*) AS n FROM user_files WHERE user_id = ?').bind(u.id).first().catch(() => null)]);
-        const owner = !!g && u.email.toLowerCase() === ADMIN_EMAIL, sub = owner ? ownerSubscription(u) : (u.banned_at ? bannedSubscription(u) : FREE ? freeSubscription(u) : subscription(u)); return json({ user: { ...publicUser(u), mustSign: !owner && await mustSign(env, u), google: !!g, owner, allFeatures: owner, sessions: sc.n, plan: sub.label, subscription: sub, downloadsOpen: sub.programsActive, news: !!wl, waitlist: !!wl, waitlistSince: wl ? wl.created_at : null }, downloads: dl.results, cloud: cf ? cloudUsageOut(cf) : null });
+        const owner = !!g && u.email.toLowerCase() === ADMIN_EMAIL, sub = owner ? ownerSubscription(u) : (u.banned_at ? bannedSubscription(u) : FREE ? freeSubscription(u) : subscription(u)); return json({ user: { ...publicUser(u), mustSign: await mustSign(env, u), google: !!g, owner, allFeatures: owner, sessions: sc.n, plan: sub.label, subscription: sub, downloadsOpen: sub.programsActive, news: !!wl, waitlist: !!wl, waitlistSince: wl ? wl.created_at : null }, downloads: dl.results, cloud: cf ? cloudUsageOut(cf) : null });
       }
 
       if (path === '/api/auth/signup' && req.method === 'POST') {

@@ -898,14 +898,17 @@ a.cr-card:hover .cr-art{outline:0}
 @media (max-width:1100px){.eds-searchwrap{--px:60px}}@media (max-width:880px){.eds-searchwrap{--px:20px}}
 @media (prefers-reduced-motion:reduce){.eds-searchwrap *,.eds-top::after{transition:none!important}}
 /* ---- the account menu: glass with the Suite's own colours behind it ---- */
-.edh-avmenu{width:336px;padding:8px;border-radius:24px;background:linear-gradient(165deg,#3a68c8f5 0,#453ea9f5 32%,#262146f7 64%,#17171dfa);backdrop-filter:blur(26px) saturate(1.6);-webkit-backdrop-filter:blur(26px) saturate(1.6);box-shadow:inset 0 0 0 1px #ffffff2e,inset 0 1px 0 #ffffff40,0 30px 80px -14px #000d;overscroll-behavior:contain;transform-origin:calc(100% - 20px) 0}
+.edh-avmenu{width:320px;padding:8px;border-radius:22px;background:radial-gradient(120% 200px at 50% -60px,#8fb4ff4d,#8fb4ff00),linear-gradient(180deg,#2b3144b8,#1d1d24c9 46%,#17171cd4);backdrop-filter:blur(44px) saturate(1.5);-webkit-backdrop-filter:blur(44px) saturate(1.5);box-shadow:inset 0 0 0 1px #ffffff1c,inset 0 1px 0 #ffffff24,0 24px 64px -16px #000c;overscroll-behavior:contain;transform-origin:calc(100% - 20px) 0;scrollbar-width:none}
+.edh-avmenu::-webkit-scrollbar{display:none}
 [dir=rtl] .edh-avmenu{transform-origin:20px 0}
-.edh-avmenu .edh-am-head{padding:12px 12px 14px}.edh-am-id b{color:#fff}.edh-am-id>span[dir=ltr]{color:#dfe6ff}.edh-am-plan,.edh-am-id>.edh-am-plan{color:#fff;background:#ffffff2e}
-.edh-avmenu a.edh-am-manage{height:42px;margin:0 8px 12px;border-radius:21px;background:#fff}.edh-am-store{padding:0 12px 8px}.edh-am-store .edh-meter span{color:#dfe3f5}.edh-am-sep{margin:6px 12px;background:#ffffff1f}
-.edh-avmenu .edh-ami{position:relative;min-height:44px;padding:4px 12px;border-radius:14px;transition:background-color .16s}.edh-avmenu .edh-ami:hover,.edh-avmenu .edh-ami:focus-visible{background:#ffffff24}
-.edh-ami-ic,.edh-ami.danger .edh-ami-ic{color:#fff;transition:transform .3s cubic-bezier(.3,1.6,.5,1)}.edh-ami:hover .edh-ami-ic{transform:scale(1.14)}.edh-ami-t b{color:#fff}.edh-ami-t span{color:#d2d5e6}
-@supports not (backdrop-filter:blur(1px)){.edh-avmenu{background:linear-gradient(165deg,#3d6fd6,#4a43b8 30%,#2a2550 62%,#17171d)}}
+.edh-avmenu .edh-am-head{padding:12px 12px 14px}.edh-am-id b{color:#fff}.edh-am-id>span[dir=ltr]{color:#b9bfcd}.edh-am-plan,.edh-am-id>.edh-am-plan{color:#cfe0ff;background:#8fb4ff24}
+.edh-avmenu a.edh-am-manage{height:40px;margin:0 8px 12px;border-radius:20px;background:#ffffff14;color:#fff!important;box-shadow:inset 0 0 0 1px #ffffff24;transition:background-color .16s}.edh-avmenu a.edh-am-manage:hover{background:#ffffff24;color:#fff!important}
+.edh-am-store{padding:0 12px 8px}.edh-am-store .edh-meter span{color:#b9bfcd}.edh-am-sep{margin:6px 12px;background:#ffffff17}
+.edh-avmenu .edh-ami{position:relative;min-height:42px;padding:4px 12px;border-radius:14px;transition:background-color .16s}.edh-avmenu .edh-ami:hover,.edh-avmenu .edh-ami:focus-visible{background:#ffffff17}
+.edh-ami-ic,.edh-ami.danger .edh-ami-ic{color:#c9d3e8;transition:transform .3s cubic-bezier(.3,1.6,.5,1),color .16s}.edh-ami:hover .edh-ami-ic{transform:scale(1.1);color:#fff}.edh-ami-t b{color:#f1f2f6}.edh-ami-t span{color:#a4aaba}
+@supports not (backdrop-filter:blur(1px)){.edh-avmenu{background:linear-gradient(180deg,#2b3144,#1d1d24 46%,#17171c)}}
 
 /* the grey shapes go for good once the page is ready: hidden animations still cost battery */
 .edh.ready .sk,.edh.ready .sk *{animation:none!important}
 .pd-top .pd-search.open{z-index:51}
+.ai-box:has([aria-expanded=true]){backdrop-filter:none;background:#161820d9}

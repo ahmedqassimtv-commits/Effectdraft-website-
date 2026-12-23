@@ -34,7 +34,7 @@ function openList(sel) {
     find.addEventListener('input', () => { const q = find.value.trim().toLowerCase(); rows.forEach((r, i) => { r.hidden = !opts[i].textContent.toLowerCase().includes(q); }); const n = rows.findIndex(r => !r.hidden); if (n >= 0) go(n); }); }
   box.append(list);
   const can = i => rows[i] && !rows[i].hidden && !opts[i].disabled;
-  const go = (i, show = true) => { if (!can(i)) return; rows[at]?.classList.remove('on'); at = i; rows[i].classList.add('on'); list.setAttribute('aria-activedescendant', rows[i].id); find?.setAttribute('aria-activedescendant', rows[i].id); if (show) rows[i].scrollIntoView({ block: 'nearest' }); };
+  const go = (i, show = true) => { if (!can(i)) return; rows[at]?.classList.remove('on'); at = i; rows[i].classList.add('on'); if (list.isConnected) glide(list, rows[i]); list.setAttribute('aria-activedescendant', rows[i].id); find?.setAttribute('aria-activedescendant', rows[i].id); if (show) rows[i].scrollIntoView({ block: 'nearest' }); };
   const by = d => { for (let i = at + d; i >= 0 && i < rows.length; i += d) if (can(i)) return go(i); };
   const pick = i => { if (!can(i)) return; const was = sel.selectedIndex; shut(true); if (i !== was) { sel.selectedIndex = i; for (const t of ['input', 'change']) sel.dispatchEvent(new Event(t, { bubbles: true })); } };
   box.addEventListener('keydown', e => { const k = e.key; e.stopPropagation();
@@ -286,9 +286,16 @@ const rise = (list, dx = 0) => list.slice(0, 16).forEach((x, i) => x.animate([{ 
 const parts = box => { let k = [...box.children].filter(x => !x.hidden && x.offsetHeight); while (k.length === 1 && k[0].children.length > 1 && k[0].offsetHeight > 160) k = [...k[0].children].filter(x => x.offsetHeight); return k.length ? k : [box]; };
 const PANES = '[data-view],[data-pdf-pane],[data-pane],[data-ctabk],[data-tabpanel],[data-fpane],[data-step]', BITS = '[data-tabk],[data-cat],.ap-card,.bn-card';
 new MutationObserver(all => { if (calm() || performance.now() - touched > 900) return; const bits = [];
-  for (const m of all) { const x = m.target; if (x.hidden || m.oldValue === null || !x.offsetHeight) continue; if (x.matches(PANES)) rise(parts(x), side * 26); else if (x.matches(BITS)) bits.push(x); }
+  for (const m of all) { const x = m.target; if (x.hidden || m.oldValue === null || !x.offsetHeight) continue; if (x.matches(PANES)) { rise(parts(x).filter(y => !y.matches(LISTS)), side * 26); x.querySelectorAll(LISTS).forEach(deal); } else if (x.matches(BITS)) bits.push(x); }
   if (bits.length) rise(bits, side * 18);
 }).observe(document.documentElement, { attributes: true, attributeFilter: ['hidden'], attributeOldValue: true, subtree: true });
+// ---------- lists: their rows come in one after another ----------
+// The first time a list is filled, and whenever a press fills it again. Not while somebody types in a search: the rows then just change.
+const LISTS = '[data-hlist],[data-cols],[data-cloud-list],[data-applist],.fx-main .cards,.fx-main .rail,.sec-list,.ac-list', dealt = new WeakMap();
+const deal = box => { const now = performance.now(); if (calm() || !box.offsetHeight || now - (dealt.get(box) || -1e4) < 500 || document.activeElement?.matches('input:not([type=checkbox],[type=radio]),textarea')) return;
+  const rows = [...box.children].filter(x => { const r = x.getBoundingClientRect(); return r.height && r.top < innerHeight && r.bottom > 0; }).slice(0, 24); if (rows.length < 2) return; dealt.set(box, now);
+  rows.forEach((x, i) => x.animate([{ opacity: 0, translate: '0 18px' }, {}], { duration: 460, delay: Math.min(i * 45, 620), easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' })); };
+new MutationObserver(all => { const seen = new Set(); for (const m of all) if (m.addedNodes.length && m.target.matches?.(LISTS) && (!dealt.has(m.target) || performance.now() - touched < 900)) seen.add(m.target); seen.forEach(deal); }).observe(document.documentElement, { childList: true, subtree: true });
 const TABS = '.pd-nav,.edh-tabs,.eds-tabs,.eds-pills', lit = g => g.querySelector('.on,[aria-selected=true],[aria-pressed=true]');
 addEventListener('keydown', () => { touched = performance.now(); }, true); addEventListener('pointerup', () => { touched = performance.now(); }, true);
 addEventListener('click', e => { touched = performance.now(); const b = e.target.closest?.('button,a,[role=tab]'), g = b?.closest(TABS); side = 0; if (!g || calm()) return;
@@ -303,12 +310,25 @@ if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
   const show = x => { const words = x.dataset.tip; if (!words || !x.isConnected || x.getAttribute('aria-expanded') === 'true') return; tip = el('div', 'tip', words); tip.dir = 'auto'; tip.setAttribute('aria-hidden', 'true'); float(tip, x);
     const r = x.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, up = r.bottom + h + 14 > innerHeight; tip.style.left = clamp(r.left + r.width / 2 - w / 2, 8, Math.max(8, innerWidth - w - 8)) + 'px'; tip.style.top = (up ? r.top - h - 8 : r.bottom + 8) + 'px';
     if (up) { tip.style.setProperty('--ty', '100%'); tip.style.setProperty('--td', '3px'); } };
-  document.addEventListener('pointerover', e => { const x = e.target.closest?.('[title],[data-tip]'); if (x === over) return; hide(); if (!x || x.closest('svg') || x.tagName === 'IFRAME') return; over = x;
+  document.addEventListener('pointerover', e => { if (e.pointerType === 'touch') return; const x = e.target.closest?.('[title],[data-tip]'); if (x === over) return; hide(); if (!x || x.closest('svg') || x.tagName === 'IFRAME') return; over = x;
     if (x.title) { if (!x.getAttribute('aria-label') && !x.textContent.trim()) x.setAttribute('aria-label', x.title); x.dataset.tip = x.title; x.removeAttribute('title'); }
     if (x.dataset.tip === x.textContent.trim()) { const cut = [x, ...x.querySelectorAll('*')].some(n => n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).overflowX === 'hidden'); if (!cut) return; }
     due = setTimeout(show, performance.now() - last < 250 ? 40 : 480, x); });
   for (const t of ['pointerdown', 'scroll', 'keydown', 'wheel']) addEventListener(t, hide, { capture: true, passive: true }); document.addEventListener('pointerleave', hide);
 }
+// ---------- the light in the menus ----------
+const MENUS = '.sort-menu,.ft-menu,.ab-menu,.hd-menu,.ap-menu,.pn-pop,.fl-lpop,.qe-pop,.st-colmenu,.ai-upmenu,.edh-avmenu,.me-menu,.nv-p,.dd-l,.fi-l,.edh-searchpop';
+/** Moves the light of `menu` to `row`; no row: it goes out. */
+const glide = (menu, row) => { let g = menu._glide; if (!g || !g.isConnected) { if (!row) return; g = menu._glide = el('i', 'glide'); g.setAttribute('aria-hidden', 'true'); menu.append(g); menu.classList.add('glided'); }
+  if (!row) { g.classList.remove('on'); return; } if (g._at === row && g.classList.contains('on')) return;
+  const m = menu.getBoundingClientRect(), r = row.getBoundingClientRect(), H = menu.scrollHeight, k = m.width / menu.offsetWidth || 1, top = (r.top - m.top) / k + menu.scrollTop - menu.clientTop, lit = g.classList.contains('on'); g.style.height = H + 'px';
+  g.classList.toggle('set', !lit); g.classList.toggle('down', top > (g._top || 0)); if (!lit) void g.offsetWidth;
+  g.style.setProperty('--gt', top.toFixed(1) + 'px'); g.style.setProperty('--gb', (H - top - r.height / k).toFixed(1) + 'px'); g.style.setProperty('--gx', ((r.left - m.left) / k).toFixed(1) + 'px'); g.style.setProperty('--gw', ((m.right - r.right) / k).toFixed(1) + 'px'); g._top = top; g._at = row; g.classList.add('on'); };
+const rowOf = e => { const row = e.target.closest?.('a,button,.dd-i,[role=option],[role=menuitem]'), menu = row?.closest(MENUS); return menu && !row.matches('.edh-am-manage,.edh-btn,[aria-disabled],:disabled') ? [menu, row] : [e.target.closest?.(MENUS), null]; };
+document.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const [m, r] = rowOf(e); if (r) glide(m, r); });
+document.addEventListener('pointerout', e => { const m = e.target.closest?.(MENUS); if (m && !m.contains(e.relatedTarget)) glide(m, m.matches('.dd-l') ? m.querySelector('.on') : m.matches('.fi-l') ? m.querySelector('[aria-selected=true]') : null); });
+document.addEventListener('focusin', e => { if (!e.target.matches?.(':focus-visible')) return; const [m, r] = rowOf(e); if (r) glide(m, r); });
+
 // how full a slider is
 const fillOf = x => x.style.setProperty('--kit-p', ((x.value - (x.min || 0)) / ((x.max || 100) - (x.min || 0)) * 100 || 0) + '%');
 document.querySelectorAll('input[type=range]').forEach(fillOf); document.addEventListener('input', e => { if (e.target.type === 'range') fillOf(e.target); }, true);
@@ -336,5 +356,5 @@ addEventListener('online', net); addEventListener('offline', net); if (!navigato
 const reel = still ? null : new IntersectionObserver(all => { for (const { target: v, isIntersecting: on } of all) { if (on && !calm()) { if (!v.src) v.src = innerWidth < 700 || navigator.connection?.saveData ? v.dataset.film.replace(/\.mp4$/, '-phone.mp4') : v.dataset.film; v.play().catch(() => {}); } else v.pause(); } }, { threshold: .25 });
 const films = (at = document) => at.querySelectorAll('video[data-film]').forEach(v => { v.muted = true; reel?.observe(v); }); films();
 
-window.EDUI = { films, rise: (list, dx) => { if (!calm()) rise([...list], dx); }, confirm: confirmIn, color, range, list: openList, ask, parse, formats: FORMATS, contrast };
+window.EDUI = { films, glide, rise: (list, dx) => { if (!calm()) rise([...list], dx); }, confirm: confirmIn, color, range, list: openList, ask, parse, formats: FORMATS, contrast };
 })();

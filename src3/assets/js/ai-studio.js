@@ -88,7 +88,7 @@ $('[data-tone]').addEventListener('change', e => setPref('tone', e.target.value)
 async function loadModels() {
   try {
     const j = await about();
-    configured = !!j.configured; models = j.models || []; left = j.remainingToday ?? null; if (j.limits) limits = j.limits;
+    configured = !!j.configured; voiceUp = !!j.voice; models = j.models || []; left = j.remainingToday ?? null; if (j.limits) limits = j.limits;
     notice = !configured ? errorText('ai_not_configured') : j.sharedOut ? T('Draft AI’s free answers for everyone are used up today. They renew at midnight UTC.', 'إجابات Draft AI المجانية لكل الناس خلصت النهاردة. بتتجدد نص الليل بتوقيت UTC.')
       : j.account ? T(`Owner: ${j.account.remaining} of ${j.account.limit} free requests left today for all users.`, `المالك: فاضل ${j.account.remaining} من ${j.account.limit} طلب مجاني النهاردة لكل المستخدمين.`) : '';
     if (models.length && !models.some(m => m.id === prefs.model)) prefs.model = j.default || 'auto';
@@ -143,7 +143,7 @@ const promptEl = $('[data-prompt]'), goEl = $('[data-gen]'), scroller = $('[data
 let attached = { picture: null, files: [] }, reading = 0;
 const runs = new Map(); // conversation id → AbortController while its answer is being written
 const DRAFT = 'ed-ai-draft', Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-let glow = null, ear = null;
+let glow = null, ear = null, voiceUp = false;
 function bar() {
   const busy = !!chat && runs.has(chat.id), n = prefs.compare && prefs.model2 ? 2 : 1, size = compose(promptEl.value, attached.files).length;
   if (goEl.dataset.is !== String(busy)) { goEl.dataset.is = busy; goEl.innerHTML = icon(busy ? 'stop' : 'send') + `<span>${busy ? T('Stop', 'وقّف') : T('Send', 'ابعت')}</span>`; }
@@ -167,8 +167,8 @@ function swapCaption(v) {
 }
 function phase() {
   const busy = !!chat && runs.has(chat.id), first = busy && !answersOf(chat).some(a => a.state === 'write' && (a.text || a.step === 'writing')), box = $('.st-pb');
-  glow?.set({ writing: busy && !first, thinking: first }); glow?.el.classList.toggle('busy', busy); root.dataset.phase = box.dataset.phase = ear ? 'listening' : first ? 'thinking' : busy ? 'writing' : 'idle';
-  swapCaption(ear ? T('Listening…', 'بسمعك…') : first ? T('One moment', 'لحظة واحدة') : busy ? T('Writing…', 'بكتب…') : Speech ? T('Tap to speak', 'دوس واتكلم') : T('Type your message', 'اكتب رسالتك'));
+  const reads = !!ear?.over; glow?.set({ writing: busy && !first, thinking: first || reads }); glow?.el.classList.toggle('busy', busy); root.dataset.phase = box.dataset.phase = reads ? 'thinking' : ear ? 'listening' : first ? 'thinking' : busy ? 'writing' : 'idle';
+  swapCaption(reads ? T('Writing what you said…', 'بكتب اللي قلته…') : ear ? T('Listening…', 'بسمعك…') : first ? T('One moment', 'لحظة واحدة') : busy ? T('Writing…', 'بكتب…') : Speech || canRecord() ? T('Tap to speak', 'دوس واتكلم') : T('Type your message', 'اكتب رسالتك'));
 }
 function drawAttached() {
   const p = attached.picture, box = $('[data-att]');
@@ -226,43 +226,64 @@ main.addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(
 const micEl = $('[data-mic]');
 const quiet = matchMedia('(pointer: coarse)').matches; // phones give the microphone to one of them only
 let voice = 0;
-const hear = on => { micEl.classList.toggle('on', on); micEl.setAttribute('aria-pressed', String(on)); micEl.setAttribute('aria-label', on ? T('Stop listening', 'وقّف الاستماع') : T('Speak your message', 'اتكلم بدل ما تكتب')); glow?.set({ listening: on }); heard.hidden = !on; heard.textContent = ''; promptEl.classList.toggle('off', on); phase(); };
+const hear = (on, wait = false) => { micEl.classList.toggle('on', on); micEl.setAttribute('aria-pressed', String(on)); micEl.setAttribute('aria-label', on ? T('Stop listening', 'وقّف الاستماع') : T('Speak your message', 'اتكلم بدل ما تكتب')); glow?.set({ listening: on }); if (!wait) { heard.hidden = !on; heard.textContent = ''; promptEl.classList.toggle('off', on); } micEl.disabled = wait; phase(); };
 // what is said, word by word as it is heard; the words are in the message box too
 const heard = $('[data-heard]');
 const hearWords = said => { const w = said.split(/\s+/).filter(Boolean), now = [...heard.children]; now.slice(w.length).forEach(x => x.remove());
   w.forEach((x, i) => { if (now[i]) { if (now[i].textContent !== x + ' ') now[i].textContent = x + ' '; return; } const s = document.createElement('span'); s.className = 't-stream-w'; s.textContent = x + ' '; heard.append(s); void s.offsetHeight; s.classList.add('is-in'); }); heard.scrollTop = heard.scrollHeight; };
-if (!Speech) { micEl.setAttribute('aria-disabled', 'true'); micEl.title = T('This browser cannot turn speech into text. Chrome, Edge and Safari can.', 'المتصفح ده ما بيحوّلش الكلام لنص. Chrome وEdge وSafari بيقدروا.'); }
-// The browser listens for one language at a time and hears nothing in another, so the language has its own button beside the
-// microphone. It starts as Arabic for anyone whose page, browser or last message is Arabic, and remembers the choice.
-const langEl = $('[data-earlang]'), EAR = { ar: ['ar-EG', 'ar-SA', 'ar'], en: ['en-US', 'en-GB', 'en'] };
+// Nobody picks a language. The recording says which one it is (src/voice.js), the browser's own service writes the words as they
+// are said once it knows the language, and what the browser cannot write comes back from the server.
+const TAG = { ar: 'ar-EG', en: 'en-US', fr: 'fr-FR', de: 'de-DE', es: 'es-ES', it: 'it-IT', pt: 'pt-BR', tr: 'tr-TR', ru: 'ru-RU', ja: 'ja-JP', ko: 'ko-KR', zh: 'zh-CN', hi: 'hi-IN', ur: 'ur-PK', fa: 'fa-IR', id: 'id-ID', nl: 'nl-NL', pl: 'pl-PL', uk: 'uk-UA' };
+const near = () => [...new Set([load('ed-ai-ear', ''), arabicHere() ? 'ar' : '', ...(navigator.languages || []).map(l => l.slice(0, 2).toLowerCase()), 'ar', 'en'].filter(l => TAG[l]))].slice(0, 6);
 const arabicHere = () => AR || prefs.language === 'ar' || (navigator.languages || []).some(l => /^ar/i.test(l)) || /[\u0600-\u06FF]/.test(promptEl.value || chat?.turns.at(-1)?.prompt || '');
-let earLang = load('ed-ai-ear', '');
-const earNow = () => earLang || (arabicHere() ? 'ar' : 'en');
-const drawLang = () => { const ar = earNow() === 'ar'; langEl.textContent = ar ? 'عربي' : 'English'; langEl.lang = ar ? 'ar' : 'en'; langEl.setAttribute('aria-label', ar ? T('Listening in Arabic. Press for English', 'بيسمع عربي. دوس للإنجليزي') : T('Listening in English. Press for Arabic', 'بيسمع إنجليزي. دوس للعربي')); };
-if (!Speech) langEl.hidden = true; drawLang();
-let again = false; // the language changed while it was listening: it starts again in the new one
-const listen = (tryAt = 0) => {
-  const before = promptEl.value.replace(/\s+$/, ''), tags = EAR[earNow()]; let final = '', got = false, next = false, told = false;
-  const me = ear = new Speech(); me.lang = tags[tryAt]; me.interimResults = true; me.continuous = !quiet; me.maxAlternatives = 1;
-  me.onresult = e => { got = true; let now = ''; for (let i = e.resultIndex; i < e.results.length; i++) { if (e.results[i].isFinal) final += e.results[i][0].transcript + ' '; else now += e.results[i][0].transcript; } voice = 1; const all = [before, (final + now).replace(/\s+/g, ' ').trim()].filter(Boolean).join(' '); setPrompt(all); hearWords(all); };
-  me.onspeechstart = () => { voice = 1; };
-  me.onerror = e => { if (e.error === 'aborted') return; if (e.error === 'language-not-supported' && tags[tryAt + 1]) { next = true; return; } told = true;
-    toast(e.error === 'not-allowed' ? T('The microphone is not allowed. Allow it for this site in your browser, then try again.', 'الميكروفون مش مسموح. اسمح بيه للموقع ده من المتصفح وجرّب تاني.')
-      : e.error === 'audio-capture' ? T('No microphone was found on this device.', 'مفيش ميكروفون على الجهاز ده.')
-      : e.error === 'network' || e.error === 'service-not-allowed' || e.error === 'language-not-supported' ? T('This browser could not reach its speech service. Try Chrome, and check your connection.', 'المتصفح ده ما قدرش يوصل لخدمة تحويل الكلام. جرّب Chrome، واتأكد من الاتصال.')
-      : e.error === 'no-speech' ? T('Nothing was heard. Speak closer to the microphone, or change the language beside it.', 'ما سمعتش حاجة. قرّب من الميكروفون، أو غيّر اللغة اللي جنبه.') : T('Listening stopped. Try again.', 'الاستماع وقف. جرّب تاني.')); };
-  me.onend = () => { if (ear !== me) return; ear = null; if (next) return listen(tryAt + 1); if (again) { again = false; return listen(); } hear(false); promptEl.focus();
-    if (!got && !told && !stopped) toast(T('Nothing was heard. Check the language beside the microphone.', 'ما سمعتش حاجة. راجع اللغة اللي جنب الميكروفون.')); };
-  stopped = false; try { me.start(); if (!micEl.classList.contains('on')) hear(true); } catch { ear = null; hear(false); }
-};
-let stopped = false;
-langEl.addEventListener('click', () => { earLang = earNow() === 'ar' ? 'en' : 'ar'; keep('ed-ai-ear', earLang); drawLang(); if (ear) { again = true; ear.stop(); } });
-promptEl.addEventListener('input', () => { if (!ear && !earLang) drawLang(); });
+const canRecord = () => voiceUp && !!window.MediaRecorder && !!navigator.mediaDevices?.getUserMedia;
+const NO_VOICE = T('This browser cannot turn speech into text. Chrome, Edge and Safari can.', 'المتصفح ده ما بيحوّلش الكلام لنص. Chrome وEdge وSafari بيقدروا.');
+const MIC_NO = { NotAllowedError: T('The microphone is not allowed. Allow it for this site in your browser, then try again.', 'الميكروفون مش مسموح. اسمح بيه للموقع ده من المتصفح وجرّب تاني.'), NotFoundError: T('No microphone was found on this device.', 'مفيش ميكروفون على الجهاز ده.') };
+const micNo = e => MIC_NO[e?.name] || T('The microphone did not start. Close other programs that use it and try again.', 'الميكروفون ما اشتغلش. اقفل أي برنامج تاني بيستخدمه وجرّب تاني.');
+const b64of = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(blob); });
+const heardIn = async (blob, more) => { const r = await fetch('/api/ai/voice', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ audio: await b64of(blob), near: near(), ...more }), signal: AbortSignal.timeout(25000) }); if (!r.ok) throw new Error('voice ' + r.status); return r.json(); };
+const joined = (...x) => x.map(v => v.trim()).filter(Boolean).join(' ');
+
+async function listen() {
+  const me = ear = { before: promptEl.value, lang: near()[0], sure: '', words: '', chunks: [], asked: false, over: false, spoke: 0, live: null };
+  const write = v => { const all = joined(me.before, v); setPrompt(all); hearWords(all); };
+  // the browser writes while the person speaks; in another language it starts again
+  const live = () => { if (!Speech) return; const it = me.live = new Speech(); let final = ''; it.lang = TAG[me.lang] || me.lang; it.interimResults = true; it.continuous = true;
+    it.onresult = e => { if (me.live !== it) return; let now = ''; for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) final += t + ' '; else now += t; } me.words = (final + now).replace(/\s+/g, ' ').trim(); me.spoke = performance.now(); voice = 1; write(me.words); };
+    it.onerror = e => { me.failed = e.error; if (e.error === 'not-allowed' && !me.rec) { toast(MIC_NO.NotAllowedError); me.told = true; } };
+    it.onend = () => { if (me.live !== it) return; me.live = null; if (!me.over && !me.rec) finish(); };
+    try { it.start(); } catch { me.live = null; } };
+  const quit = () => { const it = me.live; me.live = null; try { it?.abort(); } catch { /* it had ended */ } };
+  const let_go = () => { clearInterval(me.watch); clearTimeout(me.limit); me.stream?.getTracks().forEach(t => t.stop()); me.ctx?.close().catch(() => {}); };
+  const finish = me.finish = async () => { if (me.over) return; me.over = true; hear(false, true); const it = me.live;
+    if (me.rec && me.rec.state !== 'inactive') await new Promise(ok => { me.rec.onstop = ok; me.rec.stop(); });
+    try { it?.stop(); } catch { /* it had ended */ } let_go(); if (it) await new Promise(ok => { const t = setTimeout(ok, 700), was = it.onend; it.onend = () => { was(); clearTimeout(t); ok(); }; }); quit();
+    const blob = me.chunks.length ? new Blob(me.chunks, { type: me.rec.mimeType }) : null; let text = me.words;
+    if (blob && blob.size > 1200 && (me.heard || me.words) && !(me.sure && me.sure === me.lang && me.words && !me.changed)) {
+      try { const r = await heardIn(blob, { language: me.sure, wrote: me.words && !me.changed ? me.lang : '' }); if (r.language && TAG[r.language]) keep('ed-ai-ear', r.language); if (r.text) text = r.text; } catch { /* the browser's own words stay */ } }
+    if (ear !== me) return; ear = null; write(text); hear(false); promptEl.focus(); if (!text && !me.told) toast(T('Nothing was heard. Speak closer to the microphone and try again.', 'ما سمعتش حاجة. قرّب من الميكروفون وجرّب تاني.')); };
+  if (!canRecord()) { live(); hear(true); return; }
+  try { me.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+  catch (e) { ear = null; hear(false); toast(micNo(e)); return; }
+  if (ear !== me) { let_go(); return; }
+  const kind = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find(k => MediaRecorder.isTypeSupported(k));
+  me.rec = new MediaRecorder(me.stream, { ...(kind ? { mimeType: kind } : {}), audioBitsPerSecond: 32000 }); me.rec.ondataavailable = e => { if (e.data.size) me.chunks.push(e.data); }; me.rec.start(500);
+  if (!quiet) live(); hear(true);
+  // how loud it is: the glow follows it, three seconds of speech are enough to know the language, and a long silence ends it
+  me.ctx = new AudioContext(); const an = me.ctx.createAnalyser(), buf = new Float32Array(an.fftSize = 1024); me.ctx.createMediaStreamSource(me.stream).connect(an); let floor = .012;
+  me.watch = setInterval(() => { an.getFloatTimeDomainData(buf); const v = Math.sqrt(buf.reduce((a, x) => a + x * x, 0) / buf.length), now = performance.now(); if (v < floor * 2) floor = Math.max(.004, floor * .97 + v * .03);
+    if (v > Math.max(.014, floor * 2.4)) { me.heard = (me.heard || 0) + 1; me.spoke = now; voice = Math.min(1, .35 + v * 7); }
+    if (!me.asked && me.heard > 20) { me.asked = true; probe(); }
+    if (me.spoke && now - me.spoke > 2800) finish(); }, 100);
+  me.limit = setTimeout(finish, 120000);
+  const probe = async () => { try { const r = await heardIn(new Blob(me.chunks, { type: me.rec.mimeType }), { probe: true }); if (me.over || !r.language) return; me.sure = r.language; if (TAG[r.language]) keep('ed-ai-ear', r.language);
+    if (r.language !== me.lang) { me.lang = r.language; me.changed = true; quit(); me.words = ''; write(''); if (!quiet) live(); } } catch { /* it is asked again at the end */ } };
+}
 micEl.addEventListener('click', () => {
-  if (!Speech) { toast(micEl.title); return; }
-  if (ear) { stopped = true; ear.stop(); return; }
-  drawLang(); listen();
-  if (ear && !load('ed-ai-mic', 0)) { keep('ed-ai-mic', 1); toast(T('Your browser writes what you say. Some browsers send the sound to their own service for that.', 'المتصفح بيكتب اللي بتقوله. بعض المتصفحات بتبعت الصوت لخدمتها عشان تعمل كده.')); }
+  if (ear) { ear.finish?.(); return; }
+  if (!Speech && !canRecord()) { toast(NO_VOICE); return; }
+  listen();
+  if (!load('ed-ai-mic2', 0)) { keep('ed-ai-mic2', 1); toast(T('Speak in any language. The sound is turned into text by Cloudflare and your browser, and is not kept.', 'اتكلم بأي لغة. الصوت بيتحوّل لنص عن طريق Cloudflare والمتصفح، وما بيتحفظش.')); }
 });
 const level = () => { voice *= .97; const t = Date.now(); return Math.max(.08, voice * (.55 + Math.sin(t / 150) * .22 + Math.sin(t / 61) * .12)); };
 

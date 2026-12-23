@@ -10,6 +10,7 @@
 //  - A free model can be asleep for a minute. Auto takes whichever of a group answers soonest, and when none has begun
 //    after a few seconds the second group is asked as well; the first to write is kept and the other is stopped.
 
+import { handleVoice } from './voice.js';
 import { asMessage, needsWeb, searchWeb } from './web.js';
 
 const UPSTREAM = 'https://openrouter.ai/api/v1';
@@ -317,9 +318,10 @@ export function question(body, talk) {
  */
 export async function handleAi(req, env, ctx, path, body, who, site) {
   const { u, owner } = who, { json } = site, configured = !!env.OPENROUTER_API_KEY;
+  if (path === '/api/ai/voice') return handleVoice(req, env, body, who, site);
   if (path === '/api/ai/models' && req.method === 'GET') {
     const [list, use, account] = await Promise.all([configured ? models() : AI_MODELS, usage(env, u, owner), configured ? sharedAllowance(env) : null]);
-    return json({ configured, models: [AUTO, ...list], default: 'auto', limits: { message: LIMITS.lastMessage }, ...use,
+    return json({ configured, voice: !!env.AI, models: [AUTO, ...list], default: 'auto', limits: { message: LIMITS.lastMessage }, ...use,
       sharedOut: account ? account.remaining <= 0 : false, ...(owner && account ? { account } : {}) });
   }
   if (path !== '/api/ai/chat' || req.method !== 'POST') return json({ error: 'not_found' }, 404);

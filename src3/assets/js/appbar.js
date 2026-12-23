@@ -25,12 +25,16 @@ document.addEventListener('click', () => { if (!pop.hidden) menu(false); });
 const dots = $('[data-ab-fold]', bar), head = $('.eds-top,.pd-top,.ft-top,.acx-top') || $('.nav .wrap'), again = dots.cloneNode(true), html = document.documentElement;
 again.classList.add('ab-back'); again.setAttribute('aria-expanded', 'false'); again.setAttribute('aria-label', T('Show the app strip', 'اظهر شريط البرامج')); again.title = again.getAttribute('aria-label'); head?.prepend(again);
 const folded = () => html.classList.contains('ab-off');
-const fold = on => { const h = bar.offsetHeight || 56; if (pop && !pop.hidden) menu(false);
+let moving = null;
+const fold = on => { html.style.overflowAnchor = 'none'; setTimeout(() => { html.style.overflowAnchor = ''; }, 900); const h = bar.offsetHeight || 56; if (pop && !pop.hidden) menu(false);
   if (calm()) html.classList.toggle('ab-off', on);
   else { // the strip slides up under the edge of the window, and the page rises with it as one piece
-    if (!on) html.classList.remove('ab-off'); const up = [{ transform: 'none' }, { transform: `translateY(-${h}px)` }], o = { duration: 320, easing: 'cubic-bezier(.32,.72,0,1)' }, rest = [...bar.parentElement.children].filter(x => x !== bar && !x.matches('script,dialog,.op,.toast,.ed-toast,.goo') && x.getClientRects().length);
-    [bar, ...rest].forEach(x => x.animate(on ? up : [...up].reverse(), o)); if (on) setTimeout(() => html.classList.add('ab-off'), 310); }
-  cookie('ed_bar', on ? 'off' : 'on'); const b = on ? again : dots; setTimeout(() => b.focus({ preventScroll: true }), calm() ? 0 : 330); window.EDSound?.(on ? 'back' : 'open'); };
+    if (!on) html.classList.remove('ab-off'); const up = [{ translate: '0 0' }, { translate: `0 -${h}px` }], o = { duration: 380, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'both' }, rest = [...bar.parentElement.children].filter(x => x !== bar && !x.matches('script,dialog,.op,.toast,.ed-toast,.goo') && x.getClientRects().length);
+    const end = Math.max(0, html.scrollHeight - innerHeight - h), less = on ? h - Math.max(0, scrollY - end) : h, part = [up[0], { translate: `0 -${less}px` }]; // at the foot of a page it can only rise by what is left of it
+    if (!on) [...$$('.ab-i', bar)].filter(x => !x.hidden).forEach((x, i) => x.animate([{ opacity: 0, translate: '0 -16px' }, {}], { duration: 420, delay: 90 + i * 34, easing: 'cubic-bezier(.2,1.3,.4,1)', fill: 'backwards' }));
+    const runs = [bar, ...rest].map(x => { const k = x === bar || x.contains(head) ? up : part; return x.animate(on ? k : [...k].reverse(), o); }); moving?.(); // the strip leaves the layout in the same frame the motion ends, so nothing jumps
+    moving = () => { moving = null; if (on) html.classList.add('ab-off'); runs.forEach(a => a.cancel()); }; const mine = moving; runs[0].finished.then(() => { if (moving === mine) mine(); }, () => {}); }
+  cookie('ed_bar', on ? 'off' : 'on'); const b = on ? again : dots; setTimeout(() => b.focus({ preventScroll: true }), calm() ? 0 : 390); window.EDSound?.(on ? 'back' : 'open'); };
 dots.addEventListener('click', () => fold(true)); again.addEventListener('click', () => fold(false));
 
 // ---------- the apps in the strip: which, and in what order ----------
@@ -90,13 +94,13 @@ const stop = el => { const r = runs.get(el); if (r) r.on = false; };
 addEventListener('pointerdown', e => { let el = box(e.target); while (el) { stop(el); el = box(el.parentElement); } }, true); addEventListener('keydown', e => { if (/^(Page|Home|End|Arrow| )/.test(e.key)) { const el = box(document.activeElement); if (el) stop(el); } }, true);
 
 if (matchMedia('(pointer: coarse)').matches) return;
-const bar = document.createElement('div'), thumb = document.createElement('i'); bar.className = 'sbar'; bar.setAttribute('aria-hidden', 'true'); thumb.innerHTML = '<b></b>'; bar.append(thumb); document.body.append(bar);
+const bar = document.createElement('div'), thumb = document.createElement('i'); bar.className = 'sbar'; bar.setAttribute('aria-hidden', 'true'); thumb.innerHTML = '<b></b><b></b>'; bar.append(thumb); document.body.append(bar);
 let on = null, gone = 0, grab = null, H = 0, h = 0, last = 0, lastAt = 0;
 const size = el => el === html ? { top: document.querySelector('.ab')?.getBoundingClientRect().bottom || 0, h: innerHeight - Math.max(0, document.querySelector('.ab')?.getBoundingClientRect().bottom || 0), x: html.dir === 'rtl' ? 0 : innerWidth } : (r => ({ top: r.top, h: r.height, x: getComputedStyle(el).direction === 'rtl' ? r.left : r.right }))(el.getBoundingClientRect());
 const rest = () => { clearTimeout(gone); gone = setTimeout(() => { if (!grab && !bar.matches(':hover')) bar.classList.remove('on'); }, 1100); };
 const show = el => { const view = el === html ? innerHeight : el.clientHeight, max = el.scrollHeight - view; if (max < 8 || view < 170) return;
   if (el !== on || !bar.classList.contains('on')) { const r = size(el); on = el; H = r.h - 12; bar.style.cssText = `top:${r.top + 6}px;height:${H}px;left:${r.x}px`; bar.classList.toggle('start', getComputedStyle(el).direction === 'rtl'); h = Math.max(44, Math.min(H * .6, H * view / el.scrollHeight)); thumb.style.height = h + 'px'; bar.classList.add('on'); if (el.closest?.('dialog[open]')) el.closest('dialog').append(bar); else if (bar.parentElement !== document.body) document.body.append(bar); }
-  const now = performance.now(), v = Math.min(1, Math.abs(el.scrollTop - lastAt) / Math.max(8, now - last) / 5); last = now; lastAt = el.scrollTop;
+  const now = performance.now(), v = Math.min(1, Math.abs(el.scrollTop - lastAt) / Math.max(8, now - last) / 5); if (Math.abs(el.scrollTop - lastAt) > 1) bar.classList.toggle('up', el.scrollTop < lastAt); last = now; lastAt = el.scrollTop;
   thumb.style.transform = `translateY(${(el.scrollTop / max * (H - h)).toFixed(1)}px) scale(${(1 - v * .25).toFixed(3)},${(1 + v * .12).toFixed(3)})`; rest(); };
 addEventListener('scroll', e => { const el = e.target === document ? html : e.target; if (el.matches?.('textarea,.ab-items')) return; if (el === html && !document.querySelector('.ab')) return; show(el); }, { capture: true, passive: true });
 bar.addEventListener('pointerleave', rest);
