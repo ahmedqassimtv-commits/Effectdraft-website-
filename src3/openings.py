@@ -3,10 +3,10 @@ The film is drawn by the page itself (openings.css), so it starts with the first
 downloads nothing but a photo the app already uses. suite-web.js keeps it up for one play at the first opening of a visit."""
 
 
-def _reel(p, film):
+def _reel(p, film, last=12.5, secs=15):
     """A film that fills the screen. The first time on a browser it plays whole, with Skip and a sound switch; after that, once a
-    visit, only its last seconds, where the name comes together. suite-web.js decides which."""
-    return (f'<video muted playsinline preload="none" data-reel="{p.asset(f"film/{film}.mp4")}" data-tall="{p.asset(f"film/{film}-tall.mp4")}"></video>'
+    visit, only its last seconds, where the name comes together. suite-web.js and opening.js decide which."""
+    return (f'<video muted playsinline preload="none" data-reel="{p.asset(f"film/{film}.mp4")}" data-tall="{p.asset(f"film/{film}-tall.mp4")}" data-last="{last}" data-secs="{secs}"></video>'
             f'<div class="op-bar" data-reelbar hidden><button type="button" class="op-skip" data-reelskip>{p.t("Skip", "تخطّي")}</button>'
             f'<button type="button" class="op-skip op-sound" data-reelsound aria-pressed="false" data-on="{p.t("Turn sound on", "شغّل الصوت")}" data-off="{p.t("Turn sound off", "أوقف الصوت")}" aria-label="{p.t("Turn sound on", "شغّل الصوت")}">'
             '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button></div>')
@@ -45,14 +45,16 @@ def _pdfdraft(p):
 
 
 def _draftfonts(p):
-    """Letters of both scripts go by on their guides, then one word is set and measured in the middle."""
-    rows = ('ع A ك R ه g', 'Q ش S ي & م', 'a غ R ق ؟ B', 'ج e لا G ص k', 'M ح y ئ T و')
-    ink = ('#1b1038', '#fff', '#E4F25A', '#FFB3D9', '#1b1038', '#fff')
-    row = lambda r, i: f'<div class="op-gl r{i}">' + ''.join(f'<b style="color:{ink[(k + i * 2) % 6]};font-weight:{(400, 700, 900)[(k + i) % 3]}">{c}</b>' for k, c in enumerate((r + ' ' + r).split())) + '</div>'
-    return ''.join(row(r, i) for i, r in enumerate(rows)) + '<s class="g1"></s><s class="g2"></s><s class="g3"></s>'
+    """One letter is drawn, gets its weights and tries on ten typefaces (src3/film/fonts.js)."""
+    return _reel(p, 'draft-fonts-1', 10.9, 13)
 
 
-FILMS = {'draftfonts': _draftfonts, 'home': _home, 'draftai': _draftai, 'quickdraft': _quickdraft, 'fotodraft': _fotodraft, 'pdfdraft': _pdfdraft}
+def _story(p):
+    """What EffectDraft is and how it began, in the language of the page (src3/film/story.js)."""
+    return _reel(p, f'our-story-1-{p.L}', 26.4, 29.4)
+
+
+FILMS = {'story': _story, 'draftfonts': _draftfonts, 'home': _home, 'draftai': _draftai, 'quickdraft': _quickdraft, 'fotodraft': _fotodraft, 'pdfdraft': _pdfdraft}
 
 
 def opening(p, app, icon, cls=''):

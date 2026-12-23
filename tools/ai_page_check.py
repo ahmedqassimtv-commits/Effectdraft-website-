@@ -33,8 +33,13 @@ async def person(b, lang, w, h):
     last = lambda: g.locator('.st-turn').last
     async def write(text): await g.fill('[data-prompt]', text)
     async def done(): await g.wait_for_selector('[data-gen]:not(.stop)', timeout=15000); await g.wait_for_timeout(120)
+    async def press():
+        # a slow machine shows the new answer a moment later: done() asked before that would read the one above it
+        n = await g.locator('.st-turn').count(); await g.click('[data-gen]')
+        try: await g.wait_for_function('n => document.querySelectorAll(".st-turn").length > n || document.querySelector("[data-gen].stop")', arg=n, timeout=2500)
+        except Exception: pass
     async def send(text, wait=True):
-        await write(text); await g.click('[data-gen]')
+        await write(text); await press()
         if wait: await done()
     async def words(): return (await last().locator('.st-body').last.inner_text()).strip()
     async def answers(): return await g.locator('.st-turn').count()
@@ -60,7 +65,7 @@ async def person(b, lang, w, h):
     await g.evaluate("document.querySelector('[data-view=generate]').scrollTop=0"); await g.wait_for_timeout(500)
     check(say('reading above is not disturbed'), await g.evaluate("document.querySelector('[data-view=generate]').scrollTop") < 5)
     check(say('a button leads back to the end'), await g.locator('[data-jump]').is_visible()); await g.click('[data-jump]')
-    await g.click('[data-gen]'); await done(); t = await words()
+    await press(); await done(); t = await words()
     check(say('Stop keeps what was written'), t.startswith('word') and len(t) < 1500, t[:80])
 
     await send('busy now'); check(say('busy models are passed over'), await words() in ('Here now.',) or await last().locator('.bad').count() == 1, await words())
@@ -87,7 +92,7 @@ async def person(b, lang, w, h):
     px = await g.evaluate("(async()=>{const c=document.createElement('canvas');c.width=c.height=40;c.getContext('2d').fillRect(0,0,20,20);return [...new Uint8Array(await (await new Promise(r=>c.toBlob(r))).arrayBuffer())]})()")
     await g.set_input_files('[data-file]', {'name': 'p.png', 'mimeType': 'image/png', 'buffer': bytes(px)}); await g.wait_for_selector('.st-chip.pic')
     check(say('models that cannot see are switched off'), await g.locator('[data-models] [disabled]').count() == 4)
-    await g.click('[data-gen]'); await done(); check(say('a picture with files is sent'), await words() == 'A picture I can see.' and await last().locator('.st-qf').count() == 2, await words())
+    await press(); await done(); check(say('a picture with files is sent'), await words() == 'A picture I can see.' and await last().locator('.st-qf').count() == 2, await words())
     await send('how many?'); check(say('and talked about'), await words() == 'You wrote 2 messages.', await words())
     await g.reload(); await g.wait_for_timeout(800); await g.click('[data-nav=history]'); await g.locator('[data-chat]').first.click()
     check(say('everything is there after a reload'), await answers() == 2)
@@ -98,7 +103,11 @@ async def person(b, lang, w, h):
     await c.clear_cookies(); await last().locator('[data-again]').click(); await done(); check(say('and the message goes through after it'), await last().locator('.bad').count() == 0)
 
     # the web
-    await g.evaluate("fetch('/api/newday').then(r=>r.text())"); await g.click('[data-new]'); await send('latest news'); check(say('an answer from the web names its sources'), await last().locator('.st-src a').count() == 3 and await last().locator('.st-cite').count() == 2 and await last().locator('.st-cite').first.get_attribute('href') == 'https://news.example.com/models/new')
+    await g.evaluate("fetch('/api/newday').then(r=>r.text())"); await g.click('[data-new]'); await send('latest news')
+    try:
+        await last().locator('.st-src a').nth(2).wait_for(timeout=8000); await last().locator('.st-cite').nth(1).wait_for(timeout=8000); await done()
+    except Exception: pass
+    check(say('an answer from the web names its sources'), await last().locator('.st-src a').count() == 3 and await last().locator('.st-cite').count() == 2 and await last().locator('.st-cite').first.get_attribute('href') == 'https://news.example.com/models/new', await last().inner_text())
     # two models
     if phone: await g.click('[data-sideopen]')
     await g.check('[data-compare]')

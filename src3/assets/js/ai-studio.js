@@ -335,8 +335,9 @@ async function messagesUpTo(c, turn, slot) {
 /** Writes one answer into `a`. `before` is what is already there when an answer is continued. */
 async function write(c, t, slot, a, ask, signal, before = '') {
   window.EDSound?.('send');
-  let frame = 0;
-  const paint = () => { frame = 0; if (c !== chat) return; const n = feed.querySelector(`[data-aid="${a.id}"]`); if (!n) return;
+  let frame = 0, over = false;
+  // a paint already handed to the browser must not land on the finished answer: it would take its sources and notes away
+  const paint = () => { frame = 0; if (over || c !== chat) return; const n = feed.querySelector(`[data-aid="${a.id}"]`); if (!n) return;
     n.querySelector('.st-body').innerHTML = cited(format(a.text), a); if (follow) toEnd(); };
   const later = () => { frame ||= setTimeout(() => requestAnimationFrame(paint), a.text.length > 6000 ? 160 : 50); };
   const sub = s => { if (c === chat) { const n = feed.querySelector(`[data-aid="${a.id}"] [data-sub]`); if (n) n.textContent = s; } };
@@ -356,7 +357,7 @@ async function write(c, t, slot, a, ask, signal, before = '') {
     if (before) { Object.assign(a, { text: before.trimEnd(), state: 'done', cut: true }); toast(errorText(code, e.info)); }
     else Object.assign(a, { text: '', state: 'error', error: code, info: { maxChars: e.info?.maxChars, retryAfter: e.info?.retryAfter, verifyUrl: e.info?.verifyUrl } });
     if (code === 'ai_not_configured') configured = false;
-  } finally { clearTimeout(frame); delete a.step; delete a.since; }
+  } finally { over = true; clearTimeout(frame); delete a.step; delete a.since; }
 }
 const style = () => ({ length: prefs.length, tone: prefs.tone, language: prefs.language, web: prefs.web });
 /** Runs the answers of one turn together, with one Stop for all of them. */
