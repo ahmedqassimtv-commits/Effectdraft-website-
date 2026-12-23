@@ -21,11 +21,11 @@ if (reel && first) playing = new Promise(done => { const K = `ed-reel-2-${op.dat
   if (navigator.connection?.saveData) whole = false;
   const end = () => { clearTimeout(slow); removeEventListener('keydown', key, true); done(); setTimeout(() => { reel.pause(); reel.removeAttribute('src'); reel.load(); }, 700); }, key = e => { if (e.key === 'Escape') end(); };
   let slow = setTimeout(end, 3500); // a slow line never holds the page back
-  reel.addEventListener('playing', () => { clearTimeout(slow); slow = setTimeout(end, (whole ? 15 : 2.6) * 1000 + 1500); op.setAttribute('aria-hidden', 'false'); if (whole) bar.hidden = false; }, { once: true });
+  reel.addEventListener('playing', () => { clearTimeout(slow); slow = setTimeout(end, (whole ? +reel.dataset.secs : reel.dataset.secs - reel.dataset.last) * 1000 + 1600); op.setAttribute('aria-hidden', 'false'); if (whole) bar.hidden = false; }, { once: true });
   // browsers only start a film without sound; the switch beside Skip turns it on, and does not end the film
   sound.addEventListener('click', e => { e.stopPropagation(); reel.muted = !reel.muted; sound.setAttribute('aria-pressed', String(!reel.muted)); sound.setAttribute('aria-label', reel.muted ? sound.dataset.on : sound.dataset.off); });
   reel.addEventListener('ended', end); reel.addEventListener('error', end); op.addEventListener('click', end); addEventListener('keydown', key, true);
-  if (!whole) reel.addEventListener('loadedmetadata', () => { reel.currentTime = 12.5; }, { once: true });
+  if (!whole) reel.addEventListener('loadedmetadata', () => { reel.currentTime = +reel.dataset.last; }, { once: true });
   const size = to => reel.dataset.reel.replace(/\.mp4$/, to + '.mp4'); reel.src = innerHeight > innerWidth ? reel.dataset.tall : innerWidth < 900 ? size('-phone') : innerWidth * devicePixelRatio > 1500 && !(navigator.connection?.downlink < 5) ? size('-wide') : reel.dataset.reel; reel.play().catch(end); });
 const ready = () => playing ? playing.then(() => { root.classList.add('ready'); still(); }) : setTimeout(() => { root.classList.add('ready'); still(); }, first ? Math.max(0, OPENING - performance.now()) : 0);
 setTimeout(ready, OPENING);
