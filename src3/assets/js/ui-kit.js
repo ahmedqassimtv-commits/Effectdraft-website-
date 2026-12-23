@@ -327,6 +327,11 @@ document.querySelectorAll('input[type=range]').forEach(fillOf); document.addEven
     if (k) a.textContent = small ? T('Download', 'نزّل') : T('Download ' + name, 'نزّل ' + name); else { a.append(...x.childNodes); const s = a.querySelector('small'); if (s) s.textContent = T('Download', 'نزّل'); }
     a.addEventListener('click', () => told(name, k)); x.previousElementSibling?.matches('.eds-soon') && x.previousElementSibling.remove(); x.replaceWith(a); }); }).catch(() => {}); })();
 
+// ---------- the dot on the account's picture ----------
+const net = () => { const on = navigator.onLine, h = document.documentElement; if (on) delete h.dataset.net; else h.dataset.net = 'off';
+  document.querySelectorAll('.edh-avwrap>.edh-av,.me-btn').forEach(b => { b.dataset.label ??= b.getAttribute('aria-label') || ''; if (b.dataset.label) b.setAttribute('aria-label', b.dataset.label + (on ? '' : T(', offline', '، مفيش إنترنت'))); }); };
+addEventListener('online', net); addEventListener('offline', net); if (!navigator.onLine) net();
+
 // ---------- silent films inside a card: they load and play only while they are on the screen ----------
 const reel = still ? null : new IntersectionObserver(all => { for (const { target: v, isIntersecting: on } of all) { if (on && !calm()) { if (!v.src) v.src = innerWidth < 700 || navigator.connection?.saveData ? v.dataset.film.replace(/\.mp4$/, '-phone.mp4') : v.dataset.film; v.play().catch(() => {}); } else v.pause(); } }, { threshold: .25 });
 const films = (at = document) => at.querySelectorAll('video[data-film]').forEach(v => { v.muted = true; reel?.observe(v); }); films();

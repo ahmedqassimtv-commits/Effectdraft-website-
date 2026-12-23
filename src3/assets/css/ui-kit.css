@@ -201,3 +201,10 @@ html:not([data-less-motion]) .eds-main :is(.mw,.ap-card,.cr-card,.eds-tile,.fl-c
 .get-n ol{margin:12px 0 0;padding:0;list-style:none;counter-reset:g;display:grid;gap:10px}.get-n li{display:grid;grid-template-columns:26px 1fr;gap:10px;align-items:start;font-size:14.500px;line-height:1.7;color:#c9c9d1;counter-increment:g}.get-n li::before{content:counter(g);display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#74AAFF26;color:#9cc4ff;font-weight:700;font-size:13px}
 .get-n button{position:absolute;top:12px;inset-inline-end:12px;width:36px;height:36px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;background:#ffffff12;color:#fff;cursor:pointer}.get-n button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 @media (prefers-reduced-motion:reduce){.get-n{animation:none}}
+/* the dot on the account's picture: green while this device is connected, hollow grey when it is not (saving to the cloud waits) */
+.edh-avwrap,.me-btn{position:relative}
+.edh-avwrap>.edh-av,.me .me-btn{overflow:visible;position:relative}:is(.edh-avwrap>.edh-av,.me-btn) img{border-radius:50%}
+.edh-avwrap>.edh-av::after,.me-btn::after{content:"";position:absolute;z-index:1;bottom:-1px;inset-inline-end:-1px;width:9px;height:9px;box-sizing:border-box;border-radius:50%;background:#4fd08a;box-shadow:0 0 0 2px var(--dot-ring,#1a1a1b);transition:background-color .25s,scale .35s cubic-bezier(.3,1.5,.5,1);pointer-events:none}
+.me-btn::after{--dot-ring:var(--bg)}
+html[data-net=off] :is(.edh-avwrap>.edh-av,.me-btn)::after{background:#1a1a1b;border:2px solid #9a9aa2;scale:1.1}
+@media(prefers-reduced-motion:reduce){.edh-avwrap>.edh-av::after,.me-btn::after{transition:none}}
