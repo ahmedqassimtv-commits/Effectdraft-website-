@@ -97,7 +97,7 @@ async def main(pages):
         b = await pw.chromium.launch(executable_path=CHROME)
         async def size(lang, w):
             c = await b.new_context(viewport={'width': w, 'height': 900 if w > 800 else 800}, reduced_motion='reduce')
-            api = lambda r: r.fulfill(json={'user': {'mustSign': '/account/agreement/' in r.request.headers.get('referer', ''), 'name': 'Ahmed Mahdy', 'email': 'ahmed@example.com', 'plan': 'Free'}, 'files': [], 'models': []})
+            api = lambda r: r.fulfill(json={'user': {'mustSign': '/account/agreement/' in r.request.headers.get('referer', ''), 'name': 'Ahmed Abdelrahman Mahdy', 'email': 'ahmed.abdelrahman.mahdy@example.com', 'plan': 'Free'}, 'files': [], 'models': []})
             await c.route('**/api/**', api)
             for p in pages:
                 g = await c.new_page()
