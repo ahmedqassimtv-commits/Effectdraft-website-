@@ -908,4 +908,4 @@ a.cr-card:hover .cr-art{outline:0}
 
 /* the grey shapes go for good once the page is ready: hidden animations still cost battery */
 .edh.ready .sk,.edh.ready .sk *{animation:none!important}
-.pd-top .pd-search.open{z-index:51}.pd-top:has(.pd-search.open) .eds-acts{position:relative;z-index:52}
+.pd-top .pd-search.open{z-index:51}
