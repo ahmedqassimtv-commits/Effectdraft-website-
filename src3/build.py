@@ -464,8 +464,7 @@ def home(L):
 <p class="lead reveal">{t("New apps, films and releases, on whichever one you already use.", "البرامج والأفلام والإصدارات الجديدة، على المنصة اللي بتستخدمها.")}</p>
 <ul class="fl reveal">{"".join(f'<li><a href="{u}" target="_blank" rel="me noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{SIGNS[k]}"/></svg><bdi>{n}</bdi></a></li>' for k, n, u in SOCIAL)}</ul>
 <div class="row reveal" style="margin-top:20px">{p.more(t("Edit our posts, logo and banners in QuickDraft", "عدّل منشوراتنا واللوجو والبانرات في QuickDraft"), p.web_app("quickdraft", "editor") + "?template=ed-hello")}</div>
-<div class="ff reveal"><video muted loop playsinline preload="none" poster="{p.asset("img/every-effect-film.jpg")}" data-film="{p.asset("film/every-effect-1.mp4")}" width="1920" height="1080" aria-label="{t("The EffectDraft film: a cat, a crocodile and birds become the letters of the name", "فيلم EffectDraft: قطة وتمساح وطيور بيتحولوا لحروف الاسم")}"></video>
-<button type="button" class="ff-sound" aria-pressed="false" data-filmsound data-on="{t("Turn sound on", "شغّل الصوت")}" data-off="{t("Turn sound off", "أوقف الصوت")}" aria-label="{t("Turn sound on", "شغّل الصوت")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button></div>
+<img class="reveal" src="{p.asset("brand/social-wall.jpg")}" alt="{t("The EffectDraft E standing among 3D shapes: ribbons, chrome, glass and the app icons", "حرف E بتاع EffectDraft وسط أشكال ثلاثية الأبعاد: شرايط وكروم وزجاج وأيقونات التطبيقات")}" loading="lazy" width="2400" height="800">
 </div>
 </section>
 </main>

@@ -15,9 +15,9 @@ const first = (() => { if (!op || document.prerendering || matchMedia('(prefers-
   try { const k = 'ed-open-' + op.dataset.opening; if (sessionStorage.getItem(k)) return false; sessionStorage.setItem(k, '1'); return true; } catch { return false; } })();
 // the opening's own drawing keeps moving in the file: once it is out of sight it is stopped, or every frame after it costs a layout
 const still = () => setTimeout(() => op && op.querySelectorAll('svg').forEach(v => v.pauseAnimations && v.pauseAnimations()), 600);
-// Draft AI opens with its film: whole the first time on this browser (Skip, a click or Escape ends it), its last seconds after that
+// EffectDraft Suite and Draft AI open with their film: whole the first time on this browser (Skip, a click or Escape ends it), its last seconds after that
 const reel = $('[data-reel]', op || root); let playing = null;
-if (reel && first) playing = new Promise(done => { const K = 'ed-reel-1', bar = $('[data-reelbar]'), sound = $('[data-reelsound]'); let whole = true; try { whole = !localStorage.getItem(K); localStorage.setItem(K, '1'); } catch { /* it plays whole again */ }
+if (reel && first) playing = new Promise(done => { const K = `ed-reel-2-${op.dataset.opening}`, bar = $('[data-reelbar]'), sound = $('[data-reelsound]'); let whole = true; try { whole = !localStorage.getItem(K); localStorage.setItem(K, '1'); } catch { /* it plays whole again */ }
   if (navigator.connection?.saveData) whole = false;
   const end = () => { clearTimeout(slow); removeEventListener('keydown', key, true); done(); setTimeout(() => { reel.pause(); reel.removeAttribute('src'); reel.load(); }, 700); }, key = e => { if (e.key === 'Escape') end(); };
   let slow = setTimeout(end, 3500); // a slow line never holds the page back

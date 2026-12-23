@@ -16,7 +16,7 @@ async def main():
     def ok(c, name, more=''):
         nonlocal bad; bad += not c; print('ok  ' if c else 'BAD ', name, '' if c else more)
     async with async_playwright() as pw:
-        b = await pw.chromium.launch(executable_path=CHROME); c = await b.new_context(viewport={'width': 1320, 'height': 820}); await c.add_cookies([{'name': 'ed_in', 'value': '1', 'url': SITE}])
+        b = await pw.chromium.launch(executable_path=CHROME); c = await b.new_context(viewport={'width': 1320, 'height': 820}); await c.add_cookies([{'name': 'ed_in', 'value': '1', 'url': SITE}]); await c.add_init_script("try { sessionStorage.setItem('ed-open-home', '1') } catch {}")
         await c.route('**/api/**', lambda r: r.fulfill(json={'user': {'name': 'Ahmed M', 'email': 'a@example.com', 'plan': 'Free'}, 'files': [], 'models': [], 'configured': True}))
         async def page(p):
             g = await c.new_page(); g.on('pageerror', lambda e: ok(False, p + ' script', str(e)[:160])); await g.goto(SITE + p); await g.wait_for_timeout(1600); await g.evaluate("document.querySelectorAll('.wn,.op').forEach(e=>e.remove())"); return g
