@@ -15,7 +15,17 @@ const first = (() => { if (!op || document.prerendering || matchMedia('(prefers-
   try { const k = 'ed-open-' + op.dataset.opening; if (sessionStorage.getItem(k)) return false; sessionStorage.setItem(k, '1'); return true; } catch { return false; } })();
 // the opening's own drawing keeps moving in the file: once it is out of sight it is stopped, or every frame after it costs a layout
 const still = () => setTimeout(() => op && op.querySelectorAll('svg').forEach(v => v.pauseAnimations && v.pauseAnimations()), 600);
-const ready = () => setTimeout(() => { root.classList.add('ready'); still(); }, first ? Math.max(0, OPENING - performance.now()) : 0);
+// Draft AI opens with its film: whole the first time on this browser (Skip, a click or Escape ends it), its last seconds after that
+const reel = $('[data-reel]', op || root); let playing = null;
+if (reel && first) playing = new Promise(done => { const K = 'ed-reel-1', skip = $('[data-reelskip]'); let whole = true; try { whole = !localStorage.getItem(K); localStorage.setItem(K, '1'); } catch { /* it plays whole again */ }
+  if (navigator.connection?.saveData) whole = false;
+  const end = () => { clearTimeout(slow); removeEventListener('keydown', key, true); done(); setTimeout(() => { reel.pause(); reel.removeAttribute('src'); reel.load(); }, 700); }, key = e => { if (e.key === 'Escape') end(); };
+  let slow = setTimeout(end, 3500); // a slow line never holds the page back
+  reel.addEventListener('playing', () => { clearTimeout(slow); slow = setTimeout(end, (whole ? 15 : 2.6) * 1000 + 1500); op.setAttribute('aria-hidden', 'false'); if (whole) skip.hidden = false; }, { once: true });
+  reel.addEventListener('ended', end); reel.addEventListener('error', end); op.addEventListener('click', end); addEventListener('keydown', key, true);
+  if (!whole) reel.addEventListener('loadedmetadata', () => { reel.currentTime = 12.5; }, { once: true });
+  const size = to => reel.dataset.reel.replace(/\.mp4$/, to + '.mp4'); reel.src = innerHeight > innerWidth ? reel.dataset.tall : innerWidth < 900 ? size('-phone') : innerWidth * devicePixelRatio > 1500 && !(navigator.connection?.downlink < 5) ? size('-wide') : reel.dataset.reel; reel.play().catch(end); });
+const ready = () => playing ? playing.then(() => { root.classList.add('ready'); still(); }) : setTimeout(() => { root.classList.add('ready'); still(); }, first ? Math.max(0, OPENING - performance.now()) : 0);
 setTimeout(ready, OPENING);
 // signed in a moment ago on this tab: the page shows at once and its names arrive after; the server still decides
 try { if (!first && sessionStorage.getItem('ed-in')) root.classList.add('ready'); } catch { /* wait for the answer */ }
@@ -79,28 +89,30 @@ if (out) out.addEventListener('click', () => fetch('/api/auth/signout', { method
   .finally(() => { try { localStorage.removeItem('ed-me'); localStorage.removeItem('ed-waitlist'); } catch {}
     location.href = 'https://effectdraft.com/'; }));
 
-// search popup: results as you type, quick actions when empty, arrows + Enter, Ctrl K
+// Search: the field grows into a panel (hub.css). Empty, it offers the apps and a row of quick actions; typing narrows both and
+// adds pages. Arrows, Enter, Escape and Ctrl K work, and nothing typed leaves the page.
 const indexEl = $('#edh-index');
 let INDEX = []; try { INDEX = JSON.parse(indexEl ? indexEl.textContent : '[]'); } catch {}
-const searchInput = $('[data-search]'), searchPop = $('[data-search-pop]');
+const searchInput = $('[data-search]'), searchPop = $('[data-search-pop]'), searchWrap = searchInput?.closest('.eds-searchwrap');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let sel = -1, shown = [];
+const plain = x => x.toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').trim();
+let sel = -1;
+const hits = () => $$('[data-sp]', searchPop);
+const choose = i => { const a = hits(); if (!a.length) { sel = -1; searchInput.removeAttribute('aria-activedescendant'); return; } sel = (i + a.length) % a.length; a.forEach((el, k) => { el.classList.toggle('sel', k === sel); el.id = 'sp-' + k; el.setAttribute('aria-selected', String(k === sel)); }); a[sel].scrollIntoView({ block: 'nearest', inline: 'nearest' }); searchInput.setAttribute('aria-activedescendant', 'sp-' + sel); };
+const appIcon = r => { const s = searchWrap.querySelector('template')?.content.querySelector(`[data-spi="${r.i}"]`); return s ? s.innerHTML : ''; };
 function renderSearch(q) {
   if (!searchPop) return;
-  pops.forEach(p => p.set(false));
-  q = q.trim().toLowerCase();
-  shown = q ? INDEX.filter(r => (r.t + ' ' + r.s).toLowerCase().includes(q)).slice(0, 9)
-            : INDEX.filter(r => r.k === 'pdf' || r.k === 'quick').slice(0, 6);
-  sel = shown.length ? 0 : -1;
-  searchPop.innerHTML = (q ? '' : '<p class="edh-sp-h">' + T('Quick actions', 'إجراءات سريعة') + '</p>') +
-    (shown.length ? shown.map((r, i) =>
-      '<a class="edh-sp-i' + (i === sel ? ' sel' : '') + '" href="' + esc(r.h) + '" data-sp="' + i + '">' +
-      '<span class="edh-sp-dot" style="background:' + esc(r.c || '#74AAFF') + '"></span>' +
-      '<span class="edh-sp-t"><b>' + esc(r.t) + '</b><span>' + esc(r.s) + '</span></span>' +
-      '<span class="edh-sp-k">' + esc({ app: T('App', 'تطبيق'), pdf: 'PDFDraft', quick: 'QuickDraft', page: T('Page', 'صفحة') }[r.k] || '') + '</span></a>').join('')
-      : '<p class="edh-sp-none">' + T('Nothing matches that yet. Try an app name, or "merge".', 'مفيش حاجة مطابقة لسه. جرّب اسم تطبيق، أو «ادمج».') + '</p>');
-  searchPop.hidden = false;
+  q = plain(q); const words = q.split(/\s+/).map(w => w.length > 4 ? w.replace(/^ال/, '').replace(/(ات|ه)$/, '') : w.length > 3 ? w.replace(/ه$/, '') : w).filter(Boolean), fit = r => { const x = plain(r.t + ' ' + r.s); return words.every(w => x.includes(w)); }, near = (a, b) => plain(b.t).startsWith(q) - plain(a.t).startsWith(q);
+  const all = q ? INDEX.filter(fit).sort(near) : INDEX, inPdf = searchWrap?.classList.contains('pd-search'), tools = inPdf ? all.filter(r => r.k === 'pdf').slice(0, 7) : [], apps = inPdf ? (q ? all.filter(r => r.k === 'app').slice(0, 2) : []) : q ? all.filter(r => r.k === 'app').slice(0, 4) : ['draftai', 'quickdraft', 'fotodraft', 'pdfdraft'].map(k => INDEX.find(r => r.i === k)).filter(Boolean);
+  const quick = inPdf ? [] : all.filter(r => r.k === 'pdf' || r.k === 'quick').sort((a, b) => q ? 0 : (a.k === 'pdf') - (b.k === 'pdf')).slice(0, q ? 8 : 14), pages = q ? all.filter(r => r.k === 'page').slice(0, 5) : [];
+  const row = r => `<a class="sp-a" role="option" data-sp href="${esc(r.h)}">${r.i ? `<i>${appIcon(r)}</i>` : r.g ? `<i class="pg" style="color:${esc(r.c)}">${r.g}</i>` : '<i class="pg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.500h7l4.500 4.500v12.500H7zM14 3.500V8h4.500"/></svg></i>'}<span><b>${esc(r.t)}</b><small>${esc(r.s)}</small></span><em>${r.i ? esc(r.w) : T('Go', 'افتح')}</em></a>`;
+  searchPop.innerHTML = (tools.length ? `<p class="sp-h">${T('PDF tools', 'أدوات PDF')}</p>${tools.map(row).join('')}` : '') + (apps.length ? `<p class="sp-h">${T('Apps', 'البرامج')}</p>${apps.map(row).join('')}` : '') + (pages.length ? `<p class="sp-h">${T('Pages', 'صفحات')}</p>${pages.map(row).join('')}` : '')
+    + (quick.length ? `<div class="sp-q"><p class="sp-h">${T('Quick actions', 'إجراءات سريعة')}<a href="${esc(searchPop.dataset.all)}">${T('View all', 'شوف الكل')}</a></p><div class="sp-row">${quick.map(r => `<a class="sp-c" role="option" data-sp href="${esc(r.h)}" style="--c:${esc(r.c)}">${r.g || ''}<span>${esc(r.t)}</span></a>`).join('')}</div></div>` : '')
+    + (tools.length + apps.length + pages.length + quick.length ? '' : '<p class="edh-sp-none">' + T('Nothing matches that yet. Try an app name, or "merge".', 'مفيش حاجة مطابقة. جرّب اسم برنامج، أو «ادمج».') + '</p>');
+  if (q) choose(0); else { sel = -1; searchInput.removeAttribute('aria-activedescendant'); }
 }
+const openSearch = on => { if (!searchWrap || searchWrap.classList.contains('open') === on) return; if (on) { pops.forEach(p => p.set(false)); renderSearch(searchInput.value); searchPop.hidden = false; void searchPop.offsetWidth; window.EDSound?.('open'); }
+  searchWrap.classList.toggle('open', on); searchInput.setAttribute('aria-expanded', String(on)); if (!on) setTimeout(() => { if (!searchWrap.classList.contains('open')) searchPop.hidden = true; }, 260); };
 let cat = 'all';
 function filterApps(q) {
   const cards = $$('[data-applist] [data-cat]'); if (!cards.length) return;
@@ -110,18 +122,17 @@ function filterApps(q) {
   const em = $('[data-empty]'); if (em) em.hidden = cards.some(c => !c.hidden);
 }
 if (searchInput && searchPop) {
-  searchInput.addEventListener('focus', () => renderSearch(searchInput.value));
-  searchInput.addEventListener('input', () => { renderSearch(searchInput.value); filterApps(searchInput.value); });
-  searchInput.addEventListener('keydown', e => {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault();
-      sel = Math.max(0, Math.min(shown.length - 1, sel + (e.key === 'ArrowDown' ? 1 : -1)));
-      $$('[data-sp]', searchPop).forEach((el, i) => el.classList.toggle('sel', i === sel)); }
-    else if (e.key === 'Enter' && shown[sel]) { e.preventDefault(); location.href = shown[sel].h; }
-    else if (e.key === 'Escape') searchPop.hidden = true;
+  searchInput.addEventListener('focus', () => openSearch(true)); searchInput.addEventListener('click', () => openSearch(true));
+  searchInput.addEventListener('input', () => { openSearch(true); renderSearch(searchInput.value); filterApps(searchInput.value); });
+  searchWrap.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); choose(sel + (e.key === 'ArrowDown' ? 1 : sel < 0 ? 0 : -1)); }
+    else if (e.key === 'Enter' && e.target === searchInput && !e.isComposing) { e.preventDefault(); hits()[Math.max(0, sel)]?.click(); }
+    else if (e.key === 'Escape') { if (searchInput.value) { searchInput.value = ''; renderSearch(''); filterApps(''); } openSearch(false); searchInput.blur(); }
   });
-  document.addEventListener('click', e => { if (!searchPop.contains(e.target) && e.target !== searchInput) searchPop.hidden = true; });
+  searchWrap.addEventListener('focusout', e => { if (e.relatedTarget && !searchWrap.contains(e.relatedTarget)) openSearch(false); });
+  document.addEventListener('pointerdown', e => { if (!searchWrap.contains(e.target)) openSearch(false); });
   document.addEventListener('keydown', e => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); searchInput.focus(); searchInput.select(); }
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK' && searchInput.offsetParent) { e.preventDefault(); searchInput.focus(); searchInput.select(); }
   });
   const q0 = new URLSearchParams(location.search).get('q');
   if (q0) { searchInput.value = q0; filterApps(q0); }

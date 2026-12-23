@@ -6,6 +6,15 @@ const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const AR = document.documentElement.lang === 'ar';
 const CONFIG = { waitlistEndpoint: '/api/waitlist' }; // set to your form endpoint on effectdraft.com
 window.ED = { $, $$, still, AR };
+// Where to go after signing in or signing the agreement. "next" is a short name from this list, never an address,
+// so a link can not send anybody to another site. The server (src/gate.js) uses the same names.
+window.ED.nextUrl = n => {
+  const at = (host, path = '') => 'https://' + host + 'effectdraft.com/' + (AR ? 'ar/' : '') + path;
+  const to = { home: ['', 'home/'], 'home-apps': ['', 'home/apps/'], 'home-files': ['', 'home/files/'], 'home-benefits': ['', 'home/benefits/'], 'home-discover': ['', 'home/discover/'],
+    create: ['', 'create/'], account: ['account.'], fonts: ['fonts.'], downloads: ['get.'],
+    pdf: ['pdf.'], ai: ['ai.'], quick: ['quick.'], 'quick-editor': ['quick.', 'editor'], foto: ['foto.'] };
+  return Object.hasOwn(to, n || '') ? at(...to[n]) : '';
+};
 
 // selection colours: never the browser's plain blue, and never one colour
 // for the whole site — every heading, paragraph, link and field takes the
@@ -175,9 +184,9 @@ $$('[data-count]').forEach(el => cnt.observe(el));
 const TS_KEY='0x4AAAAAAG0iZz5RVyccHuoj'; let tsLoad=null;
 const turnstileToken=form=>new Promise((resolve,reject)=>{
   if(!tsLoad) tsLoad=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';sc.async=true;sc.onload=res;sc.onerror=rej;document.head.append(sc);});
-  tsLoad.then(()=>{ let box=form.querySelector('.ed-ts'); if(!box){box=document.createElement('div');box.className='ed-ts';form.append(box);}
+  tsLoad.then(()=>{ let box=form.querySelector('.ed-ts'); if(!box){box=document.createElement('div');box.className='ed-ts';const go=form.querySelector('[type=submit],button:not([type=button])');if(go)go.before(box);else form.append(box);}
     if(box.dataset.id) turnstile.reset(box.dataset.id);
-    box.dataset.id=turnstile.render(box,{sitekey:TS_KEY,theme:'dark',language:AR?'ar':'en',callback:resolve,'error-callback':()=>reject(new Error('captcha')),'expired-callback':()=>{}});
+    box.dataset.id=turnstile.render(box,{sitekey:TS_KEY,theme:document.documentElement.dataset.theme==='light'?'light':'dark',size:'flexible',appearance:'interaction-only','before-interactive-callback':()=>box.classList.add('on'),'after-interactive-callback':()=>box.classList.remove('on'),language:AR?'ar':'en',callback:resolve,'error-callback':()=>reject(new Error('captcha')),'expired-callback':()=>{}});
   }).catch(reject);
 });
 window.ED.turnstileToken=turnstileToken;

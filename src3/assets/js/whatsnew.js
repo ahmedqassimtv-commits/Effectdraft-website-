@@ -14,9 +14,10 @@ box.innerHTML = `<div class="wn-d" tabindex="-1" role="dialog" aria-modal="true"
 document.body.appendChild(box);
 const main = box.querySelector('.wn-main');
 const show = i => { const it = W.items[i]; box.querySelectorAll('[data-wn]').forEach(b => b.classList.toggle('on', +b.dataset.wn === i));
-  main.innerHTML = `<img src="${esc(it.img)}" alt=""><h3>${esc(it.h)}</h3><p>${esc(it.p)}</p>${it.href ? `<a class="wn-go" href="${esc(it.href)}">${esc(it.cta)}</a>` : ''}`;
+  main.innerHTML = `${it.film ? `<video muted loop playsinline preload="none" poster="${esc(it.img)}" data-film="${esc(it.film)}" aria-hidden="true"></video>` : `<img src="${esc(it.img)}" alt="">`}<h3>${esc(it.h)}</h3><p>${esc(it.p)}</p>${it.href ? `<a class="wn-go" href="${esc(it.href)}">${esc(it.cta)}</a>` : ''}`;
+  window.EDUI?.films?.(main); if (!box.hidden) window.EDUI?.rise?.(main.children, 0);
   const go = main.querySelector('.wn-go'); if (go) go.addEventListener('click', close); };
-const open = () => { show(0); box.hidden = false; box.querySelector('.wn-d').focus({ preventScroll: true }); };
+const open = () => { box.hidden = false; show(0); box.querySelector('.wn-d').focus({ preventScroll: true }); };
 const close = () => { if (box.hidden || box.classList.contains('closing')) return; box.classList.add('closing'); setTimeout(() => { box.hidden = true; box.classList.remove('closing'); }, 220); try { localStorage.setItem(KEY, '1'); } catch (e) {} };
 box.querySelectorAll('[data-wn]').forEach(b => b.addEventListener('click', () => show(+b.dataset.wn)));
 box.querySelector('.wn-x').addEventListener('click', close); box.querySelector('.wn-close').addEventListener('click', close);

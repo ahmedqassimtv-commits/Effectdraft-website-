@@ -1,7 +1,7 @@
-// EffectDraft app bar: the nine dots open every app; ⋯ opens more web services, Customize and View all apps.
-// Customize hides or shows apps in the bar and is remembered on this browser. Same on every EffectDraft web app.
-// Every menu and panel opens and closes with the same short motion: in, it fades and rises 6px; out, it fades
-// and sinks 4px (softer than the way in), then hides. Reduced motion: no movement.
+// EffectDraft app bar. The nine dots fold the strip away and bring it back: folded, they wait at the start of the page's own
+// header. The three dots open more web services and Customize, which edits the strip where it stands: take an app off, put it
+// back, drag it into order. All of it is kept in cookies on .effectdraft.com, so the strip is the same on every address.
+// Menus and panels open and close with one short motion: in, a fade and 6px up; out, softer. Reduced motion: none.
 window.EDAnimHide = (el, hide) => {
   if (!el) return; clearTimeout(el._edT);
   if (!hide) { el.classList.remove('ed-out'); el.hidden = false; return; }
@@ -12,26 +12,51 @@ window.EDAnimHide = (el, hide) => {
 (() => {
 'use strict';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const pairs = [[$$('[data-ab-launch]'), $('[data-ab-pop]')], [$$('[data-ab-more]'), $('[data-ab-more-pop]')]].filter(([b, p]) => b.length && p);
-const place = (btn, pop) => { if (!pop.matches('[data-ab-more-pop]')) return; const nav = btn.closest('.ab').getBoundingClientRect(), r = btn.getBoundingClientRect();
-  const w = pop.offsetWidth || 220; let x = r.left - nav.left + r.width / 2 - 40; x = Math.max(8, Math.min(x, nav.width - w - 8)); pop.style.left = x + 'px'; };
-const set = (i, open, btn) => { const [btns, pop] = pairs[i]; window.EDAnimHide(pop, !open); if (open && btn) place(btn, pop); btns.forEach(b => b.setAttribute('aria-expanded', String(open))); };
-pairs.forEach(([btns, pop], i) => {
-  btns.forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const open = pop.hidden; pairs.forEach((_, j) => set(j, false)); set(i, open, b); }));
-  pop.addEventListener('click', e => e.stopPropagation());
-});
-document.addEventListener('click', () => pairs.forEach((_, j) => set(j, false)));
-document.addEventListener('keydown', e => { if (e.key === 'Escape') pairs.forEach((_, j) => set(j, false)); });
-const cust = $('[data-ab-customize]'), box = $('[data-ab-cust]');
-if (cust && box) cust.addEventListener('click', () => { box.hidden = !box.hidden; cust.setAttribute('aria-expanded', String(!box.hidden)); });
-// the choice is a cookie on .effectdraft.com, so the bar is the same on every EffectDraft address
-let hide = []; try { const m = document.cookie.match(/(?:^|;\s*)ed_bar_hide=([^;]*)/); hide = m ? decodeURIComponent(m[1]).split(',').filter(Boolean) : JSON.parse(localStorage.getItem('ed-bar-hide') || '[]'); } catch (e) {}
-const keep = () => { try { localStorage.setItem('ed-bar-hide', JSON.stringify(hide)); document.cookie = 'ed_bar_hide=' + encodeURIComponent(hide.join(',')) + '; Path=/; Domain=.effectdraft.com; Max-Age=31536000; SameSite=Lax; Secure'; } catch (e) {} };
-const apply = () => { $$('[data-ab-app]').forEach(a => { a.hidden = hide.includes(a.dataset.abApp) && !a.classList.contains('on'); }); $$('.ab-items').forEach(r => r.dispatchEvent(new Event('ed-items'))); };
-$$('[data-ab-show]').forEach(c => { c.checked = !hide.includes(c.dataset.abShow);
-  c.addEventListener('change', () => { hide = $$('[data-ab-show]').filter(x => !x.checked).map(x => x.dataset.abShow);
-    keep(); apply(); }); });
+const AR = document.documentElement.lang === 'ar', T = (en, ar) => AR ? ar : en, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.hasAttribute('data-less-motion');
+const cookie = (k, v) => { if (v === undefined) { const m = document.cookie.match(new RegExp('(?:^|;\\s*)' + k + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : ''; } document.cookie = `${k}=${encodeURIComponent(v)}; Path=/; Domain=.effectdraft.com; Max-Age=31536000; SameSite=Lax; Secure`; };
+const bar = $('.ab'), more = $('[data-ab-more]'), pop = $('[data-ab-more-pop]');
+if (!bar) return;
+const menu = open => { window.EDAnimHide(pop, !open); more.setAttribute('aria-expanded', String(open)); if (!open) return;
+  const n = bar.getBoundingClientRect(), r = more.getBoundingClientRect(), w = pop.offsetWidth || 220; pop.style.left = Math.max(8, Math.min(r.left - n.left + r.width / 2 - 40, n.width - w - 8)) + 'px'; };
+more.addEventListener('click', e => { e.stopPropagation(); menu(pop.hidden); }); pop.addEventListener('click', e => e.stopPropagation());
+document.addEventListener('click', () => { if (!pop.hidden) menu(false); });
+
+// ---------- fold ----------
+const dots = $('[data-ab-fold]', bar), head = $('.eds-top,.pd-top,.ft-top,.acx-top') || $('.nav .wrap'), again = dots.cloneNode(true), html = document.documentElement;
+again.classList.add('ab-back'); again.setAttribute('aria-expanded', 'false'); again.setAttribute('aria-label', T('Show the app strip', 'اظهر شريط البرامج')); again.title = again.getAttribute('aria-label'); head?.prepend(again);
+const folded = () => html.classList.contains('ab-off');
+const fold = on => { const h = bar.offsetHeight || 56; if (pop && !pop.hidden) menu(false);
+  if (calm()) html.classList.toggle('ab-off', on);
+  else { // the strip slides up under the edge of the window, and the page rises with it as one piece
+    if (!on) html.classList.remove('ab-off'); const up = [{ transform: 'none' }, { transform: `translateY(-${h}px)` }], o = { duration: 320, easing: 'cubic-bezier(.32,.72,0,1)' }, rest = [...bar.parentElement.children].filter(x => x !== bar && !x.matches('script,dialog,.op,.toast,.ed-toast,.goo') && x.getClientRects().length);
+    [bar, ...rest].forEach(x => x.animate(on ? up : [...up].reverse(), o)); if (on) setTimeout(() => html.classList.add('ab-off'), 310); }
+  cookie('ed_bar', on ? 'off' : 'on'); const b = on ? again : dots; setTimeout(() => b.focus({ preventScroll: true }), calm() ? 0 : 330); window.EDSound?.(on ? 'back' : 'open'); };
+dots.addEventListener('click', () => fold(true)); again.addEventListener('click', () => fold(false));
+
+// ---------- the apps in the strip: which, and in what order ----------
+const items = $('.ab-items', bar), apps = () => $$('[data-ab-app]', items); let hide = (cookie('ed_bar_hide') || (() => { try { return JSON.parse(localStorage.getItem('ed-bar-hide') || '[]').join(','); } catch { return ''; } })()).split(',').filter(Boolean);
+const told = () => items.dispatchEvent(new Event('ed-items'));
+const keep = () => { cookie('ed_bar_hide', hide.join(',')); cookie('ed_bar_order', apps().map(a => a.dataset.abApp).join(',')); try { localStorage.setItem('ed-bar-hide', JSON.stringify(hide)); } catch { /* the cookie holds it */ } };
+const apply = () => { apps().forEach(a => { const off = hide.includes(a.dataset.abApp); a.classList.toggle('off', off); a.hidden = off && !bar.classList.contains('editing') && !a.classList.contains('on'); }); told(); };
+const order = cookie('ed_bar_order').split(',').filter(Boolean); if (order.length) [...apps()].sort((a, b) => { const x = order.indexOf(a.dataset.abApp), y = order.indexOf(b.dataset.abApp); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); }).forEach(a => items.insertBefore(a, more));
 apply();
+const done = $('[data-ab-done]', bar), note = document.createElement('span'); note.className = 'sr'; note.setAttribute('role', 'status'); bar.append(note);
+const slide = (list, change) => { const was = new Map(list.map(a => [a, a.offsetLeft])); change(); if (!calm()) list.forEach(a => { const d = was.get(a) - a.offsetLeft; if (d && !a.classList.contains('held')) a.animate([{ transform: `translateX(${d}px)` }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.32,.72,0,1)' }); }); };
+const edit = on => { bar.classList.toggle('editing', on); done.hidden = !on; menu(false); apply();
+  apps().forEach((a, i) => { a.querySelector('.ab-m')?.remove(); a.draggable = false; if (!on) { a.style.removeProperty('--i'); return; } a.style.setProperty('--i', i); if (a.dataset.abApp === 'home') return;
+    const m = document.createElement('button'); m.type = 'button'; m.className = 'ab-m'; const say = () => { const off = hide.includes(a.dataset.abApp); m.setAttribute('aria-label', (off ? T('Put back ', 'رجّع ') : T('Take off ', 'شيل ')) + a.textContent.trim()); }; say();
+    m.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); const k = a.dataset.abApp, off = hide.includes(k); hide = off ? hide.filter(x => x !== k) : [...hide, k]; apply(); say(); keep(); window.EDSound?.(off ? 'on' : 'off'); }); a.append(m); });
+  if (on) apps()[1]?.focus(); else { keep(); more.focus(); } window.EDSound?.(on ? 'open' : 'done'); };
+$('[data-ab-customize]')?.addEventListener('click', () => edit(true)); done?.addEventListener('click', () => edit(false));
+let held = null;
+items.addEventListener('click', e => { if (bar.classList.contains('editing') && !e.target.closest('.ab-m')) e.preventDefault(); }, true);
+items.addEventListener('pointerdown', e => { const a = e.target.closest('[data-ab-app]'); if (!a || !bar.classList.contains('editing') || e.target.closest('.ab-m') || a.dataset.abApp === 'home' || e.button) return; e.preventDefault(); a.focus({ preventScroll: true }); held = { a, x: e.clientX, at: a.offsetLeft }; a.classList.add('held'); a.setPointerCapture(e.pointerId); });
+items.addEventListener('pointermove', e => { if (!held) return; const { a } = held, x = held.at + e.clientX - held.x, mid = x + a.offsetWidth / 2, others = apps().filter(o => o !== a && o.dataset.abApp !== 'home');
+  const over = others.find(o => mid > o.offsetLeft && mid < o.offsetLeft + o.offsetWidth); if (over) slide(others, () => { if (over.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING) over.before(a); else over.after(a); }); a.style.transform = `translateX(${x - a.offsetLeft}px) scale(1.06)`; });
+const drop = () => { if (!held) return; const { a } = held; held = null; a.classList.remove('held'); a.style.transform = ''; keep(); told(); }; items.addEventListener('pointerup', drop); items.addEventListener('pointercancel', drop);
+items.addEventListener('keydown', e => { const a = e.target.closest('[data-ab-app]'); if (!a || !bar.classList.contains('editing') || !/^Arrow(Left|Right)$/.test(e.key) || a.dataset.abApp === 'home') return; e.preventDefault(); const list = apps(), i = list.indexOf(a), to = list[i + ((e.key === 'ArrowRight') !== AR ? 1 : -1)]; if (!to || to.dataset.abApp === 'home') return;
+  slide(list, () => { if (list.indexOf(to) > i) to.after(a); else to.before(a); }); a.focus(); keep(); note.textContent = T(`${a.querySelector('span').textContent}, place ${apps().indexOf(a) + 1}`, `${a.querySelector('span').textContent}، مكان ${apps().indexOf(a) + 1}`); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!pop.hidden) menu(false); else if (bar.classList.contains('editing')) edit(false); });
 // the line under the open app glides to whichever app the pointer or the keyboard is on, and home again
 $$('.ab-items').forEach(row => {
   const line = document.createElement('i'), items = $$('.ab-i:not(.more)', row), home = $('.ab-i.on', row); line.className = 'ab-line'; row.append(line); row.classList.add('lined');
@@ -40,10 +65,45 @@ $$('.ab-items').forEach(row => {
   items.forEach(a => { a.addEventListener('pointerenter', e => { if (e.pointerType !== 'mouse') return; clearTimeout(away); to(a, line.style.opacity !== '1'); }); a.addEventListener('focus', () => { if (a.matches(':focus-visible')) to(a); }); a.addEventListener('blur', back); });
   row.addEventListener('pointerleave', back); const reset = () => to(home, true); reset(); addEventListener('resize', reset); addEventListener('load', reset); document.fonts?.ready.then(reset); row.addEventListener('ed-items', reset);
 });
-window.EDBar = { hidden: () => [...hide], set: (k, show) => { hide = hide.filter(x => x !== k); if (!show) hide.push(k); keep(); apply(); $$('[data-ab-show]').forEach(c => { c.checked = !hide.includes(c.dataset.abShow); }); } };
+window.EDBar = { hidden: () => [...hide], set: (k, show) => { hide = hide.filter(x => x !== k); if (!show) hide.push(k); keep(); apply(); } };
 })();
 
-// Panels inside the web apps scroll with the browser's own scrolling: an eased wheel made them lag behind the mouse.
+// Panels of the web apps glide: a mouse wheel moves in steps, so its steps are joined into one motion that follows the hand
+// and settles. It is worked out from time, not frames, so it is the same on a 60 and a 240 Hz screen. A trackpad or a finger
+// is already smooth and is left alone. Beside it, the place on the page: a small bar with the apps' colours flowing through it.
+(() => {
+const html = document.documentElement, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || html.hasAttribute('data-less-motion');
+const box = el => { for (; el && el !== document.body && el !== html; el = el.parentElement) { if (el.matches('textarea,select,input,.qe-stage,[contenteditable]')) return null; if (/(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1) return el; } return null; };
+const runs = new WeakMap();
+if (document.querySelector('.edh')) addEventListener('wheel', e => {
+  if (e.ctrlKey || e.shiftKey || e.defaultPrevented || Math.abs(e.deltaX) > Math.abs(e.deltaY) || calm() || matchMedia('(pointer: coarse)').matches) return;
+  if (!e.deltaMode && (Math.abs(e.deltaY) < 40 || e.deltaY % 1)) return; // a trackpad
+  let el = box(e.target); const dy = e.deltaY * (e.deltaMode === 1 ? 34 : e.deltaMode === 2 ? innerHeight * .9 : 1);
+  while (el) { const r = runs.get(el), at = r?.on ? r.to : el.scrollTop, max = el.scrollHeight - el.clientHeight; if (dy > 0 ? at < max - 1 : at > 1) break; if (getComputedStyle(el).overscrollBehaviorY === 'contain') { e.preventDefault(); return; } el = box(el.parentElement); }
+  if (!el) return; e.preventDefault();
+  let r = runs.get(el); if (!r) runs.set(el, r = { on: false, cur: 0, to: 0, t: 0 }); if (!r.on) r.cur = r.to = el.scrollTop;
+  r.to = Math.max(0, Math.min(el.scrollHeight - el.clientHeight, r.to + dy)); if (r.on) return; r.on = true; r.t = performance.now(); el.style.scrollSnapType = 'none';
+  const step = now => { if (!r.on) return; const dt = Math.min(.05, (now - r.t) / 1000); r.t = now; r.cur += (r.to - r.cur) * (1 - Math.exp(-dt * 9)); if (Math.abs(r.to - r.cur) < .5) { r.cur = r.to; r.on = false; el.style.scrollSnapType = ''; } el.scrollTop = r.cur; if (r.on) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}, { passive: false });
+const stop = el => { const r = runs.get(el); if (r) r.on = false; };
+addEventListener('pointerdown', e => { let el = box(e.target); while (el) { stop(el); el = box(el.parentElement); } }, true); addEventListener('keydown', e => { if (/^(Page|Home|End|Arrow| )/.test(e.key)) { const el = box(document.activeElement); if (el) stop(el); } }, true);
+
+if (matchMedia('(pointer: coarse)').matches) return;
+const bar = document.createElement('div'), thumb = document.createElement('i'); bar.className = 'sbar'; bar.setAttribute('aria-hidden', 'true'); thumb.innerHTML = '<b></b>'; bar.append(thumb); document.body.append(bar);
+let on = null, gone = 0, grab = null, H = 0, h = 0, last = 0, lastAt = 0;
+const size = el => el === html ? { top: document.querySelector('.ab')?.getBoundingClientRect().bottom || 0, h: innerHeight - Math.max(0, document.querySelector('.ab')?.getBoundingClientRect().bottom || 0), x: html.dir === 'rtl' ? 0 : innerWidth } : (r => ({ top: r.top, h: r.height, x: getComputedStyle(el).direction === 'rtl' ? r.left : r.right }))(el.getBoundingClientRect());
+const rest = () => { clearTimeout(gone); gone = setTimeout(() => { if (!grab && !bar.matches(':hover')) bar.classList.remove('on'); }, 1100); };
+const show = el => { const view = el === html ? innerHeight : el.clientHeight, max = el.scrollHeight - view; if (max < 8 || view < 170) return;
+  if (el !== on || !bar.classList.contains('on')) { const r = size(el); on = el; H = r.h - 12; bar.style.cssText = `top:${r.top + 6}px;height:${H}px;left:${r.x}px`; bar.classList.toggle('start', getComputedStyle(el).direction === 'rtl'); h = Math.max(44, Math.min(H * .6, H * view / el.scrollHeight)); thumb.style.height = h + 'px'; bar.classList.add('on'); if (el.closest?.('dialog[open]')) el.closest('dialog').append(bar); else if (bar.parentElement !== document.body) document.body.append(bar); }
+  const now = performance.now(), v = Math.min(1, Math.abs(el.scrollTop - lastAt) / Math.max(8, now - last) / 5); last = now; lastAt = el.scrollTop;
+  thumb.style.transform = `translateY(${(el.scrollTop / max * (H - h)).toFixed(1)}px) scale(${(1 - v * .25).toFixed(3)},${(1 + v * .12).toFixed(3)})`; rest(); };
+addEventListener('scroll', e => { const el = e.target === document ? html : e.target; if (el.matches?.('textarea,.ab-items')) return; if (el === html && !document.querySelector('.ab')) return; show(el); }, { capture: true, passive: true });
+bar.addEventListener('pointerleave', rest);
+thumb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (!on) return; stop(on); grab = { y: e.clientY, at: on.scrollTop }; thumb.setPointerCapture(e.pointerId); bar.classList.add('grab'); });
+thumb.addEventListener('pointermove', e => { if (!grab) return; const view = on === html ? innerHeight : on.clientHeight; on.scrollTo({ top: grab.at + (e.clientY - grab.y) / (H - h) * (on.scrollHeight - view), behavior: 'instant' }); });
+const free = () => { grab = null; bar.classList.remove('grab'); rest(); }; thumb.addEventListener('pointerup', free); thumb.addEventListener('pointercancel', free);
+})();
 
 // Shelves that scroll sideways (Draft Fonts rows), the way a font service's shelves work: arrows at each end that
 // page by a screenful, dragging with the mouse, and a sideways swipe on a trackpad. The ordinary wheel keeps

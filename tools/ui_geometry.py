@@ -38,7 +38,7 @@ JS = r"""(MIN)=>{
  const root=[...document.querySelectorAll('dialog[open]')].pop()||document.body;
  const btn=e=>e.matches('button,a,label,[role=button]');
  const small=e=>e.matches('button,a,[role=button]')&&e.offsetWidth<=60&&e.offsetHeight<=60&&getComputedStyle(e).position=='absolute';
- const layer=e=>{if(small(e)&&e.parentElement)e=e.parentElement;for(let n=e;n&&n!==document.body;n=n.parentElement){const p=getComputedStyle(n).position;if(p=='fixed'||p=='sticky'||p=='absolute')return n}return document.body};
+ const layer=e=>{if(small(e)&&e.parentElement)e=e.parentElement;for(let n=e;n&&n!==document.body;n=n.parentElement){const p=getComputedStyle(n).position;if(p=='fixed'||p=='sticky'||p=='absolute'||n.matches('.eds-searchwrap.open'))return n}return document.body};
  const clipR=(e,r)=>{let b={left:r.left,right:r.right,top:r.top,bottom:r.bottom};for(let n=e.parentElement;n&&n!==document.body;n=n.parentElement){const s=getComputedStyle(n);if(s.overflowX!='visible'||s.overflowY!='visible'){const q=n.getBoundingClientRect();b={left:Math.max(b.left,q.left),right:Math.min(b.right,q.right),top:Math.max(b.top,q.top),bottom:Math.min(b.bottom,q.bottom)}}}return b};
  const seen=e=>e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true});
  const box=[],txt=[];
@@ -81,7 +81,7 @@ JS = r"""(MIN)=>{
 LAYERS = r"""()=>{window.__lay=new Set([...document.querySelectorAll('body *')].filter(e=>/absolute|fixed/.test(getComputedStyle(e).position)&&e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})))}"""
 COVERED = r"""()=>{const out=[];for(const e of document.querySelectorAll('body *')){const s=getComputedStyle(e);if(!/absolute|fixed/.test(s.position)||window.__lay.has(e)||s.pointerEvents=='none'||s.backgroundColor=='rgba(0, 0, 0, 0)'||!e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}))continue;
  const r=e.getBoundingClientRect();if(r.width<120||r.height<40)continue;const hit=new Map();
- for(let i=0;i<24;i++)for(let j=0;j<24;j++){const x=r.left+8+(r.width-16)*i/23,y=r.top+8+(r.height-16)*j/23;if(x<0||y<0||x>=innerWidth||y>=innerHeight)continue;const t=document.elementFromPoint(x,y);if(t&&t!==e&&!e.contains(t)&&!t.contains(e))hit.set(t,1)}
+ for(let i=0;i<24;i++)for(let j=0;j<24;j++){const x=r.left+8+(r.width-16)*i/23,y=r.top+8+(r.height-16)*j/23;if(x<0||y<0||x>=innerWidth||y>=innerHeight)continue;const t=document.elementFromPoint(x,y);if(t&&t!==e&&!e.contains(t)&&!t.contains(e)&&!(e.matches('.edh-searchpop')&&e.parentElement.contains(t)))hit.set(t,1)}
  for(const t of [...hit.keys()].slice(0,2)){const c=typeof t.className=='string'?t.className.trim().split(/\s+/).slice(0,2).join('.'):'';const n=typeof e.className=='string'?e.className.trim().split(/\s+/)[0]:'';out.push(['covered',n+' by '+t.tagName.toLowerCase()+(c?'.'+c:''),t.textContent.trim().slice(0,20)])}}
  return out}"""
 # after the mouse is on an item: a moving highlight in the same bar must cover that item's words and nobody else's

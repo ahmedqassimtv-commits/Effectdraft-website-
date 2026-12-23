@@ -31,7 +31,7 @@
 .ft select{-webkit-appearance:none;unicode-bidi:plaintext;text-align:start;appearance:none;height:28px;padding-block:0;padding-inline:10px 28px;border:0;border-radius:6px;background:var(--field);box-shadow:inset 0 0 0 1px #ffffff0f;text-overflow:ellipsis;cursor:pointer}.ft select:hover{box-shadow:inset 0 0 0 1px #ffffff2b}.ft select option{background:#262629;color:#fff}
 .ft-sel.lat select{direction:ltr;text-align:left;padding:0 28px 0 10px}.ft-sel.lat svg{inset-inline:auto;right:8px}.ft-sel.full{display:flex;margin-bottom:10px}.ft-sel.full .w,.ft-sel.full select{flex:1;width:100%}.ft-sel.full .l{width:64px;flex:none}
 .ft-seg{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:var(--field)}.ft-seg button{width:28px;height:26px;padding:0;display:grid;place-items:center;border:0;border-radius:6px;background:none;color:#c6c6cc}.ft-seg button:hover{color:#fff;background:#ffffff14}.ft-seg button[aria-pressed=true]{background:#4c4c53;color:#fff}
-.ft-col{display:inline-flex;align-items:center;gap:8px;min-height:28px}.ft-col .l{color:#c9c9cf}
+.ft-col{display:inline-flex;align-items:center;gap:8px;min-height:28px}.ft-col input[type=checkbox]{width:20px;height:20px;flex:none}.ft-col .ft-chip{height:20px}.ft-col .l{color:#c9c9cf}
 .ft-chip{width:28px;height:22px;padding:0;flex:none;display:inline-block;border:0;border-radius:6px;background:var(--c);box-shadow:inset 0 0 0 1px #ffffff40}
 .ft-hint{margin:0;color:var(--sub);font-size:12.5px;line-height:1.5}
 .ft-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}

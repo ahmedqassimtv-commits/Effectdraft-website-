@@ -228,7 +228,7 @@ ${back ? `<div class="cp-con"><span class="cp-aa" style="background:${on}">Aa</s
 
 // ---------- a few quiet sounds ----------
 /**
- * EDSound('pop' | 'back' | 'send' | 'done' | 'trash' | 'undo' | 'sign'). Each is worked out here in a moment, no file. All
+ * EDSound('pop' | 'back' | 'send' | 'done' | 'trash' | 'undo' | 'sign' | 'tap' | 'open' | 'on' | 'off'). Each is worked out here in a moment, no file. All
  * from one scale (D, E, F sharp, A, B), so they sit together. Silent until the person has touched the page, when the
  * tab is hidden, and when Preferences > Sounds is off.
  */
@@ -239,6 +239,10 @@ const tone = (f, at, len, g, { to = f, type = 'sine', ring = 0 } = {}) => { cons
 const air = (at, len, g, from, to) => { const t = ac.currentTime + at, n = Math.ceil(ac.sampleRate * len), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
   const s = ac.createBufferSource(), f = ac.createBiquadFilter(), a = ac.createGain(); s.buffer = b; f.type = 'bandpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + len); a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(g, t + len * .35); a.gain.exponentialRampToValueAtTime(.0001, t + len); s.connect(f).connect(a).connect(bus); s.start(t); };
 const SOUND = {
+  tap() { tone(NOTE.a5, 0, .045, .035, { to: NOTE.d5 }); },
+  open() { tone(NOTE.d5, 0, .09, .045, { to: NOTE.fs5 }); tone(NOTE.a5, .045, .16, .04, { ring: .15 }); },
+  on() { tone(NOTE.d5, 0, .07, .06); tone(NOTE.a5, .06, .16, .06, { ring: .2 }); },
+  off() { tone(NOTE.a5, 0, .07, .05); tone(NOTE.d5, .06, .14, .05); },
   pop() { [NOTE.d5, NOTE.fs5, NOTE.a5, NOTE.d6].forEach((f, i) => tone(f * .72, i * .045, .13, .11 - i * .012, { to: f })); },
   back() { [NOTE.a5, NOTE.d5].forEach((f, i) => tone(f, i * .05, .11, .07, { to: f * .8 })); },
   send() { air(0, .2, .05, 700, 4200); tone(NOTE.a4, .02, .16, .06, { to: NOTE.a5 }); },
@@ -253,6 +257,12 @@ function sound(name) {
     spoke = performance.now(); ac.resume().then(() => SOUND[name]()).catch(() => {}); } catch { /* no sound here */ }
 }
 window.EDSound = sound;
+// one set of sounds for the whole site: a menu that opens or shuts, a switch, and the main buttons. Lists, typing and links in
+// text stay silent, and a control with a sound of its own (Create, sending, signing, deleting) is left to it.
+document.addEventListener('click', e => { const b = e.target.closest('button,a,summary,label'); if (!b || b.closest('[data-goo],.ab,[data-player],.film,[data-confirm]')) return;
+  const was = b.getAttribute('aria-expanded'); if (was !== null) { setTimeout(() => { const now = b.getAttribute('aria-expanded'); if (now !== was) sound(now === 'true' ? 'open' : 'back'); }, 0); return; }
+  if (b.matches('.btn,.eds-pill,.edh-btn,.eds-ri,.ft-btn,.nv-i,.nv-f a,.acx-links a,.acx-side a,.edh-tabs button,.eds-tabs button,[data-theme-toggle],.lang,.menu-btn,.signin') && !b.matches('[disabled],[aria-disabled=true]')) sound('tap'); }, true);
+document.addEventListener('change', e => { if (e.target.matches('input[type=checkbox],input[role=switch]')) sound(e.target.checked ? 'on' : 'off'); }, true);
 
 // ---------- the liquid Create button: the shapes melt in their own layer, the icons and words stay sharp above it ----------
 document.querySelectorAll('[data-goo]').forEach(g => {
@@ -266,5 +276,65 @@ document.querySelectorAll('[data-goo]').forEach(g => {
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const all = [b, ...items], i = all.indexOf(document.activeElement); all[(i + (e.key === 'ArrowUp' ? 1 : all.length - 1)) % all.length].focus(); } });
 });
 
-window.EDUI = { confirm: confirmIn, color, range, list: openList, ask, parse, formats: FORMATS, contrast };
+// ---------- motion for things that take each other's place ----------
+// A tab, a filter or a page inside an app shows its part by taking "hidden" off it. That moment is watched here once, for
+// every page: what appears comes in from the side of the tab that was pressed, one piece after another, and the line under
+// the tabs slides to the new one. Only as an answer to the person: nothing moves by itself while a page loads.
+const calm = () => still || document.documentElement.hasAttribute('data-less-motion');
+let touched = -1e4, side = 0;
+const rise = (list, dx = 0) => list.slice(0, 16).forEach((x, i) => x.animate([{ opacity: 0, translate: `${dx}px 16px`, scale: '.975' }, {}], { duration: 440, delay: i * 34, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' }));
+const parts = box => { let k = [...box.children].filter(x => !x.hidden && x.offsetHeight); while (k.length === 1 && k[0].children.length > 1 && k[0].offsetHeight > 160) k = [...k[0].children].filter(x => x.offsetHeight); return k.length ? k : [box]; };
+const PANES = '[data-view],[data-pdf-pane],[data-pane],[data-ctabk],[data-tabpanel],[data-fpane],[data-step]', BITS = '[data-tabk],[data-cat],.ap-card,.bn-card';
+new MutationObserver(all => { if (calm() || performance.now() - touched > 900) return; const bits = [];
+  for (const m of all) { const x = m.target; if (x.hidden || m.oldValue === null || !x.offsetHeight) continue; if (x.matches(PANES)) rise(parts(x), side * 26); else if (x.matches(BITS)) bits.push(x); }
+  if (bits.length) rise(bits, side * 18);
+}).observe(document.documentElement, { attributes: true, attributeFilter: ['hidden'], attributeOldValue: true, subtree: true });
+const TABS = '.pd-nav,.edh-tabs,.eds-tabs,.eds-pills', lit = g => g.querySelector('.on,[aria-selected=true],[aria-pressed=true]');
+addEventListener('keydown', () => { touched = performance.now(); }, true); addEventListener('pointerup', () => { touched = performance.now(); }, true);
+addEventListener('click', e => { touched = performance.now(); const b = e.target.closest?.('button,a,[role=tab]'), g = b?.closest(TABS); side = 0; if (!g || calm()) return;
+  const was = lit(g); if (!was || was === b) return; const a = was.getBoundingClientRect(), z = b.getBoundingClientRect(); side = Math.sign(z.left - a.left);
+  requestAnimationFrame(() => { const now = lit(g); if (now !== b || getComputedStyle(b, '::after').content === 'none') return; const n = b.getBoundingClientRect();
+    b.animate([{ transform: `translateX(${a.left + a.width / 2 - n.left - n.width / 2}px) scaleX(${a.width / n.width})` }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.3,1.1,.4,1)', pseudoElement: '::after' }); }); }, true);
+
+// ---------- the small names over signs, in our own look (the browser's yellow or grey box never shows) ----------
+if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  let tip = null, due = 0, over = null, last = 0;
+  const hide = () => { clearTimeout(due); if (tip) { tip.remove(); tip = null; last = performance.now(); } over = null; };
+  const show = x => { const words = x.dataset.tip; if (!words || !x.isConnected || x.getAttribute('aria-expanded') === 'true') return; tip = el('div', 'tip', words); tip.dir = 'auto'; tip.setAttribute('aria-hidden', 'true'); float(tip, x);
+    const r = x.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, up = r.bottom + h + 14 > innerHeight; tip.style.left = clamp(r.left + r.width / 2 - w / 2, 8, Math.max(8, innerWidth - w - 8)) + 'px'; tip.style.top = (up ? r.top - h - 8 : r.bottom + 8) + 'px';
+    if (up) { tip.style.setProperty('--ty', '100%'); tip.style.setProperty('--td', '3px'); } };
+  document.addEventListener('pointerover', e => { const x = e.target.closest?.('[title],[data-tip]'); if (x === over) return; hide(); if (!x || x.closest('svg') || x.tagName === 'IFRAME') return; over = x;
+    if (x.title) { if (!x.getAttribute('aria-label') && !x.textContent.trim()) x.setAttribute('aria-label', x.title); x.dataset.tip = x.title; x.removeAttribute('title'); }
+    if (x.dataset.tip === x.textContent.trim()) { const cut = [x, ...x.querySelectorAll('*')].some(n => n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).overflowX === 'hidden'); if (!cut) return; }
+    due = setTimeout(show, performance.now() - last < 250 ? 40 : 480, x); });
+  for (const t of ['pointerdown', 'scroll', 'keydown', 'wheel']) addEventListener(t, hide, { capture: true, passive: true }); document.addEventListener('pointerleave', hide);
+}
+// how full a slider is
+const fillOf = x => x.style.setProperty('--kit-p', ((x.value - (x.min || 0)) / ((x.max || 100) - (x.min || 0)) * 100 || 0) + '%');
+document.querySelectorAll('input[type=range]').forEach(fillOf); document.addEventListener('input', e => { if (e.target.type === 'range') fillOf(e.target); }, true);
+
+// ---------- downloading an app without leaving the page ----------
+// EffectDraft Suite is what installs every app. A download button on an app's page brings Suite straight away, in a file
+// that carries the app's name, and Suite installs that app by itself when it opens (docs/download-with-suite.md). Until the
+// installer is published the button says "soon"; the server says when that changes, so the site is not rebuilt that day.
+(() => { const all = [...document.querySelectorAll('[data-get]')]; if (!all.length) return;
+  const told = (name, k) => { document.querySelector('.get-n')?.remove(); const n = document.createElement('aside'); n.className = 'get-n'; n.setAttribute('role', 'status');
+    n.innerHTML = '<button type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button><b></b><ol><li></li><li></li><li></li></ol>'; const b = n.querySelector('button'); b.setAttribute('aria-label', T('Close', 'اقفل')); b.onclick = () => n.remove();
+    n.querySelector('b').textContent = k ? T(name + ' is on its way', name + ' في الطريق') : T('EffectDraft Suite is downloading', 'EffectDraft Suite بينزل');
+    const s = [T('Open the file when it finishes downloading.', 'افتح الملف لما يخلص تنزيل.'), T('EffectDraft Suite installs.', 'EffectDraft Suite هيتثبّت.'), k ? T(name + ' installs by itself after it.', 'وبعده ' + name + ' هيتثبّت لوحده.') : T('Choose the apps you want.', 'اختار البرامج اللي عايزها.')]; n.querySelectorAll('li').forEach((l, i) => { l.textContent = s[i]; }); document.body.append(n); };
+  fetch('/api/download/status', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(j => { if (!j) return; all.forEach(x => { const os = x.dataset.get, k = x.dataset.app || '', name = x.dataset.appName || ''; if (!j[os] || (k && !(j.apps || []).includes(k))) return;
+    const a = document.createElement('a'), small = x.tagName === 'EM'; a.className = small ? 'ac-pill open' : x.className.replace(/\bis-soon\b/, '').trim(); a.href = 'https://effectdraft.com/api/download/' + os + (k ? '?app=' + encodeURIComponent(k) : ''); a.setAttribute('download', '');
+    if (k) a.textContent = small ? T('Download', 'نزّل') : T('Download ' + name, 'نزّل ' + name); else { a.append(...x.childNodes); const s = a.querySelector('small'); if (s) s.textContent = T('Download', 'نزّل'); }
+    a.addEventListener('click', () => told(name, k)); x.previousElementSibling?.matches('.eds-soon') && x.previousElementSibling.remove(); x.replaceWith(a); }); }).catch(() => {}); })();
+
+// ---------- the dot on the account's picture ----------
+const net = () => { const on = navigator.onLine, h = document.documentElement; if (on) delete h.dataset.net; else h.dataset.net = 'off';
+  document.querySelectorAll('.edh-avwrap>.edh-av,.me-btn').forEach(b => { b.dataset.label ??= b.getAttribute('aria-label') || ''; if (b.dataset.label) b.setAttribute('aria-label', b.dataset.label + (on ? '' : T(', offline', '، مفيش إنترنت'))); }); };
+addEventListener('online', net); addEventListener('offline', net); if (!navigator.onLine) net();
+
+// ---------- silent films inside a card: they load and play only while they are on the screen ----------
+const reel = still ? null : new IntersectionObserver(all => { for (const { target: v, isIntersecting: on } of all) { if (on && !calm()) { if (!v.src) v.src = innerWidth < 700 || navigator.connection?.saveData ? v.dataset.film.replace(/\.mp4$/, '-phone.mp4') : v.dataset.film; v.play().catch(() => {}); } else v.pause(); } }, { threshold: .25 });
+const films = (at = document) => at.querySelectorAll('video[data-film]').forEach(v => { v.muted = true; reel?.observe(v); }); films();
+
+window.EDUI = { films, rise: (list, dx) => { if (!calm()) rise([...list], dx); }, confirm: confirmIn, color, range, list: openList, ask, parse, formats: FORMATS, contrast };
 })();

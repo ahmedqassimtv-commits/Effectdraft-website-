@@ -37,11 +37,7 @@ const nextDest = () => {
       + '&return=' + encodeURIComponent(safe);
   }
   if (n === 'exchange') return 'https://exchange.effectdraft.com/' + (AR ? 'ar/' : '');
-  const APP = { pdf: ['pdf', ''], ai: ['ai', ''], quick: ['quick', ''], 'quick-editor': ['quick', 'editor'], foto: ['foto', ''] };
-  if (n === 'account') return 'https://account.effectdraft.com/' + (AR ? 'ar/' : '');
-  if (n === 'home' || !n) return 'https://effectdraft.com/' + (AR ? 'ar/' : '') + 'home/';
-  if (Object.hasOwn(APP, n)) return 'https://' + APP[n][0] + '.effectdraft.com/' + (AR ? 'ar/' : '') + APP[n][1];
-  return '';
+  return window.ED.nextUrl(n || 'home');
 };
 
 // "Continue with Google" (the OAuth callback only accepts local paths, so
@@ -125,7 +121,7 @@ $$('form[data-auth]').forEach(f => f.addEventListener('submit', async e => {
     if (kind === 'signup' || kind === 'forgot') sessionStorage.setItem('ed-email', v('email'));
     if (kind === 'forgot') { f.closest('.auth-card').classList.add('sent'); return; }
     if (kind === 'signup') { const n = new URLSearchParams(location.search).get('next');
-      location.href = f.dataset.next + (['pdf', 'ai', 'quick', 'quick-editor', 'foto', 'home', 'account'].includes(n) ? '?next=' + n : ''); return; }
+      location.href = f.dataset.next + (window.ED.nextUrl(n) ? '?next=' + encodeURIComponent(n) : ''); return; }
     if (kind === 'reset') { f.closest('.auth-card').classList.add('sent'); return; }
     location.href = nextDest() || j.next || f.dataset.next || '/';
   } catch (err) {

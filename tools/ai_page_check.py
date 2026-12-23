@@ -24,7 +24,7 @@ def check(name, ok, got=''):
 async def person(b, lang, w, h):
     phone, ar = w < 700, lang == 'ar'
     c = await b.new_context(viewport={'width': w, 'height': h}, has_touch=phone, is_mobile=phone, permissions=['clipboard-read', 'clipboard-write'])
-    await c.add_init_script("localStorage.setItem('ed-wn-draftai-2','1')")
+    await c.add_init_script("for(let v=1;v<30;v++)localStorage.setItem('ed-wn-draftai-'+v,'1')")
     g = await c.new_page(); errors = []
     g.on('pageerror', lambda e: errors.append(str(e)))
     g.on('console', lambda m: errors.append(m.text) if m.type == 'error' and '401' not in m.text and '502' not in m.text else None)
@@ -40,7 +40,7 @@ async def person(b, lang, w, h):
     async def answers(): return await g.locator('.st-turn').count()
 
     # answers kept by the first version of the page are not lost
-    await g.goto(url); await g.evaluate("""localStorage.setItem('ed-ai-hist', JSON.stringify([{id:'old1',at:Date.now()-9e6,prompt:'An old question',thumb:'',model:'openrouter/free',text:'An old answer',star:true,cols:[]}]))""")
+    await g.goto(url); await g.evaluate("""localStorage.setItem('ed-ai-hist', JSON.stringify([{id:'old1',at:Math.max(new Date().setHours(0,0,1,0),Date.now()-9e6),prompt:'An old question',thumb:'',model:'openrouter/free',text:'An old answer',star:true,cols:[]}]))""")
     await g.reload(); await g.wait_for_timeout(900); await g.click('[data-nav=history]')
     check(say('old history is moved'), 'An old question' in await g.inner_text('[data-hlist]')); await g.click('[data-nav=generate]')
 

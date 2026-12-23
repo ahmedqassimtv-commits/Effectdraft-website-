@@ -358,3 +358,7 @@ html[data-less-motion] .st-sky i{animation:none}
 @media (max-width:760px){.st-hist .st-filters{display:grid;grid-template-columns:1fr 1fr}.st-hist .fl-search{grid-column:1/-1;width:auto}.st-hist .st-filters>*{order:0!important;min-width:0;margin:0;justify-content:flex-start}.st-hist .st-pic{width:46px;height:46px}.st-hist .st-row{gap:12px;padding:10px 12px}}
 
 .st-sky canvas{width:100%;height:100%;display:block}
+
+/* the language the microphone listens for */
+.va-lang{min-width:58px;height:32px;padding:0 12px;border:0;border-radius:16px;background:#ffffff14;color:#dcdce4;font:600 13px/1 var(--head,inherit);cursor:pointer;box-shadow:inset 0 0 0 1px #ffffff1a;transition:background-color .16s}.va-lang[hidden]{display:none}
+@media (hover:hover){.va-lang:hover{background:#ffffff26;color:#fff}}.va-lang:focus-visible{outline:2px solid #A8CBFF;outline-offset:2px}

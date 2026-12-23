@@ -130,4 +130,7 @@ html[data-theme=light] .sw span{background:#09090b2e}html[data-theme=light] .sw 
 
 .acx .msg,.ac-dlg .msg{font-size:14.5px;color:var(--sub);line-height:1.5}.acx .msg.bad,.ac-dlg .msg.bad{color:#FF8A80}html[data-theme="light"] .acx .msg.bad,html[data-theme="light"] .ac-dlg .msg.bad{color:#B3261E}
 
-.acx-back{flex:none;width:40px;height:40px;display:grid;place-items:center;border-radius:12px;color:var(--sub);transition:background-color .15s,color .15s}.acx-back:hover{background:var(--card2);color:var(--ink)}
+.acx-back{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:14px;background:var(--card2);color:var(--ink);transition:background-color .15s,color .15s}.acx-back:hover{background:var(--card2);color:var(--ink)}
+
+[dir=rtl] main.acx .phero h1{line-height:1.45}[dir=rtl] .acx .phero .lead,[dir=rtl] .ax-card header p,[dir=rtl] .ac-hero p{margin-top:10px}.dl-app .wh{justify-self:end}.ac-pill.open{color:var(--bg)!important;background:var(--ink);font-weight:600}@media(max-width:760px){.dl-app{grid-template-columns:36px minmax(0,1fr) auto}.dl-app .ac-pill{display:inline-flex}}
+html[data-theme="light"] .ac-pill.open{background:var(--ink)}

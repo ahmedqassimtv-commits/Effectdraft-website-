@@ -232,17 +232,37 @@ const heard = $('[data-heard]');
 const hearWords = said => { const w = said.split(/\s+/).filter(Boolean), now = [...heard.children]; now.slice(w.length).forEach(x => x.remove());
   w.forEach((x, i) => { if (now[i]) { if (now[i].textContent !== x + ' ') now[i].textContent = x + ' '; return; } const s = document.createElement('span'); s.className = 't-stream-w'; s.textContent = x + ' '; heard.append(s); void s.offsetHeight; s.classList.add('is-in'); }); heard.scrollTop = heard.scrollHeight; };
 if (!Speech) { micEl.setAttribute('aria-disabled', 'true'); micEl.title = T('This browser cannot turn speech into text. Chrome, Edge and Safari can.', 'المتصفح ده ما بيحوّلش الكلام لنص. Chrome وEdge وSafari بيقدروا.'); }
+// The browser listens for one language at a time and hears nothing in another, so the language has its own button beside the
+// microphone. It starts as Arabic for anyone whose page, browser or last message is Arabic, and remembers the choice.
+const langEl = $('[data-earlang]'), EAR = { ar: ['ar-EG', 'ar-SA', 'ar'], en: ['en-US', 'en-GB', 'en'] };
+const arabicHere = () => AR || prefs.language === 'ar' || (navigator.languages || []).some(l => /^ar/i.test(l)) || /[\u0600-\u06FF]/.test(promptEl.value || chat?.turns.at(-1)?.prompt || '');
+let earLang = load('ed-ai-ear', '');
+const earNow = () => earLang || (arabicHere() ? 'ar' : 'en');
+const drawLang = () => { const ar = earNow() === 'ar'; langEl.textContent = ar ? 'عربي' : 'English'; langEl.lang = ar ? 'ar' : 'en'; langEl.setAttribute('aria-label', ar ? T('Listening in Arabic. Press for English', 'بيسمع عربي. دوس للإنجليزي') : T('Listening in English. Press for Arabic', 'بيسمع إنجليزي. دوس للعربي')); };
+if (!Speech) langEl.hidden = true; drawLang();
+let again = false; // the language changed while it was listening: it starts again in the new one
+const listen = (tryAt = 0) => {
+  const before = promptEl.value.replace(/\s+$/, ''), tags = EAR[earNow()]; let final = '', got = false, next = false, told = false;
+  const me = ear = new Speech(); me.lang = tags[tryAt]; me.interimResults = true; me.continuous = !quiet; me.maxAlternatives = 1;
+  me.onresult = e => { got = true; let now = ''; for (let i = e.resultIndex; i < e.results.length; i++) { if (e.results[i].isFinal) final += e.results[i][0].transcript + ' '; else now += e.results[i][0].transcript; } voice = 1; const all = [before, (final + now).replace(/\s+/g, ' ').trim()].filter(Boolean).join(' '); setPrompt(all); hearWords(all); };
+  me.onspeechstart = () => { voice = 1; };
+  me.onerror = e => { if (e.error === 'aborted') return; if (e.error === 'language-not-supported' && tags[tryAt + 1]) { next = true; return; } told = true;
+    toast(e.error === 'not-allowed' ? T('The microphone is not allowed. Allow it for this site in your browser, then try again.', 'الميكروفون مش مسموح. اسمح بيه للموقع ده من المتصفح وجرّب تاني.')
+      : e.error === 'audio-capture' ? T('No microphone was found on this device.', 'مفيش ميكروفون على الجهاز ده.')
+      : e.error === 'network' || e.error === 'service-not-allowed' || e.error === 'language-not-supported' ? T('This browser could not reach its speech service. Try Chrome, and check your connection.', 'المتصفح ده ما قدرش يوصل لخدمة تحويل الكلام. جرّب Chrome، واتأكد من الاتصال.')
+      : e.error === 'no-speech' ? T('Nothing was heard. Speak closer to the microphone, or change the language beside it.', 'ما سمعتش حاجة. قرّب من الميكروفون، أو غيّر اللغة اللي جنبه.') : T('Listening stopped. Try again.', 'الاستماع وقف. جرّب تاني.')); };
+  me.onend = () => { if (ear !== me) return; ear = null; if (next) return listen(tryAt + 1); if (again) { again = false; return listen(); } hear(false); promptEl.focus();
+    if (!got && !told && !stopped) toast(T('Nothing was heard. Check the language beside the microphone.', 'ما سمعتش حاجة. راجع اللغة اللي جنب الميكروفون.')); };
+  stopped = false; try { me.start(); if (!micEl.classList.contains('on')) hear(true); } catch { ear = null; hear(false); }
+};
+let stopped = false;
+langEl.addEventListener('click', () => { earLang = earNow() === 'ar' ? 'en' : 'ar'; keep('ed-ai-ear', earLang); drawLang(); if (ear) { again = true; ear.stop(); } });
+promptEl.addEventListener('input', () => { if (!ear && !earLang) drawLang(); });
 micEl.addEventListener('click', () => {
   if (!Speech) { toast(micEl.title); return; }
-  if (ear) { ear.stop(); return; }
-  const before = promptEl.value.replace(/\s+$/, ''); let final = '';
-  ear = new Speech(); ear.lang = prefs.language === 'en' ? 'en-US' : prefs.language === 'ar' || AR ? 'ar-EG' : 'en-US'; ear.interimResults = true; ear.continuous = !quiet;
-  ear.onresult = e => { let now = ''; for (let i = e.resultIndex; i < e.results.length; i++) { if (e.results[i].isFinal) final += e.results[i][0].transcript; else now += e.results[i][0].transcript; } voice = 1; const all = [before, (final + now).trim()].filter(Boolean).join(' '); setPrompt(all); hearWords(all); };
-  ear.onspeechstart = () => { voice = 1; };
-  ear.onerror = e => { if (e.error === 'aborted') return; toast(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? T('The microphone is not allowed. Allow it for this site in your browser, then try again.', 'الميكروفون مش مسموح. اسمح بيه للموقع ده من المتصفح وجرّب تاني.') : e.error === 'no-speech' ? T('Nothing was heard. Try again.', 'ما سمعتش حاجة. جرّب تاني.') : T('Listening stopped. Try again.', 'الاستماع وقف. جرّب تاني.')); };
-  ear.onend = () => { ear = null; hear(false); promptEl.focus(); };
-  try { ear.start(); hear(true); } catch { ear = null; return; }
-  if (!load('ed-ai-mic', 0)) { keep('ed-ai-mic', 1); toast(T('Your browser writes what you say. Some browsers send the sound to their own service for that.', 'المتصفح بيكتب اللي بتقوله. بعض المتصفحات بتبعت الصوت لخدمتها عشان تعمل كده.')); }
+  if (ear) { stopped = true; ear.stop(); return; }
+  drawLang(); listen();
+  if (ear && !load('ed-ai-mic', 0)) { keep('ed-ai-mic', 1); toast(T('Your browser writes what you say. Some browsers send the sound to their own service for that.', 'المتصفح بيكتب اللي بتقوله. بعض المتصفحات بتبعت الصوت لخدمتها عشان تعمل كده.')); }
 });
 const level = () => { voice *= .97; const t = Date.now(); return Math.max(.08, voice * (.55 + Math.sin(t / 150) * .22 + Math.sin(t / 61) * .12)); };
 

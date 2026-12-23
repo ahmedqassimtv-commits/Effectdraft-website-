@@ -7,6 +7,7 @@ import { EMAILS } from './email-templates.js';
 import { handleAi } from './ai.js';
 import { serveFilm } from './film.js';
 import { handleSignin, secondStep, describeSession, touchSession, proved, knownPlace, leaked, holdSignup, resendSignup, finishSignup, unconfirmed, claimEmail, NO_PASSWORD } from './signin.js';
+import { gate, keepPrivate, lockedPage } from './gate.js';
 import { mustSign, signTerms, signaturesOf, dropSignatures, signatureList, SIGNATURES_SECTION } from './terms.js';
 // The three places (owner, 22 Dec 2026): effectdraft.com is the website, effectdraft.com/home/ is where the signed-in
 // apps and files are, and account.effectdraft.com is the account and nothing else.
@@ -32,7 +33,9 @@ const SEC_HEADERS = {
 // frame-src blob: + img-src blob: are for PDFDraft's in-browser previews
 // (a blob: PDF in an iframe, extracted page images) — the file never leaves
 // the device for a preview, so blob: is the whole allowance.
-const PAGE_CSP = "default-src 'self'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; frame-src blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests";
+// The one script of each such page carries a fresh nonce, so nothing else that reaches the page can run.
+const pageCsp = nonce => PAGE_CSP.replace("script-src 'none'", `script-src 'nonce-${nonce}'`);
+const PAGE_CSP = "default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; frame-src blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests";
 const json = (obj, status = 200, extra = {}) => {
   const h = new Headers({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...SEC_HEADERS,
     'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" });
@@ -988,7 +991,7 @@ async function oauthUser(env, provider, profile, lang) {
 
 async function isAdmin(req, env) { return isOwnerUser(env, await currentUser(req, env)); }
 const themeLight = req => /(?:^|;\s*)ed_theme=light(?:;|$)/.test(req.headers.get('cookie') || '');
-const adminPage = light => new Response(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>EffectDraft Admin</title><link rel="icon" href="/assets/brand/favicon.svg"><style>
+const adminPage = (light, nonce = randToken()) => new Response(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>EffectDraft Admin</title><link rel="icon" href="/assets/brand/favicon.svg"><style>
 @font-face{font-family:Geist;src:url(/assets/fonts/geist-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:swap}
 @font-face{font-family:Geist;src:url(/assets/fonts/geist-latin-600-normal.woff2) format('woff2');font-weight:600;font-display:swap}
 @font-face{font-family:'IBM Plex Sans Arabic';src:url(/assets/fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2) format('woff2');font-weight:400;font-display:swap}
@@ -1067,9 +1070,10 @@ button.danger:hover{box-shadow:0 10px 30px -12px rgba(229,72,77,.55)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 ${light ? '<style>:root{color-scheme:light;--bg:#fff;--bg2:#f6f6f8;--card:#f4f4f6;--card2:#ececef;--line:rgba(9,9,11,.09);--line2:rgba(9,9,11,.16);--ink:#131316;--sub:#4b4b55;--dim:#62626e;--sky:#1d5fd6}.nav{background:rgba(255,255,255,.82)}img.logo,.logo img{filter:invert(1)}.broadcast-preview{background:#fff}</style>' : ''}</style></head><body>
 <header class="nav"><div class="wrap"><a class="logo split" href="https://effectdraft.com/ar/" aria-label="الصفحة الرئيسية لـ EffectDraft"><span class="lg-a"><img src="/assets/brand/effectdraft-logo-white.svg" alt="EffectDraft" width="150" height="20"></span><span class="lg-b" aria-hidden="true"><img src="/assets/brand/effectdraft-logo-white.svg" alt="" width="150" height="20"></span></a><span class="admin-badge">ADMIN</span><button type="button" class="ghost" id="admin-out">تسجيل الخروج</button></div></header>
-<main><div class="wrap"><span class="kicker">إدارة EffectDraft</span><h1><span class="text-shine">مرحبًا بك أيها الزعيم</span></h1><p class="lead">كونسول المالك — إدارة فقط، مش حساب عادي: المستخدمين وقائمة الانتظار والأيام والاشتراكات والتجارب والأجهزة والتنزيلات.</p><div id="app"><div class="cards" aria-label="جاري التحميل"><div class="card"><div class="num" style="opacity:.25">…</div><span>جاري التحميل</span></div><div class="card"><div class="num" style="opacity:.25">…</div><span>جاري التحميل</span></div><div class="card"><div class="num" style="opacity:.25">…</div><span>جاري التحميل</span></div><div class="card"><div class="num" style="opacity:.25">…</div><span>جاري التحميل</span></div></div></div></div></main><script>
+<main><div class="wrap"><span class="kicker">إدارة EffectDraft</span><h1><span class="text-shine">مرحبًا بك أيها الزعيم</span></h1><p class="lead">كونسول المالك — إدارة فقط، مش حساب عادي: المستخدمين وقائمة الانتظار والأيام والاشتراكات والتجارب والأجهزة والتنزيلات.</p><div id="app"><div class="cards" aria-label="جاري التحميل"><div class="card"><div class="num" style="opacity:.25">…</div><span>جاري التحميل</span></div><div class="card"><div class="num" style="opacity:.25">…</div><span>جاري التحميل</span></div><div class="card"><div class="num" style="opacity:.25">…</div><span>جاري التحميل</span></div><div class="card"><div class="num" style="opacity:.25">…</div><span>جاري التحميل</span></div></div></div></div></main><script nonce="${nonce}">
 document.getElementById('admin-out').addEventListener('click',async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='جاري الخروج…';try{await fetch('/api/auth/signout',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'});}catch(_){}try{localStorage.removeItem('ed-me');localStorage.removeItem('ed-waitlist');sessionStorage.clear();}catch(_){}location.replace('https://effectdraft.com/ar/');});
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+document.addEventListener('click',e=>{if(e.target.closest('[data-reload]'))location.reload()});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const loadOverview=async(attempt=0)=>{try{const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),12000);const r=await fetch('/api/admin/overview',{credentials:'same-origin',cache:'no-store',signal:ctl.signal});clearTimeout(timer);return r;}catch(e){if(attempt<2){await new Promise(res=>setTimeout(res,900*(attempt+1)));return loadOverview(attempt+1);}throw e;}};
 loadOverview().then(async r=>{const d=await r.json();const app=document.getElementById('app');
 if(!r.ok){app.innerHTML='<div class="box gate"><p>الصفحة غير متاحة.</p></div>';return;}
@@ -1104,7 +1108,7 @@ const broadcastBox='<div class="box" style="--d:430ms"><h2>إرسال تحديث
 +'<div class="actions"><button id="bc-test">ابعت تجربة ليّا بس</button><button class="danger" id="bc-send">إرسال للجمهور المختار</button></div>'
 +'<p id="bc-status" role="status"></p>'
 +'<h2 style="margin-top:26px">سجل الإرسال</h2><div class="tablewrap"><table><tr><th>العنوان</th><th>الجمهور</th><th>النتيجة</th><th>الوقت</th></tr><tbody>'+(bcHistory||'<tr><td colspan="4">لسه مفيش رسائل مبعوثة.</td></tr>')+'</tbody></table></div></div>';
-app.innerHTML='<div class="cards">'+[['المستخدمين',d.users.filter(u=>!u.owner).length],['موثّقين',d.users.filter(u=>!u.owner&&u.verified_at).length],['قائمة الانتظار',d.counts.waitlist],['جلسات نشطة',d.counts.sessions],['تنزيلات',d.counts.downloads],['اشتراكات نشطة',d.counts.activeSubs||0],['تجارب نشطة',d.counts.trials||0],['أجهزة مفعلة',d.counts.devices||0],['محظورين',d.counts.banned||0]].map((x,i)=>'<div class="card" style="--d:'+(150+i*70)+'ms"><div class="num">'+x[1]+'</div><span>'+x[0]+'</span></div>').join('')+'</div>'+broadcastBox+'<p class="toolbar"><input id="q" placeholder="ابحث بالإيميل أو الاسم أو الجهاز أو IP"><button class="ghost" onclick="location.reload()">تحديث</button></p><div class="box" style="--d:500ms"><h2>المستخدمين</h2><div class="tablewrap"><table><tr><th>الاسم</th><th>الإيميل</th><th>الاشتراك</th><th>الجهاز</th><th>المتصفح</th><th>IP</th><th>موثّق</th><th>إجراء</th></tr><tbody id="users">'+(urows||'<tr><td colspan="8">لا يوجد مستخدمون عاديون بعد.</td></tr>')+'</tbody></table></div></div><div class="box" style="--d:540ms"><h2>سجل التسجيل والدخول</h2><p class="muted">آخر 200 عملية — الجهاز والمتصفح وIP لكل تسجيل أو دخول. السجل يُحفظ 90 يومًا.</p><div class="tablewrap"><table><tr><th>العملية</th><th>المستخدم</th><th>الجهاز</th><th>المتصفح</th><th>IP</th><th>الوقت</th></tr><tbody id="events">'+(erows||'<tr><td colspan="6">لا يوجد سجل بعد — هيظهر مع أول تسجيل أو دخول جديد.</td></tr>')+'</tbody></table></div></div><div class="box" style="--d:560ms"><h2>الأجهزة المفعلة</h2><div class="tablewrap"><table><tr><th>المستخدم</th><th>الجهاز</th><th>البرنامج</th><th>آخر ظهور</th><th>الحالة</th><th>إجراء</th></tr><tbody>'+((d.devices||[]).map(x=>'<tr><td>'+esc(x.user_name)+'<br><span class="muted">'+esc(x.email)+'</span></td><td>'+esc(x.name||x.platform||'—')+'<br><span class="muted">'+esc(x.platform||'')+'</span></td><td>'+esc(x.app_id||'—')+' '+esc(x.app_version||'')+'</td><td>'+esc(when(x.last_seen_at))+'</td><td>'+esc(x.revoked_at?'ملغي':'نشط')+'</td><td>'+(x.revoked_at?'—':'<button class="ghost" data-device="'+esc(x.id)+'" data-email="'+esc(x.email)+'">إلغاء الجهاز</button>')+'</td></tr>').join('')||'<tr><td colspan="6">لا توجد أجهزة بعد.</td></tr>')+'</tbody></table></div></div><div class="box" style="--d:570ms"><h2>التنزيلات</h2><div class="tablewrap"><table><tr><th>المستخدم</th><th>المنصة</th><th>الوقت</th></tr><tbody>'+((d.downloads||[]).map(x=>'<tr><td>'+esc(x.name)+'<br><span class="muted">'+esc(x.email)+'</span></td><td>'+esc(x.platform)+'</td><td>'+esc(when(x.at))+'</td></tr>').join('')||'<tr><td colspan="3">لا توجد تنزيلات بعد.</td></tr>')+'</tbody></table></div></div><div class="box" style="--d:580ms"><h2>قائمة الانتظار ('+d.counts.waitlist+')</h2><p class="muted">كل الإيميلات المسجلة في قائمة الانتظار، الأحدث أولًا.</p><div class="tablewrap"><table><tr><th>الإيميل</th><th>اللغة</th><th>التاريخ</th></tr><tbody id="wait">'+((d.waitlist||[]).map(x=>'<tr><td dir="ltr" style="text-align:left">'+esc(x.email)+'</td><td>'+esc(x.lang==='ar'?'عربي':'English')+'</td><td>'+esc(when(x.created_at))+'</td></tr>').join('')||'<tr><td colspan="3">قائمة الانتظار فاضية لسه.</td></tr>')+'</tbody></table></div></div>';
+app.innerHTML='<div class="cards">'+[['المستخدمين',d.users.filter(u=>!u.owner).length],['موثّقين',d.users.filter(u=>!u.owner&&u.verified_at).length],['قائمة الانتظار',d.counts.waitlist],['جلسات نشطة',d.counts.sessions],['تنزيلات',d.counts.downloads],['اشتراكات نشطة',d.counts.activeSubs||0],['تجارب نشطة',d.counts.trials||0],['أجهزة مفعلة',d.counts.devices||0],['محظورين',d.counts.banned||0]].map((x,i)=>'<div class="card" style="--d:'+(150+i*70)+'ms"><div class="num">'+x[1]+'</div><span>'+x[0]+'</span></div>').join('')+'</div>'+broadcastBox+'<p class="toolbar"><input id="q" placeholder="ابحث بالإيميل أو الاسم أو الجهاز أو IP"><button class="ghost" data-reload>تحديث</button></p><div class="box" style="--d:500ms"><h2>المستخدمين</h2><div class="tablewrap"><table><tr><th>الاسم</th><th>الإيميل</th><th>الاشتراك</th><th>الجهاز</th><th>المتصفح</th><th>IP</th><th>موثّق</th><th>إجراء</th></tr><tbody id="users">'+(urows||'<tr><td colspan="8">لا يوجد مستخدمون عاديون بعد.</td></tr>')+'</tbody></table></div></div><div class="box" style="--d:540ms"><h2>سجل التسجيل والدخول</h2><p class="muted">آخر 200 عملية — الجهاز والمتصفح وIP لكل تسجيل أو دخول. السجل يُحفظ 90 يومًا.</p><div class="tablewrap"><table><tr><th>العملية</th><th>المستخدم</th><th>الجهاز</th><th>المتصفح</th><th>IP</th><th>الوقت</th></tr><tbody id="events">'+(erows||'<tr><td colspan="6">لا يوجد سجل بعد — هيظهر مع أول تسجيل أو دخول جديد.</td></tr>')+'</tbody></table></div></div><div class="box" style="--d:560ms"><h2>الأجهزة المفعلة</h2><div class="tablewrap"><table><tr><th>المستخدم</th><th>الجهاز</th><th>البرنامج</th><th>آخر ظهور</th><th>الحالة</th><th>إجراء</th></tr><tbody>'+((d.devices||[]).map(x=>'<tr><td>'+esc(x.user_name)+'<br><span class="muted">'+esc(x.email)+'</span></td><td>'+esc(x.name||x.platform||'—')+'<br><span class="muted">'+esc(x.platform||'')+'</span></td><td>'+esc(x.app_id||'—')+' '+esc(x.app_version||'')+'</td><td>'+esc(when(x.last_seen_at))+'</td><td>'+esc(x.revoked_at?'ملغي':'نشط')+'</td><td>'+(x.revoked_at?'—':'<button class="ghost" data-device="'+esc(x.id)+'" data-email="'+esc(x.email)+'">إلغاء الجهاز</button>')+'</td></tr>').join('')||'<tr><td colspan="6">لا توجد أجهزة بعد.</td></tr>')+'</tbody></table></div></div><div class="box" style="--d:570ms"><h2>التنزيلات</h2><div class="tablewrap"><table><tr><th>المستخدم</th><th>المنصة</th><th>الوقت</th></tr><tbody>'+((d.downloads||[]).map(x=>'<tr><td>'+esc(x.name)+'<br><span class="muted">'+esc(x.email)+'</span></td><td>'+esc(x.platform)+'</td><td>'+esc(when(x.at))+'</td></tr>').join('')||'<tr><td colspan="3">لا توجد تنزيلات بعد.</td></tr>')+'</tbody></table></div></div><div class="box" style="--d:580ms"><h2>قائمة الانتظار ('+d.counts.waitlist+')</h2><p class="muted">كل الإيميلات المسجلة في قائمة الانتظار، الأحدث أولًا.</p><div class="tablewrap"><table><tr><th>الإيميل</th><th>اللغة</th><th>التاريخ</th></tr><tbody id="wait">'+((d.waitlist||[]).map(x=>'<tr><td dir="ltr" style="text-align:left">'+esc(x.email)+'</td><td>'+esc(x.lang==='ar'?'عربي':'English')+'</td><td>'+esc(when(x.created_at))+'</td></tr>').join('')||'<tr><td colspan="3">قائمة الانتظار فاضية لسه.</td></tr>')+'</tbody></table></div></div>';
 document.querySelectorAll('table').forEach(t=>{const heads=[...t.querySelectorAll('th')].map(h=>h.textContent.trim());t.querySelectorAll('tbody tr').forEach(tr=>[...tr.children].forEach((td,i)=>td.dataset.label=heads[i]||''))});
 document.getElementById('q').oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('tbody tr').forEach(tr=>tr.style.display=tr.textContent.toLowerCase().includes(q)?'':'none')};
 ${SIGNATURES_SECTION}
@@ -1172,8 +1176,8 @@ if(ov.querySelector('#bc-confirm').value.trim()!=='إرسال'){
 ov.querySelector('#bc-confirm-msg').textContent='اكتب «إرسال» بالظبط للتأكيد.';return;}
 ev.target.disabled=true;close();await bcDoSend(audience,e.currentTarget);};
 };
-}).catch(()=>{document.getElementById('app').innerHTML='<div class="box gate"><p>حصل خطأ في التحميل.</p><button onclick="location.reload()">حاول تاني</button></div>';});
-</script></body></html>`, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', ...SEC_HEADERS, 'Content-Security-Policy': PAGE_CSP } });
+}).catch(()=>{document.getElementById('app').innerHTML='<div class="box gate"><p>حصل خطأ في التحميل.</p><button data-reload>حاول تاني</button></div>';});
+</script></body></html>`, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', ...SEC_HEADERS, 'Content-Security-Policy': pageCsp(nonce) } });
 
 
 // ---- Activation / licensing for the C++ desktop apps ----
@@ -1546,7 +1550,14 @@ export default {
         await env.DB.prepare('INSERT INTO billing_events(user_id,kind,detail,at) VALUES(?,?,?,?)').bind(u.id, kind, u.trial_ends_at, nowISO()).run().catch(() => {});
     }
   },
+  // The pages of the apps, Draft Fonts, Home, the account and Downloads: a signed-in account only (src/gate.js).
   async fetch(req, env, ctx) {
+    const url = new URL(req.url);
+    if (!lockedPage(url.host, url.pathname)) return this.serve(req, env, ctx);
+    const shut = await gate(req, env, url, { currentUser, mustSign, isOwner: isOwnerUser });
+    return shut || keepPrivate(await this.serve(req, env, ctx));
+  },
+  async serve(req, env, ctx) {
     const url = new URL(req.url);
     const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
     if (url.host === 'www.effectdraft.com' && !path.startsWith('/api/') && ['GET', 'HEAD'].includes(req.method))
@@ -1596,7 +1607,7 @@ export default {
     if (url.host === 'downloads.effectdraft.com') return Response.redirect('https://get.effectdraft.com' + url.pathname + url.search, 302);
     if (url.host === 'get.effectdraft.com') {
       const m = path.match(/^\/(mac|win)$/);
-      if (m) { const u = new URL(req.url); u.host = 'effectdraft.com'; u.pathname = '/api/download/' + m[1]; return this.fetch(new Request(u, req), env, ctx); }
+      if (m) { const u = new URL(req.url); u.host = 'effectdraft.com'; u.pathname = '/api/download/' + m[1]; return this.serve(new Request(u, req), env, ctx); }
       if (path === '/' || path === '/ar') { const u = new URL(req.url); u.pathname = path === '/ar' ? '/ar/account/downloads/' : '/account/downloads/'; return env.ASSETS.fetch(new Request(u, req)); }
       if (path === '/downloads' || path === '/account/downloads') return Response.redirect('https://get.effectdraft.com/', 302);
       if (path === '/ar/downloads' || path === '/ar/account/downloads') return Response.redirect('https://get.effectdraft.com/ar/', 302);
@@ -1645,11 +1656,11 @@ export default {
       return adminPage(themeLight(req));
     }
     if (path === '/activate' && req.method === 'GET') {
-      const code = (url.searchParams.get('code') || '').replace(/[^A-Za-z0-9-]/g, '').toUpperCase();
-      return new Response(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>تفعيل EffectDraft</title><style>body{background:${themeLight(req) ? '#fff' : '#09090b'};color:${themeLight(req) ? '#131316' : '#f4f4f5'};font-family:system-ui;display:grid;place-items:center;min-height:100vh;margin:0}.box{background:${themeLight(req) ? '#f4f4f6' : '#131316'};border:1px solid ${themeLight(req) ? '#e2e2e6' : '#26262b'};border-radius:20px;padding:32px;max-width:420px;text-align:center}button{background:${themeLight(req) ? '#131316' : '#f4f4f5'};color:${themeLight(req) ? '#fff' : '#09090b'};border:0;border-radius:999px;padding:14px 28px;font-size:17px;cursor:pointer}code{font-size:28px;letter-spacing:2px}a{color:#74aaff}::selection{background:#D65BFF;color:#fff}::-moz-selection{background:#D65BFF;color:#fff}h1::selection{background:#F0A34A;color:#0b0b0d}code::selection{background:#39C9D6;color:#0b0b0d}</style></head><body><div class="box"><h1>تفعيل البرنامج</h1><p>الكود:</p><code>${code}</code><p id="m">لو الكود ده ظاهر في برنامج EffectDraft عندك، دوس تفعيل.</p><button id="b">تفعيل الجهاز ده</button></div><script>
+      const nonce = randToken(), code = (url.searchParams.get('code') || '').replace(/[^A-Za-z0-9-]/g, '').toUpperCase().slice(0, 12);
+      return new Response(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>تفعيل EffectDraft</title><style>body{background:${themeLight(req) ? '#fff' : '#09090b'};color:${themeLight(req) ? '#131316' : '#f4f4f5'};font-family:system-ui;display:grid;place-items:center;min-height:100vh;margin:0}.box{background:${themeLight(req) ? '#f4f4f6' : '#131316'};border:1px solid ${themeLight(req) ? '#e2e2e6' : '#26262b'};border-radius:20px;padding:32px;max-width:420px;text-align:center}button{background:${themeLight(req) ? '#131316' : '#f4f4f5'};color:${themeLight(req) ? '#fff' : '#09090b'};border:0;border-radius:999px;padding:14px 28px;font-size:17px;cursor:pointer}code{font-size:28px;letter-spacing:2px}a{color:#74aaff}::selection{background:#D65BFF;color:#fff}::-moz-selection{background:#D65BFF;color:#fff}h1::selection{background:#F0A34A;color:#0b0b0d}code::selection{background:#39C9D6;color:#0b0b0d}</style></head><body><div class="box"><h1>تفعيل البرنامج</h1><p>الكود:</p><code>${code}</code><p id="m">لو الكود ده ظاهر في برنامج EffectDraft عندك، دوس تفعيل.</p><button id="b">تفعيل الجهاز ده</button></div><script nonce="${nonce}">
 document.getElementById('b').onclick=async()=>{const r=await fetch('/api/device/approve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:'${code}'})});
 document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع للبرنامج.':(r.status===401?'سجل دخولك الأول: <a href="/api/auth/google?next=/activate?code=${code}">دخول بـ Google</a>':'الكود غلط أو انتهى، اطلب كود جديد من البرنامج.');};
-</script></body></html>`, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', ...SEC_HEADERS, 'Content-Security-Policy': PAGE_CSP } });
+</script></body></html>`, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', ...SEC_HEADERS, 'Content-Security-Policy': pageCsp(nonce) } });
     }
     if (path.startsWith('/assets/film/')) return serveFilm(req, env);
     if (!path.startsWith('/api/')) return env.ASSETS.fetch(req);
@@ -2252,10 +2263,12 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
         const destHost = /^\/(admin|activate)(\/|\?|$)/.test(dest) ? 'https://effectdraft.com' : 'https://account.effectdraft.com';
         // Exact sentinel only: Google sign-in that started on the exchange
         // returns to the exchange home (never a caller-supplied URL).
-        const APP_DEST = { '/app-pdf': 'pdf', '/app-ai': 'ai', '/app-quick': 'quick', '/app-quick-editor': 'quick', '/app-foto': 'foto' };
+        const APP_DEST = { '/app-pdf': 'pdf', '/app-ai': 'ai', '/app-quick': 'quick', '/app-quick-editor': 'quick', '/app-foto': 'foto', '/app-fonts': 'fonts', '/app-downloads': 'get' };
+        const inHome = /^\/app-(?:home-(apps|files|benefits|discover)|(create))$/.exec(dest);
         const destUrl = dest === '/exchange-home'
           ? 'https://exchange.effectdraft.com/' + (st.lang === 'ar' ? 'ar/' : '')
           : dest === '/app-home' ? HOME_URL + (st.lang === 'ar' ? '/ar' : '') + '/home/'
+          : inHome ? HOME_URL + (st.lang === 'ar' ? '/ar' : '') + (inHome[2] ? '/create/' : `/home/${inHome[1]}/`)
           : dest === '/app-account' ? 'https://account.effectdraft.com/' + (st.lang === 'ar' ? 'ar/' : '')
           : Object.hasOwn(APP_DEST, dest)
             ? 'https://' + APP_DEST[dest] + '.effectdraft.com/' + (st.lang === 'ar' ? 'ar/' : '') + (dest === '/app-quick-editor' ? 'editor' : '')
@@ -2470,12 +2483,18 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
         return json(r, r.status || 200);
       }
 
+      // What can be downloaded today. releases/latest.json may name the apps Suite can install: { "win": {...}, "apps": ["filmdraft-pro"] }
+      if (path === '/api/download/status' && req.method === 'GET') {
+        let j = null; try { const mf = env.DOWNLOADS && await env.DOWNLOADS.get('releases/latest.json'); if (mf) j = await mf.json(); } catch { /* nothing published */ }
+        const has = async os => { const key = j && j[os] && typeof j[os].key === 'string' ? j[os].key : ''; return !!key && !key.includes('..') && !!await env.DOWNLOADS.head(key); };
+        return json({ win: await has('win'), mac: await has('mac'), apps: Array.isArray(j?.apps) ? j.apps.filter(a => typeof a === 'string' && APP_ID.test(a)).slice(0, 40) : [] });
+      }
       const dl = path.match(/^\/api\/download\/(mac|win)$/);
       if (dl && (req.method === 'GET' || req.method === 'HEAD')) {
         const u = await currentUser(req, env);
         if (!u) {
           if ((req.headers.get('Accept') || '').includes('application/json') || req.method === 'HEAD') return json({ error: 'signin' }, 401);
-          return Response.redirect(`https://account.effectdraft.com/signin/?next=${encodeURIComponent('/downloads/')}`, 302);
+          return Response.redirect(`https://account.effectdraft.com/signin/?next=downloads`, 302);
         }
         // A person clicking Download in a browser must never land on raw JSON:
         // send them back to the downloads page, which shows a "coming soon" popup.
@@ -2498,6 +2517,10 @@ document.getElementById('m').innerHTML=r.ok?'تم التفعيل، ارجع لل
           if (mf) { const j = await mf.json(); const e = j && j[dl[1]];
             if (e && typeof e.key === 'string' && !e.key.includes('..')) { key = e.key; filename = String(e.filename || key.split('/').pop()).replace(/[^\w.\- ]/g, ''); version = String(e.version || ''); sha = String(e.sha256 || ''); } }
         } catch (e) { /* fall back to default key */ }
+        // Asked for from an app's page: the installer's own file name carries the app, and Suite installs it when it opens
+        // (docs/download-with-suite.md). The file itself is the same for everybody, so its signature stays whole.
+        const wanted = url.searchParams.get('app') || '';
+        if (FORUM_APPS.slice(1).includes(wanted)) filename = filename.replace(/(\.[a-z]+)?$/i, m => '--' + wanted + m);
         const head = await env.DOWNLOADS.head(key);
         if (!head) return notYet();
         const headers = new Headers({
