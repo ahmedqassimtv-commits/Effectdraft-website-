@@ -1036,19 +1036,22 @@ PDF_TOOLS = [
     ('page-numbers', ('edit',), 'type', 'Page numbers', 'أرقام الصفحات', 'Stamp a number on every page.', 'حط رقم على كل صفحة.', True),
     ('watermark', ('edit',), 'sparkle', 'Watermark', 'علامة مائية', 'A word across every page, light or strong.', 'كلمة على كل صفحة، خفيفة أو واضحة.', True),
     ('sign', ('edit',), 'sparkle', 'Sign', 'وقّع', 'Draw your signature and place it on a page.', 'ارسم توقيعك وحطه على صفحة.', True),
-    ('stamp', ('edit',), 'type', 'Add text', 'أضف نص', 'Stamp a line of text on a page (Latin letters).', 'حط سطر نص على صفحة (حروف لاتينية).', True),
+    ('stamp', ('edit',), 'type', 'Add text', 'أضف نص', 'Put a line of text on a page, in Arabic or English.', 'حط سطر نص على صفحة، بالعربي أو الإنجليزي.', True),
     ('metadata', ('tools', 'edit'), 'note', 'Title and author', 'العنوان والمؤلف', 'Read and change the file information.', 'اقرأ وغيّر بيانات الملف.', True),
-    ('compress', ('tools',), 'cloud', 'Make it smaller', 'صغّر الحجم', 'Drop what the pages do not use and re-pack plain streams.', 'شيل اللي الصفحات مش بتستخدمه واعد ضغط اللي ينفع.', True),
+    ('compress', ('tools',), 'cloud', 'Make it smaller', 'صغّر الحجم', 'Brings the pictures down to the sharpness you need.', 'بينزّل الصور للوضوح اللي محتاجه.', True),
     ('extract-text', ('discover', 'tools', 'convert'), 'book', 'PDF to text', 'PDF لنص', 'Pull the words out of the file, page by page.', 'طلّع الكلام من الملف، صفحة صفحة.', True),
     ('extract-images', ('tools', 'convert'), 'image', 'Extract images', 'استخرج الصور', 'Save the pictures inside the PDF (ZIP).', 'احفظ الصور اللي جوه الـ PDF (ZIP).', True),
     ('images-to-pdf', ('discover', 'convert'), 'image', 'Images to PDF', 'صور إلى PDF', 'JPG, PNG and WebP into one PDF.', 'JPG وPNG وWebP في PDF واحد.', True),
-    ('text-to-pdf', ('convert',), 'note', 'Text to PDF', 'نص إلى PDF', 'Turn plain text into a clean PDF (Latin letters).', 'حوّل نص عادي لـ PDF نضيف (حروف لاتينية).', True),
+    ('text-to-pdf', ('convert',), 'note', 'Text to PDF', 'نص إلى PDF', 'Turn plain text into a clean PDF, in Arabic or English.', 'حوّل نص عادي لـ PDF نضيف، بالعربي أو الإنجليزي.', True),
     ('pdf-to-images', ('convert',), 'image', 'PDF to images', 'PDF لصور', 'Every page saved as a picture (PNG).', 'كل صفحة تتحفظ كصورة PNG.', True),
-    ('pdf-to-word', ('convert',), 'note', 'PDF to Word', 'PDF لوورد', 'An editable document from the PDF.', 'مستند قابل للتعديل من الـ PDF.', False),
-    ('pdf-to-excel', ('convert',), 'grid', 'PDF to Excel', 'PDF لإكسل', 'Tables out of the PDF, into a sheet.', 'الجداول من الـ PDF لجدول بيانات.', False),
-    ('ocr', ('tools', 'convert'), 'search', 'OCR — read scans', 'OCR — اقرأ الممسوح', 'Make scanned pages searchable.', 'خلّي الصفحات الممسوحة قابلة للبحث.', False),
-    ('protect', ('tools',), 'link', 'Password protect', 'احمِ بكلمة مرور', 'Lock the file, or unlock one you own.', 'اقفل الملف، أو افتح ملف بتاعك.', False),
-    ('edit-text', ('edit',), 'type', 'Edit the text', 'عدّل النص', 'Change words already on the page.', 'غيّر كلام موجود أصلًا في الصفحة.', False),
+    ('pdf-to-word', ('discover', 'convert'), 'note', 'PDF to Word', 'PDF لوورد', 'An editable document, with its tables and pictures.', 'مستند قابل للتعديل، بجداوله وصوره.', True),
+    ('pdf-to-excel', ('convert',), 'grid', 'PDF to Excel', 'PDF لإكسل', 'Tables out of the PDF, into a sheet.', 'الجداول من الـ PDF لجدول بيانات.', True),
+    ('ocr', ('tools', 'convert'), 'search', 'Read scans (OCR)', 'اقرأ الممسوح (OCR)', 'Make scanned pages searchable, in Arabic and English.', 'خلّي الصفحات الممسوحة يتدوّر فيها، بالعربي والإنجليزي.', True),
+    ('edit-text', ('discover', 'edit'), 'type', 'Edit the text', 'عدّل النص', 'Change the words already on the page.', 'غيّر الكلام الموجود أصلًا في الصفحة.', True),
+    ('redact', ('edit',), 'eye', 'Black out', 'سوّد معلومات', 'Remove private words for good, not just cover them.', 'شيل المعلومات الخاصة نهائي، مش مجرد تغطية.', True),
+    ('compare', ('tools',), 'files', 'Compare two PDFs', 'قارن ملفين PDF', 'See every word that changed between two versions.', 'شوف كل كلمة اتغيّرت بين نسختين.', True),
+    ('protect', ('tools',), 'lock', 'Lock with a password', 'اقفل بكلمة سر', 'Lock the file with AES-256.', 'اقفل الملف بـ AES-256.', True),
+    ('unlock', ('tools',), 'lock', 'Remove the password', 'شيل كلمة السر', 'Save an open copy of a file whose password you know.', 'احفظ نسخة مفتوحة من ملف عارف كلمة سره.', True),
     ('forms', ('discover', 'edit'), 'pen', 'Fill and sign', 'املأ ووقّع', 'Type on any form, tick boxes, add the date and your signature.', 'اكتب على أي نموذج، وعلّم الخانات، وضيف التاريخ وتوقيعك.', True),
 ]
 PDF_TOOL = {x[0]: x for x in PDF_TOOLS}
@@ -1162,7 +1165,9 @@ EMPTY_FILES = ('<svg width="150" height="120" viewBox="0 0 150 120" fill="none" 
                '<circle cx="18" cy="96" r="2.5"/><circle cx="28" cy="98" r="2.5"/><path d="M112 4l20 20-30 30-14 4 4-14z"/></svg>')
 
 WHATSNEW = {  # per web app: version, then (side label, title, text, picture, button, link) in both languages
-    'pdfdraft': ('1', [(('Your PDFs, in your browser', 'ملفات PDF في متصفحك'), ('Every PDF tool, right here', 'كل أدوات PDF هنا'),
+    'pdfdraft': ('2', [(('New in PDFDraft', 'الجديد في PDFDraft'), ('Edit the words themselves', 'عدّل الكلام نفسه'),
+                     ('Change any line on a page, turn a PDF into Word or Excel, read scans in Arabic, compare two versions, and lock a file with a password.', 'غيّر أي سطر في الصفحة، وحوّل الـ PDF لوورد أو إكسل، واقرأ الممسوح بالعربي، وقارن نسختين، واقفل الملف بكلمة سر.'), 'pdf-text', ('Edit the text', 'عدّل النص'), '#edit-text'),
+                    (('Your PDFs, in your browser', 'ملفات PDF في متصفحك'), ('Every PDF tool, right here', 'كل أدوات PDF هنا'),
                      ('Merge, organize, sign and convert — your file stays on your computer while a tool works.', 'ادمج ورتّب ووقّع وحوّل — ملفك بيفضل على جهازك والأداة شغالة.'), 'pdf-merge', ('Merge PDFs', 'ادمج PDF'), '#merge'),
                     (('Pages in order', 'الصفحات بالترتيب'), ('Move, rotate and delete pages', 'حرّك ودوّر واحذف الصفحات'),
                      ('Put pages in the order you want and save a clean copy.', 'رتّب الصفحات زي ما تحب واحفظ نسخة نضيفة.'), 'pdf-organize', ('Organize pages', 'رتّب الصفحات'), '#organize'),
@@ -1678,9 +1683,9 @@ def pdfdraft_page(L):
                                        f'<span class="pn-pop" data-dd-pop="pn-{key}" hidden>{menu_of(keys)}</span></span>')
     nav = (f'<button type="button" class="pn-i on" data-pdfnav="home">{t("Home", "الرئيسية")}</button>'
            f'<button type="button" class="pn-i" data-pdfnav="docs">{t("Documents", "المستندات")}</button>'
-           + nav_dd('edit', t('Edit', 'تعديل'), ('organize', 'rotate', 'delete-pages', 'crop', 'page-numbers', 'watermark', 'edit-text'))
-           + nav_dd('convert', t('Convert', 'تحويل'), ('images-to-pdf', 'text-to-pdf', 'extract-text', 'extract-images', 'pdf-to-images', 'pdf-to-word', 'pdf-to-excel'))
-           + nav_dd('sign', t('Sign', 'التوقيع'), ('sign', 'stamp', 'forms'))
+           + nav_dd('edit', t('Edit', 'تعديل'), ('edit-text', 'organize', 'rotate', 'delete-pages', 'crop', 'page-numbers', 'watermark', 'redact'))
+           + nav_dd('convert', t('Convert', 'تحويل'), ('images-to-pdf', 'text-to-pdf', 'extract-text', 'extract-images', 'pdf-to-images', 'pdf-to-word', 'pdf-to-excel', 'ocr'))
+           + nav_dd('sign', t('Sign and lock', 'توقيع وقفل'), ('sign', 'stamp', 'forms', 'protect', 'unlock'))
            + f'<button type="button" class="pn-i" data-pdfnav="all">{t("All tools", "كل الأدوات")}</button>')
     table = lambda kind: (f'<div class="pd-table" role="table"><div class="pd-tr pd-th" role="row"><span role="columnheader">{t("Name", "الاسم")}</span><span role="columnheader">{t("Sharing", "المشاركة")}</span>'
                           f'<span role="columnheader">{t("Opened", "آخر فتح")}</span><span role="columnheader">{t("Size", "الحجم")}</span></div>'
@@ -1714,9 +1719,9 @@ def pdfdraft_page(L):
         allp += f'<section class="edh-sec"><div class="edh-sh"><h2>{label}</h2></div><div class="pt-all">{"".join(pdf_tool_tile(p, x) for x in items)}</div></section>'
     allpane = f'<div class="pd-pane" data-pdfpane="all" hidden><h1 class="eds-h1">{t("All tools", "كل الأدوات")}</h1>{allp}</div>'
     ic = lambda n, s=18: suite_icon(n, s)
-    vtools = ''.join(f'<button type="button" data-vtool="{k}">{lab}</button>' for k, lab in (('organize', t('Organize pages', 'رتّب الصفحات')), ('sign', t('Sign', 'وقّع')), ('stamp', t('Add text', 'أضف نص')),
+    vtools = ''.join(f'<button type="button" data-vtool="{k}">{lab}</button>' for k, lab in (('edit-text', t('Edit the text', 'عدّل النص')), ('organize', t('Organize pages', 'رتّب الصفحات')), ('sign', t('Sign', 'وقّع')), ('stamp', t('Add text', 'أضف نص')),
         ('rotate', t('Rotate pages', 'دوّر الصفحات')), ('split', t('Split PDF', 'قسّم PDF')), ('compress', t('Make it smaller', 'صغّر الحجم')), ('page-numbers', t('Page numbers', 'أرقام الصفحات')),
-        ('watermark', t('Watermark', 'علامة مائية')), ('extract-text', t('PDF to text', 'PDF لنص')), ('metadata', t('Title and author', 'العنوان والمؤلف'))))
+        ('watermark', t('Watermark', 'علامة مائية')), ('redact', t('Black out', 'سوّد معلومات')), ('ocr', t('Read scans (OCR)', 'اقرأ الممسوح (OCR)')), ('pdf-to-word', t('PDF to Word', 'PDF لوورد')), ('pdf-to-excel', t('PDF to Excel', 'PDF لإكسل')), ('protect', t('Lock with a password', 'اقفل بكلمة سر')), ('extract-text', t('PDF to text', 'PDF لنص')), ('metadata', t('Title and author', 'العنوان والمؤلف'))))
     viewer = f'''<section class="pv" data-pdfview hidden aria-label="{t("PDF viewer", "عارض PDF")}">
 <div class="pv-bar"><button type="button" class="hd-ib sm" data-vthumbtog aria-label="{t("Pages panel", "لوحة الصفحات")}" title="{t("Pages panel", "لوحة الصفحات")}">{ic("grid")}</button>
 <b class="pv-name" data-vname></b>
@@ -1751,10 +1756,12 @@ def pdfdraft_page(L):
 <label class="pd-odev">{suite_icon("laptop", 24)}<span><b>{t("From this computer", "من جهازك")}</b><small>{t("Choose a file, or drop it anywhere on the page. It stays on your computer.", "اختار ملف، أو اسحبه على أي مكان في الصفحة. بيفضل على جهازك.")}</small></span><input type="file" accept="application/pdf,.pdf" multiple data-pdf-hero-upload hidden></label>
 <p class="pd-onote" data-open-note role="status"></p>
 <h4>{t("From your EffectDraft files", "من ملفاتك في EffectDraft")}</h4><div class="pd-olist"><div data-cloud-list="all" data-view="table" data-type="pdf"></div></div></dialog>
+<script type="module" src="{p.asset("js/pdf-ink.js")}"></script>
+<script type="module" src="{p.asset("js/pdf-more.js")}"></script>
 <script type="module" src="{p.asset("js/pdf-viewer.js")}"></script>
 '''
     desc = t('PDFDraft on the web: merge, split, organize, sign and convert PDFs in your browser.', 'PDFDraft على الويب: ادمج وقسّم ورتّب ووقّع وحوّل ملفات PDF في متصفحك.')
-    page_frame(p, 'PDFDraft', desc, shell, ('suite-web.js', 'cloud-files.js', 'pdf-core.js', 'pdfdraft.js'), icon='pdfdraft')
+    page_frame(p, 'PDFDraft', desc, shell, ('suite-web.js', 'cloud-files.js', 'pdf-crypt.js', 'pdf-core.js', 'pdf-runs.js', 'pdf-office.js', 'pdfdraft.js'), icon='pdfdraft')
 
 def checkout_page(L):
     p = Page(L, 'checkout/'); t = p.t

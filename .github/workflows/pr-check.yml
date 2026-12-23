@@ -51,5 +51,9 @@ jobs:
           npx wrangler deploy --dry-run --outdir /tmp/worker
       - name: The opening film plays, skips and gets out of the way
         run: node --no-warnings tools/film_check.mjs
+      - name: PDFDraft's tools, and their files opened again by other programs
+        run: |
+          pip install -q pikepdf pypdfium2 python-docx openpyxl reportlab pillow
+          python3 tools/pdf_check.py
       - name: FotoDraft works with a real mouse and keyboard
         run: python3 tools/foto_check.py

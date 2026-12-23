@@ -14,7 +14,7 @@ if (root) {
 const $ = (s, r = root) => r.querySelector(s), $$ = (s, r = root) => [...r.querySelectorAll(s)];
 const AR = document.documentElement.lang === 'ar', T = (en, ar) => AR ? ar : en;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let doc = null, file = null, name = '', zoom = 1, fitW = true, rot = 0, cur = 1, pagesEl = $('[data-vpages]'), thumbs = $('[data-vthumbs]');
+let vpw = '', doc = null, file = null, name = '', zoom = 1, fitW = true, rot = 0, cur = 1, pagesEl = $('[data-vpages]'), thumbs = $('[data-vthumbs]');
 const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) draw(+e.target.dataset.p, e.target); }), { root: $('[data-vscroll]'), rootMargin: '600px 0px' });
 const seen = new IntersectionObserver(es => { const v = es.filter(e => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
   if (v) setCur(+v.target.dataset.p); }, { root: $('[data-vscroll]'), threshold: [.25, .5, .75] });
@@ -29,8 +29,10 @@ async function open(blob, fname, fromCloud = false) {
   show(true); $('[data-vname]').textContent = name; pagesEl.innerHTML = '<div class="v-wait"><span class="ai-spin"></span></div>'; thumbs.innerHTML = '';
   try {
     if (doc) doc.destroy();
-    doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
-  } catch (err) { pagesEl.innerHTML = `<div class="edh-empty"><b>${T('This PDF could not be opened.', 'الـ PDF ده ما اتفتحش.')}</b><span>${T('It may be damaged or locked with a password.', 'ممكن يكون بايظ أو مقفول بكلمة سر.')}</span></div>`; return; }
+    const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }); let no = false; vpw = '';
+    task.onPassword = async (give, why) => { const v = window.EDPdfAsk ? await window.EDPdfAsk(name, why === 2 ? T('That password does not open it. Try again.', 'كلمة السر دي ما فتحتوش. جرّب تاني.') : T('Type its password to open it.', 'اكتب كلمة السر عشان يتفتح.')) : null; if (v === null) { no = true; task.destroy(); show(false); history.replaceState(null, '', location.pathname); } else give(vpw = v); };
+    doc = await task.promise.catch(e => { if (no) { doc = null; throw Object.assign(e, { quiet: 1 }); } throw e; });
+  } catch (err) { if (err.quiet) return; pagesEl.innerHTML = `<div class="edh-empty"><b>${T('This PDF could not be opened.', 'الـ PDF ده ما اتفتحش.')}</b><span>${T('It may be damaged or locked with a password.', 'ممكن يكون بايظ أو مقفول بكلمة سر.')}</span></div>`; return; }
   marks = {}; markSel = null;
   $('[data-vcount]').textContent = doc.numPages; $('[data-vpage]').max = doc.numPages; rot = 0; fitW = true; await layout(); history.replaceState(null, '', location.pathname + '#view');
   if (window.EDCloud && !fromCloud) { window.EDCloud.remember(name, file.size, 'pdf'); window.EDCloud.keep(name, file); }
@@ -261,7 +263,7 @@ async function imageSpec(pdoc, i, c, W, H) {
   const id = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, N = c.width * c.height, rgb = new Uint8Array(N * 3), a = new Uint8Array(N);
   for (let j = 0; j < N; j++) { rgb[j * 3] = id[j * 4]; rgb[j * 3 + 1] = id[j * 4 + 1]; rgb[j * 3 + 2] = id[j * 4 + 2]; a[j] = id[j * 4 + 3]; }
   const rz = await deflate(rgb), az = await deflate(a);
-  return { doc: pdoc, page: pdoc.pages[i], appendContent: 'q ' + W.toFixed(2) + ' 0 0 ' + H.toFixed(2) + ' 0 0 cm /EDFill Do Q', extraResources: { XObject: { EDFill: '__REF0__' } },
+  return { doc: pdoc, page: pdoc.pages[i], appendContent: 'q ' + window.EDPDF.frame(pdoc.pages[i]).cm + W.toFixed(2) + ' 0 0 ' + H.toFixed(2) + ' 0 0 cm /EDFill Do Q', extraResources: { XObject: { EDFill: '__REF0__' } },
     extra: [{ body: '<< /Type /XObject /Subtype /Image /Width ' + c.width + ' /Height ' + c.height + ' /ColorSpace /DeviceRGB /BitsPerComponent 8' + (rz ? ' /Filter /FlateDecode' : '') + ' /SMask __REF1__ >>', stream: rz || rgb },
       { body: '<< /Type /XObject /Subtype /Image /Width ' + c.width + ' /Height ' + c.height + ' /ColorSpace /DeviceGray /BitsPerComponent 8' + (az ? ' /Filter /FlateDecode' : '') + ' >>', stream: az || a }] };
 }
@@ -270,10 +272,10 @@ $('[data-asave]').addEventListener('click', async () => {
   if (!Object.values(marks).some(l => l.length)) { st.textContent = T('Add something to the pages first.', 'ضيف حاجة على الصفحات الأول.'); return; }
   st.textContent = T('Writing your PDF…', 'بنكتب الـ PDF بتاعك…');
   try {
-    const pdoc = await P.parse(new Uint8Array(await file.arrayBuffer())), specs = [];
+    const pdoc = await P.parse(new Uint8Array(await file.arrayBuffer()), { password: vpw }), specs = []; if (!pdoc.may.edit) { st.textContent = T('The owner of this PDF does not let it be changed.', 'صاحب الـ PDF ده مش سامح بتعديله.'); return; }
     for (let i = 0; i < pdoc.pages.length; i++) {
       if (!(marks[i + 1] || []).length) { specs.push({ doc: pdoc, page: pdoc.pages[i] }); continue; }
-      const vp = (await doc.getPage(i + 1)).getViewport({ scale: 1 }), W = pdoc.pages[i].width || vp.width, H = pdoc.pages[i].height || vp.height;
+      const { w: W, h: H } = P.frame(pdoc.pages[i]);
       specs.push(await imageSpec(pdoc, i, await pageLayer(i + 1, W, H), W, H)); }
     const out = await P.build(specs, { info: { Title: (pdoc.info && pdoc.info.Title) || '' } });
     const blob = new Blob([out], { type: 'application/pdf' }), nm = name.replace(/\.pdf$/i, '') + '-signed.pdf';
