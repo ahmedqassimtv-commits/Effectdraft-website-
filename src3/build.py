@@ -2115,7 +2115,7 @@ def exchange_submit(L):
 
 def notfound():
     p = Page('en', ''); p.up = '/'
-    body = head(p, 'Page not found — EffectDraft', 'This page does not exist.', 'The EffectDraft not found page, in English and Arabic, with links home.') + nav(p, '') + '''<main id="main">
+    body = head(p, 'Page not found — EffectDraft', 'This page does not exist.', 'The EffectDraft not found page, in English and Arabic, with links home.').replace('<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">', '<meta name="robots" content="noindex, follow">', 1).replace('<link rel="canonical" href="https://effectdraft.com/">', '', 1) + nav(p, '') + '''<main id="main">
 <section class="phero" style="min-height:80vh;display:flex;align-items:center"><div class="wrap"><p class="kicker">404</p><h1>This page does not exist.</h1><p class="lead" lang="ar" dir="rtl" style="text-align:start">هذه الصفحة غير موجودة.</p><div class="row" style="margin-top:30px"><a class="btn" href="/index.html">Home</a><a class="btn ghost" href="/ar/index.html" lang="ar">الرئيسية</a></div></div></section>
 </main>
 ''' + foot(p, [])
@@ -2171,12 +2171,12 @@ if __name__ == '__main__':
     # robots.txt and sitemap.xml: every public page in both languages; the account pages stay out of search
     pages = sorted({os.path.relpath(r, OUT).replace(os.sep, '/') for r, _, f in os.walk(OUT) if 'index.html' in f})
     # pages behind the sign-in (src/gate.js) stay out of search: a search result must not lead to a locked door
-    pub = [x for x in pages if not x.startswith(('ar', 'account', 'assets', 'home', 'fonts', 'quickdraft', 'fotodraft', 'create') + tuple(SUBS)) and '/account' not in x]
+    pub = [x for x in pages if not x.startswith(('ar', 'account', 'assets', 'home', 'fonts', 'quickdraft', 'fotodraft', 'create', 'assetdraft') + tuple(SUBS)) and '/account' not in x]
     loc = lambda x: 'https://fonts.effectdraft.com/' if x == 'fonts' else 'https://effectdraft.com/' + ('' if x == '.' else x + '/')
     aloc = lambda x: 'https://fonts.effectdraft.com/ar/' if x == 'fonts' else loc('ar' if x == '.' else 'ar/' + x)
     import datetime; today = datetime.date.today().isoformat()
     urls = ''.join(f'<url><loc>{loc(x)}</loc><lastmod>{today}</lastmod><xhtml:link rel="alternate" hreflang="en" href="{loc(x)}"/><xhtml:link rel="alternate" hreflang="ar" href="{aloc(x)}"/><xhtml:link rel="alternate" hreflang="x-default" href="{loc(x)}"/></url>'
-                   + f'<url><loc>{aloc(x)}</loc><lastmod>{today}</lastmod><xhtml:link rel="alternate" hreflang="en" href="{loc(x)}"/><xhtml:link rel="alternate" hreflang="ar" href="{aloc(x)}"/></url>' for x in pub)
+                   + f'<url><loc>{aloc(x)}</loc><lastmod>{today}</lastmod><xhtml:link rel="alternate" hreflang="en" href="{loc(x)}"/><xhtml:link rel="alternate" hreflang="ar" href="{aloc(x)}"/><xhtml:link rel="alternate" hreflang="x-default" href="{loc(x)}"/></url>' for x in pub)
     open(os.path.join(OUT, 'sitemap.xml'), 'w').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">' + urls + '</urlset>\n')
     open(os.path.join(OUT, '2ab7d6cb39b5110fcb22122fd1796bac.txt'), 'w').write('2ab7d6cb39b5110fcb22122fd1796bac')
     # PDFDraft installs as its own app and opens PDFs from the computer (file_handlers + launchQueue in pdf-viewer.js).
